@@ -19,6 +19,19 @@ Légende : ✅ vérifié · 🟡 compile seulement · ⏳ non testé · ❌ abse
 | macOS Apple Silicon | 🟡 | ⏳ | `cargo check` |
 | Windows x86_64 | 🟡 | ⏳ | `cargo check` |
 
+### Intégration continue (GitHub Actions)
+
+Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.github/workflows/ci.yml)) :
+
+| Job | Runner | Résultat au 2026-12-08 |
+|---|---|---|
+| 14 tests (rendu GPU logiciel lavapipe) + captures | ubuntu-24.04 | ✅ |
+| `cargo check` Android ARM64, ARMv7, x86_64 | ubuntu-24.04 | ✅ |
+| `cargo check` iOS appareil et simulateur | ubuntu-24.04 | voir la dernière exécution |
+| `cargo check` Windows | windows-latest | ✅ |
+| MSRV Rust 1.97 | ubuntu-24.04 | ✅ |
+| APK ARM64 signé (artefact téléchargeable) | ubuntu-24.04 | ✅ |
+
 ### Fonctionnalités
 
 | Fonctionnalité | État | Preuve |

@@ -15,7 +15,7 @@ jobs:
     name: Tests (Linux, GPU logiciel)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan logiciel (lavapipe) pour les tests GPU headless
@@ -33,7 +33,7 @@ jobs:
     name: MSRV (Rust 1.97)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.97"
@@ -49,12 +49,12 @@ jobs:
           - { os: ubuntu-24.04, target: aarch64-linux-android }
           - { os: ubuntu-24.04, target: armv7-linux-androideabi }
           - { os: ubuntu-24.04, target: x86_64-linux-android }
-          - { os: macos-latest, target: aarch64-apple-ios }
-          - { os: macos-latest, target: aarch64-apple-ios-sim }
+          - { os: ubuntu-24.04, target: aarch64-apple-ios }
+          - { os: ubuntu-24.04, target: aarch64-apple-ios-sim }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -67,7 +67,7 @@ jobs:
     name: APK Android (ARM64)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
