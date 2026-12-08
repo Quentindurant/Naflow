@@ -1,0 +1,19 @@
+//! # naflow-core
+//!
+//! Le cœur indépendant de la plateforme : arbre de widgets retenu, layout flexbox
+//! (taffy), texte (cosmic-text), gestes, animations et production de la scène GPU.
+
+pub mod anim;
+pub mod app;
+pub mod event;
+pub mod geom;
+pub mod prop;
+pub mod scene;
+pub mod text;
+pub mod theme;
+pub mod tree;
+pub mod view;
+pub mod widgets;
+
+pub use cosmic_text;
+pub use taffy;
