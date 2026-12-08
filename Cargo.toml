@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "examples/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Quentindurant/Naflow"
+rust-version = "1.97"
+
+[workspace.dependencies]
+naflow-reactive = { path = "crates/naflow-reactive" }
+naflow-core = { path = "crates/naflow-core" }
+naflow-render = { path = "crates/naflow-render" }
+naflow-shell = { path = "crates/naflow-shell" }
+naflow = { path = "crates/naflow" }
+wgpu = "31"
+winit = "0.30"
+taffy = "0.16"
+cosmic-text = "0.19"
+etagere = "0.3"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+slotmap = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
