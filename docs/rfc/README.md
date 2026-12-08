@@ -6,7 +6,8 @@ les alternatives et les questions ouvertes. Le code vient après.
 
 | N° | Titre | Statut | Version cible |
 |---|---|---|---|
-| [0001](0001-cli-naflow.md) | CLI `naflow` : du code au store en une commande | Proposée | 0.2 → 0.4 |
-| [0002](0002-site-web-vers-app.md) | `naflow web` : transformer un site web en vraie app | Proposée | 0.5 → 0.7 |
+| [0001](0001-cli-naflow.md) | CLI `naflow` : du code au store en une commande | Proposée | 0.3 → 0.6 |
+| [0002](0002-site-web-vers-app.md) | `naflow web` : transformer un site web en vraie app | Proposée | 0.2 → 0.6 |
+| [0003](0003-depot-github-vers-app.md) | Du dépôt GitHub (Next.js, NestJS, TypeScript) à l'app mobile en un clic | Proposée | 0.2 → 0.6 |
 
 **Cycle de vie** : Brouillon → Proposée → Acceptée → Implémentée (avec la version) — ou Rejetée (avec la raison).

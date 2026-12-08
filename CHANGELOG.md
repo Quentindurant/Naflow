@@ -9,6 +9,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 
 ## [Unreleased]
 
+### Ajouté
+- RFC 0003 : du dépôt GitHub (Next.js, NestJS, TypeScript) à l'app mobile en un clic.
+
+### Modifié
+- Feuille de route : priorité au passage web/TypeScript → mobile (coque WebView en 0.2,
+  dépôt Next.js → APK en 0.3).
+- CI : la compilation iOS est vérifiée sur Linux (les runners macOS de GitHub étaient
+  indisponibles) ; `actions/checkout@v5`.
+
 ## [0.1.0] - 2026-12-08
 
 Première version : les fondations du moteur, de la réactivité jusqu'à l'APK Android.

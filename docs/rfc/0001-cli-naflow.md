@@ -4,7 +4,7 @@
 |---|---|
 | **Statut** | Proposée |
 | **Date** | 2026-12-08 |
-| **Version cible** | 0.2 → 0.4 |
+| **Version cible** | 0.3 → 0.6 (les commandes de build arrivent d'abord via la GitHub Action de la RFC 0003) |
 | **Remplace** | `scripts/build-android.sh`, `scripts/build-ios.sh` |
 
 ## Problème
@@ -91,12 +91,16 @@ android_keystore = "env:NAFLOW_ANDROID_KEYSTORE"
 
 ## Phases
 
+> Réordonnées le 2026-12-08 : le build, la signature et la publication arrivent d'abord
+> dans la GitHub Action de la [RFC 0003](0003-depot-github-vers-app.md) (0.3 – 0.4) ; les
+> commandes locales suivent en 0.6.
+
 | Phase | Contenu | Version |
 |---|---|---|
-| 1 | `naflow new`, `naflow dev` (desktop + Android), `naflow build android` (APK) | 0.2 |
-| 2 | `naflow doctor`, `naflow icons`, AAB, `naflow publish android` | 0.3 |
-| 3 | `naflow dev ios`, `naflow build ios`, `naflow publish ios` (macOS) | 0.4 |
-| 4 | Signature et assemblage 100 % Rust (sans Java), étude iOS hors Mac | 0.5+ |
+| 1 | `naflow new`, `naflow dev` (desktop + Android), `naflow build android` (APK) | 0.6 |
+| 2 | `naflow doctor`, `naflow icons`, AAB, `naflow publish android` | 0.4 (AAB et publication via l'Action) · 0.6 (CLI) |
+| 3 | `naflow dev ios`, `naflow build ios`, `naflow publish ios` (macOS) | 0.4 (via l'Action) · 0.6 (CLI) |
+| 4 | Signature et assemblage 100 % Rust (sans Java), étude iOS hors Mac | 0.7+ |
 
 ## Alternatives écartées
 - **Générer un projet Gradle/Xcode et laisser l'utilisateur s'en occuper** : c'est

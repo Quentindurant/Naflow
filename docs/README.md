@@ -17,7 +17,7 @@
 
 ## Décider et planifier
 - [Feuille de route](roadmap.md)
-- [RFC](rfc/README.md) : propositions de fonctionnalités (CLI, site web → app)
+- [RFC](rfc/README.md) : propositions de fonctionnalités (CLI, site web → app, dépôt Next.js/NestJS → app)
 - [ADR](adr/README.md) : décisions d'architecture et leurs raisons
 
 ## Traçabilité

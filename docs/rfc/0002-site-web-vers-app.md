@@ -4,8 +4,9 @@
 |---|---|
 | **Statut** | Proposée |
 | **Date** | 2026-12-08 |
-| **Version cible** | 0.5 → 0.7 |
+| **Version cible** | 0.2 → 0.6 (priorité relevée le 2026-12-08) |
 | **Dépend de** | RFC 0001 (CLI, build, signature, publication) |
+| **Voir aussi** | [RFC 0003](0003-depot-github-vers-app.md) : import d'un projet Next.js / NestJS depuis GitHub |
 
 ## Problème
 
@@ -112,12 +113,12 @@ naflow.navigate("/panier");              // transition native
 
 | Phase | Contenu | Version |
 |---|---|---|
-| P0 | Prototype Android : WebView plein écran, URL de départ, bouton retour, liens externes, écran de lancement | 0.5 |
-| P1 | iOS (WKWebView), lecture automatique du manifest, génération des icônes | 0.5 |
-| P2 | Cœur réseau Rust : cache hors-ligne, écran hors-ligne, préchargement | 0.6 |
-| P3 | Pont `window.naflow` (partage, haptique, biométrie), barre d'onglets native | 0.6 |
-| P4 | Notifications push (FCM / APNs), liens profonds (`assetlinks.json`, `apple-app-site-association`) | 0.7 |
-| P5 | Migration progressive : écrans natifs Naflow mêlés aux pages web | 0.7 |
+| P0 | Prototype Android : WebView plein écran, URL de départ, bouton retour, liens externes, écran de lancement | 0.2 |
+| P1 | iOS (WKWebView), lecture automatique du manifest, génération des icônes | 0.3 – 0.4 |
+| P2 | Cœur réseau Rust : cache hors-ligne, écran hors-ligne, préchargement | 0.4 |
+| P3 | Pont `window.naflow` (partage, haptique, biométrie), barre d'onglets native | 0.4 |
+| P4 | Notifications push (FCM / APNs), liens profonds (`assetlinks.json`, `apple-app-site-association`) | 0.5 |
+| P5 | Migration progressive : écrans natifs Naflow mêlés aux pages web | 0.6 |
 
 ## Points techniques à trancher
 - **Android** : la WebView doit être créée sur le thread UI Java, alors que l'app Naflow
