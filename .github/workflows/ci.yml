@@ -1,0 +1,84 @@
+# Intégration continue : chaque push sur main et chaque pull request est testé.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tests:
+    name: Tests (Linux, GPU logiciel)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan logiciel (lavapipe) pour les tests GPU headless
+        run: sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+      - name: Tests
+        run: cargo test --workspace --release
+      - name: Captures d'écran de la démo
+        run: cargo run -p naflow-demo --release --bin screenshots -- target/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-${{ github.sha }}
+          path: target/screenshots/*.png
+
+  msrv:
+    name: MSRV (Rust 1.97)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace
+
+  cibles:
+    name: Compilation ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: aarch64-linux-android }
+          - { os: ubuntu-24.04, target: armv7-linux-androideabi }
+          - { os: ubuntu-24.04, target: x86_64-linux-android }
+          - { os: macos-14, target: aarch64-apple-ios }
+          - { os: macos-14, target: aarch64-apple-ios-sim }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: cargo check -p naflow-demo --target ${{ matrix.target }}
+
+  apk:
+    name: APK Android (ARM64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: apk
+      - name: cargo-apk
+        run: cargo install cargo-apk --locked
+      - name: Build
+        run: scripts/build-android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naflow-demo-apk-${{ github.sha }}
+          path: target/release/apk/naflow-demo.apk
