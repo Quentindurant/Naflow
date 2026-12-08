@@ -1,0 +1,176 @@
+# Guide de l'API
+
+Tout s'importe avec `use naflow::prelude::*;`.
+
+## 1. Réactivité
+
+```rust
+let compteur = signal(0);                    // Signal<i32>, Copy
+compteur.get();                              // lit et s'abonne (dans un effet ou une vue)
+compteur.set(5);
+compteur.update(|c| *c += 1);
+compteur.with(|c| c.to_string());           // emprunt sans clone (utile pour String/Vec)
+compteur.get_untracked();                    // lit sans s'abonner
+
+let double = memo(move || compteur.get() * 2);   // recalculé seulement si compteur change,
+                                                 // ne notifie que si la valeur change
+effect(move || println!("compteur = {}", compteur.get()));
+
+batch(|| { a.set(1); b.set(2); });          // un seul passage des effets
+untrack(|| compteur.get());                  // lecture sans dépendance
+on_cleanup(|| println!("vue détruite"));    // appelé quand le scope est détruit
+```
+
+| Fonction | Rôle |
+|---|---|
+| `signal(v)` | État réactif |
+| `memo(f)` | Valeur dérivée mise en cache |
+| `effect(f)` | Effet de bord ré-exécuté quand ses dépendances changent |
+| `batch(f)` | Regroupe plusieurs écritures |
+| `untrack(f)` | Lit sans s'abonner |
+| `on_cleanup(f)` | Nettoyage à la destruction du scope courant |
+
+## 2. Propriétés réactives
+
+Chaque modificateur accepte au choix **une valeur**, **un signal**, **un memo** ou **une
+closure** :
+
+```rust
+text("fixe")
+text(move || format!("{} articles", panier.with(|p| p.len())))
+el().bg(Color::WHITE)
+el().bg(move || if actif.get() { theme::PRIMARY } else { theme::OUTLINE })
+el().opacity(opacite_signal)
+```
+
+Seule la propriété concernée est mise à jour quand ses dépendances changent.
+
+## 3. Conteneurs
+
+| Widget | Description |
+|---|---|
+| `col(enfants)` | Colonne (flexbox vertical) |
+| `row(enfants)` | Ligne, éléments centrés verticalement |
+| `stack(enfants)` | Superposition (les enfants occupent la même cellule) |
+| `el()` | Boîte vide stylable |
+| `card(enfants)` | Carte (fond blanc, coins arrondis, ombre) |
+| `scroll(vue)` / `hscroll(vue)` | Zone défilante verticale / horizontale (inertie, rebond) |
+| `spacer()` | Prend l'espace restant |
+| `divider()` | Séparateur fin |
+| `empty()` | Rien (n'occupe pas de place) |
+
+Les enfants sont un tuple (jusqu'à 16 éléments), un `Vec<V>`, une vue seule ou `()`.
+
+## 4. Contenu
+
+| Widget | Description |
+|---|---|
+| `text(contenu)` | Texte (mise en forme complète, emoji, retour à la ligne) |
+| `button(libellé)` | Bouton principal |
+| `button_tonal(libellé)` | Bouton secondaire |
+| `text_input(signal_string)` | Champ de saisie lié à un `Signal<String>`, avec `.placeholder()` et `.on_submit()` |
+| `toggle(signal_bool)` | Interrupteur animé |
+| `image(id)` | Image chargée avec `naflow::load_image(octets)` |
+
+```rust
+let logo = naflow::load_image(include_bytes!("../assets/logo.png")).unwrap();
+image(logo).size(64.0, 64.0).radius(16.0)
+```
+
+## 5. Vues dynamiques
+
+```rust
+// Change de vue selon l'état (l'ancienne est entièrement libérée)
+dynamic(move || match onglet.get() {
+    Onglet::Accueil => accueil().any(),
+    Onglet::Profil => profil().any(),
+})
+
+// Affiche une vue si la condition est vraie
+show(move || connecte.get(), || text("Bienvenue"))
+
+// Liste à clés : seuls les éléments ajoutés ou retirés sont construits ou détruits
+for_each(move || taches.get(), |t| t.id, |t| ligne_tache(t))
+
+// Liste virtualisée : seules les lignes visibles existent (100 000+ éléments)
+virtual_list(move || 100_000, 72.0, |i| text(format!("Ligne {i}")))
+```
+
+`.any()` convertit des vues de types différents en un même type (`AnyView`).
+
+## 6. Mise en page (flexbox)
+
+| Catégorie | Modificateurs |
+|---|---|
+| Taille | `width`, `height`, `size(w, h)`, `width_pct`, `height_pct`, `fill_width`, `fill`, `min_width`, `min_height`, `max_width`, `max_height`, `aspect_ratio` |
+| Espacement | `padding`, `padding_xy`, `padding_x`, `padding_y`, `padding_top/bottom/left/right`, `margin`, `margin_x`, `margin_y`, `margin_top/bottom`, `gap` |
+| Flex | `grow(v)` (= `flex: v` de React Native), `flex_grow`, `shrink`, `basis`, `wrap` |
+| Alignement | `align_start/center/end/stretch`, `justify_start/center/end/between/around/evenly`, `center`, `self_start/center/end/stretch` |
+| Position | `absolute`, `top`, `bottom`, `left`, `right`, `inset`, `hidden` |
+
+Les valeurs sont en **points logiques** (dp sur Android, pt sur iOS).
+
+## 7. Apparence
+
+| Modificateur | Effet |
+|---|---|
+| `bg(couleur)` | Fond |
+| `hover_bg`, `pressed_bg` | Fond au survol ou à l'appui |
+| `radius(r)` / `radii(Radii)` | Coins arrondis (tous, ou un par coin) |
+| `border(épaisseur, couleur)` | Bordure |
+| `shadow(Shadow)` / `elevation(niveau)` | Ombre |
+| `opacity(o)` | Opacité (s'applique à tout le sous-arbre) |
+| `clip()` | Coupe les enfants qui débordent (avec coins arrondis) |
+| `translate`, `translate_x`, `translate_y`, `scale` | Transformations |
+| `pressed_scale(s)`, `pressed_opacity(o)` | Retour visuel à l'appui |
+
+Couleurs : `Color::hex(0x6750A4)`, `Color::rgb(103, 80, 164)`, `Color::rgba(…)`,
+`.with_alpha(0.5)`, `.lerp(autre, t)`, `.darken(t)`. Thème : `theme::PRIMARY`,
+`PRIMARY_CONTAINER`, `ON_PRIMARY_CONTAINER`, `SURFACE`, `SURFACE_CARD`, `ON_SURFACE`,
+`ON_SURFACE_MUTED`, `OUTLINE`, `SUCCESS`, `DANGER`.
+
+## 8. Texte
+
+`font_size`, `color`, `weight(FontWeight::…)`, `bold`, `semibold`, `medium`,
+`text_align(TextAlign::…)`, `text_center`, `line_height`.
+
+Ces propriétés **s'héritent** : `.color()` sur une colonne colore tous les textes qu'elle
+contient.
+
+## 9. Événements
+
+| Modificateur | Déclenché quand |
+|---|---|
+| `on_click(f)` | Appui puis relâchement sur l'élément (annulé si le doigt glisse) |
+| `on_press(f(bool))` | Début et fin d'appui |
+| `on_hover(f(bool))` | Survol (souris) |
+| `on_submit(f)` | Touche Entrée dans un `text_input` |
+| `on_mount(f(NodeId))` | Création du nœud |
+| `label("id")` | Identifiant pour les tests (et bientôt l'accessibilité) |
+
+## 10. Animations
+
+```rust
+let ouvert = signal(false);
+let largeur = animated(move || if ouvert.get() { 280.0 } else { 80.0 }, Transition::spring());
+let teinte = animated(move || if ouvert.get() { theme::PRIMARY } else { theme::OUTLINE }, Transition::ease(0.25));
+
+el().width(largeur).height(48.0).bg(teinte).radius(24.0)
+```
+
+| Transition | Comportement |
+|---|---|
+| `Transition::spring()` | Ressort amorti, interruptible (raideur 500, amortissement 38) |
+| `Transition::bouncy()` | Ressort rebondissant (300 / 14) |
+| `Transition::ease(durée)` | Courbe d'accélération sur une durée fixe |
+| `Transition::Instant` | Sans animation |
+
+Types animables : `f32`, `Color`, `Point`.
+
+## 11. Point d'entrée
+
+```rust
+naflow::main!(app);                 // titre par défaut
+naflow::main!(app, "Mon App");      // génère start() (desktop/iOS) et android_main (Android)
+naflow::VERSION                     // version de Naflow, ex. "0.1.0"
+```

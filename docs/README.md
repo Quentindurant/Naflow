@@ -1,0 +1,26 @@
+# Documentation de Naflow
+
+## Comprendre
+- [Vision](vision.md) : pourquoi Naflow, les objectifs mesurables, comment dépasser Flutter et React Native
+- [Architecture](architecture.md) : les couches, le cycle d'une mise à jour, le rendu
+- [Performance](performance.md) : méthode, résultats, pistes d'optimisation
+- [Matrice de vérification](verification.md) : ce qui est vérifié, compilé seulement ou non testé
+
+## Utiliser
+- [Démarrage](guide/demarrage.md) : lancer la démo, créer son app
+- [Guide de l'API](guide/api.md) : widgets, modificateurs, réactivité, animations
+- [Tests](guide/tests.md) : tester son interface sans téléphone
+
+## Déployer
+- [Android](deploiement/android.md)
+- [iOS](deploiement/ios.md)
+
+## Décider et planifier
+- [Feuille de route](roadmap.md)
+- [RFC](rfc/README.md) : propositions de fonctionnalités (CLI, site web → app)
+- [ADR](adr/README.md) : décisions d'architecture et leurs raisons
+
+## Traçabilité
+- [CHANGELOG](../CHANGELOG.md) : tout ce qui change, version par version
+- [VERSIONING](../VERSIONING.md) : politique de versions et processus de release
+- [CONTRIBUTING](../CONTRIBUTING.md) : conventions de commits, définition de « terminé »

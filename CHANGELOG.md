@@ -1,0 +1,88 @@
+# Changelog
+
+Toutes les modifications notables de Naflow sont consignées dans ce fichier.
+
+Le format suit [Keep a Changelog 1.1.0](https://keepachangelog.com/fr/1.1.0/) et le projet
+respecte le [versionnage sémantique](https://semver.org/lang/fr/) (voir [VERSIONING.md](VERSIONING.md)).
+Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**, **Corrigé**,
+**Sécurité**.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-08
+
+Première version : les fondations du moteur, de la réactivité jusqu'à l'APK Android.
+
+### Ajouté
+
+#### `naflow-reactive`, réactivité à grain fin
+- `signal`, `Signal::{get, set, update, with, set_if_changed, get_untracked…}` (type `Copy`).
+- `effect`, `memo` (ne notifie que si la valeur change), `batch`, `untrack`, `on_cleanup`.
+- Scopes propriétaires (`create_root`, `create_child_scope`, `Owner::dispose`, `Owner::run_in`) :
+  libération automatique des effets et signaux d'une vue détruite.
+- Détection des boucles d'effets infinies.
+
+#### `naflow-core`, moteur d'interface
+- Arbre de nœuds retenu, avec mises à jour ciblées.
+- Layout flexbox et grid (taffy 0.16) avec la sémantique de React Native.
+- Texte avec cosmic-text 0.19 : police Inter embarquée, repli sur les polices système
+  Android et iOS, emoji couleur, style hérité.
+- Widgets : `col`, `row`, `stack`, `el`, `card`, `scroll`, `hscroll`, `spacer`, `divider`,
+  `empty`, `text`, `button`, `button_tonal`, `text_input`, `toggle`, `image`.
+- Vues dynamiques : `dynamic`, `show`, `for_each` (diff par clé), `virtual_list`.
+- Plus de 80 modificateurs (taille, espacement, flex, position, fond, coins, bordure, ombre,
+  opacité, clip, transformations, retour visuel à l'appui, texte, événements).
+- Gestes : seuil de toucher, défilement inertiel, rebond élastique façon iOS, indicateur de
+  défilement, arrêt de l'inertie au toucher.
+- Saisie de texte UTF-8 : curseur, effacement, flèches, Début/Fin, défilement horizontal.
+- Animations : `animated` avec `Transition::{spring, bouncy, ease, Instant}`, sur `f32`,
+  `Color` et `Point`.
+- Thème par défaut inspiré de Material 3 (`theme::*`).
+
+#### `naflow-render`, rendu GPU
+- wgpu 31 : Vulkan, Metal, DX12 et GLES.
+- Ubershader WGSL unique, **1 draw call instancié par frame** : rectangles arrondis SDF
+  avec bordure, ombres gaussiennes, glyphes monochromes et couleur, images, clip arrondi
+  par instance.
+- Atlas de glyphes et d'images (2048², etagere), réinitialisés automatiquement quand ils
+  sont pleins.
+- Rendu hors écran (`Offscreen`) pour les tests et les captures.
+
+#### `naflow-shell`, plateformes
+- winit 0.30 : un seul chemin de code pour Android (NativeActivity, sans Java ni Kotlin),
+  iOS, macOS, Windows et Linux.
+- Surface GPU recréée au retour au premier plan et libérée en arrière-plan.
+- `ControlFlow::Wait` : 0 frame dessinée au repos.
+- Clavier virtuel, souris, molette, tactile (un doigt), clavier physique.
+- Version de Naflow écrite dans les logs au démarrage.
+
+#### `naflow`, façade
+- `prelude`, macro `naflow::main!` (points d'entrée desktop, iOS et Android), `load_image`.
+- `naflow::VERSION`.
+- Mode headless (`naflow::headless::Headless`) : horloge simulée, gestes, rendu GPU réel,
+  captures PNG.
+
+#### Démo, tests et outils
+- Application de démonstration : compteur, animations, tâches, liste de 100 000 lignes.
+- 8 tests d'interface de bout en bout et 6 tests unitaires de réactivité.
+- Micro-benchmarks (`--bin bench`) et générateur de captures (`--bin screenshots`).
+- `scripts/build-android.sh` : APK ARM64 signé (clé de développement générée).
+- `scripts/build-ios.sh` : build et lancement sur le simulateur iOS (non testé, il faut un Mac).
+- `scripts/release.sh` : préparation d'une version (version, CHANGELOG, tag).
+- CI GitHub Actions : tests, vérification des 6 cibles, APK ; release automatique sur tag.
+
+#### Documentation
+- README, vision, architecture, guides (démarrage, API, tests), déploiement Android et iOS,
+  performance, matrice de vérification, feuille de route.
+- 9 ADR (décisions d'architecture) et 2 RFC (CLI `naflow`, site web → app).
+- VERSIONING, CONTRIBUTING et ce CHANGELOG.
+
+### Vérifié
+- Compilation : `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`,
+  `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin`,
+  `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`.
+- APK : 4,2 Mo, minSdk 26, targetSdk 34, `versionCode` 16777472.
+- Non testé sur un appareil réel (voir [docs/verification.md](docs/verification.md)).
+
+[Unreleased]: https://github.com/Quentindurant/Naflow/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Quentindurant/Naflow/releases/tag/v0.1.0

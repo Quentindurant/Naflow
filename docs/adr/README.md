@@ -1,0 +1,33 @@
+# Décisions d'architecture (ADR)
+
+Un **ADR** (*Architecture Decision Record*) explique une décision technique importante :
+le contexte, ce qui a été choisi, les conséquences et les alternatives écartées. Une
+décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel ADR qui la
+**remplace**, et on met à jour le statut de l'ancien.
+
+| N° | Décision | Statut | Date |
+|---|---|---|---|
+| [0001](0001-rust-et-rendu-propre.md) | Rust et rendu propre plutôt que widgets natifs | Acceptée | 2026-12-08 |
+| [0002](0002-reactivite-grain-fin.md) | Réactivité à grain fin (signaux) plutôt que DOM virtuel | Acceptée | 2026-12-08 |
+| [0003](0003-wgpu-ubershader.md) | wgpu et un ubershader unique (1 draw call par frame) | Acceptée | 2026-12-08 |
+| [0004](0004-taffy-flexbox-react-native.md) | Layout flexbox (taffy) avec la sémantique de React Native | Acceptée | 2026-12-08 |
+| [0005](0005-texte-cosmic-text.md) | cosmic-text et police Inter embarquée | Acceptée | 2026-12-08 |
+| [0006](0006-winit-nativeactivity.md) | winit + NativeActivity : zéro Java/Kotlin | Acceptée | 2026-12-08 |
+| [0007](0007-tests-headless.md) | Tests d'interface headless avec rendu GPU logiciel | Acceptée | 2026-12-08 |
+| [0008](0008-melange-srgb.md) | Mélange des couleurs dans l'espace sRGB | Acceptée | 2026-12-08 |
+| [0009](0009-version-unique-tracabilite.md) | Version unique et traçabilité totale | Acceptée | 2026-12-08 |
+
+## Modèle
+
+```markdown
+# ADR NNNN — Titre
+
+| Statut | Date |
+|---|---|
+| Proposée / Acceptée / Remplacée par NNNN | AAAA-MM-JJ |
+
+## Contexte
+## Décision
+## Conséquences
+## Alternatives écartées
+```

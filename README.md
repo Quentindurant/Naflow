@@ -1,2 +1,116 @@
 # Naflow
-Natif en rust mdr
+
+**Des apps mobiles natives en Rust : aussi rapides que possible, aussi simples à
+déployer qu'un site web.**
+
+Une seule base de code pour **Android et iOS** (et aussi macOS, Windows et Linux). Un rendu
+GPU maison comme Flutter, une réactivité plus fine que React, et aucun runtime.
+
+[![CI](https://github.com/Quentindurant/Naflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Quentindurant/Naflow/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-0.1.0-6750A4)
+![Licence](https://img.shields.io/badge/licence-MIT%20%2F%20Apache--2.0-blue)
+
+> **Statut : v0.1.0, prototype.** Le moteur fonctionne de bout en bout (réactivité, layout,
+> texte, rendu GPU, gestes, animations, APK Android), mais n'a pas encore été testé sur
+> un appareil réel. Ce qui est vérifié, et comment : [docs/verification.md](docs/verification.md).
+
+| Accueil | Compteur animé | Tâches | Liste de 100 000 lignes |
+|---|---|---|---|
+| ![](screenshots/1-accueil.png) | ![](screenshots/2-compteur-anime.png) | ![](screenshots/3-taches.png) | ![](screenshots/4-liste-inertie.png) |
+
+*Ce sont de vrais rendus GPU du moteur (en mode headless), pas des maquettes.*
+
+## L'ambition
+
+| | React Native | Flutter | PWA | **Naflow** |
+|---|---|---|---|---|
+| Langage | JavaScript | Dart | JavaScript | **Rust natif, sans runtime ni ramasse-miettes** |
+| Mise à jour de l'UI | re-rendu + diff | rebuild + diff | DOM | **signaux : seule la propriété qui change** |
+| Rendu identique partout | non | oui | non | **oui, 1 draw call par frame** |
+| App au repos | — | — | — | **0 frame, 0 % CPU** |
+| Déploiement | Gradle + Xcode + Metro | Gradle + Xcode | trivial, mais hors stores | **une commande** *(en cours, [RFC 0001](docs/rfc/0001-cli-naflow.md))* |
+| Site web → app | — | — | c'est déjà un site | **`naflow web <url>`** *(prévu, [RFC 0002](docs/rfc/0002-site-web-vers-app.md))* |
+
+Pourquoi et comment : [docs/vision.md](docs/vision.md).
+
+## En 20 lignes
+
+```rust
+use naflow::prelude::*;
+
+fn app() -> impl View {
+    let count = signal(0);
+    col((
+        text(move || format!("Compteur : {}", count.get())).font_size(32.0).bold(),
+        row((
+            button("−1").on_click(move || count.update(|c| *c -= 1)),
+            button("+1").on_click(move || count.update(|c| *c += 1)),
+        ))
+        .gap(12.0),
+        show(move || count.get() >= 10, || text("Bravo ! 🎉").color(theme::SUCCESS)),
+    ))
+    .gap(16.0)
+    .center()
+    .fill()
+}
+
+naflow::main!(app, "Mon app");
+```
+
+`app()` ne s'exécute **qu'une seule fois**. Quand `count` change, seul le texte qui le lit
+est mis à jour.
+
+## Démarrer
+
+```bash
+cargo run -p naflow-demo --release          # démo sur desktop
+scripts/build-android.sh                    # APK Android (≈ 4,2 Mo)
+scripts/build-ios.sh "iPhone 15"            # simulateur iOS (sur Mac)
+cargo test --workspace --release            # 14 tests, dont 8 d'interface de bout en bout
+```
+
+Guide complet : [docs/guide/demarrage.md](docs/guide/demarrage.md).
+
+## Mesures (v0.1.0)
+
+| Scénario | Temps |
+|---|---|
+| Frame après changement d'un signal (effets + layout + peinture) | **0,7 ms** |
+| Frame de défilement inertiel | **0,48 ms** |
+| Liste de **100 000 lignes**, frame d'inertie | **0,035 ms**, 171 nœuds en mémoire |
+| App au repos | **0 frame** |
+
+Mesuré sur un CPU serveur à 2,3 GHz sans GPU. Le budget d'une frame est de 16,7 ms à
+60 Hz. Méthode et détails : [docs/performance.md](docs/performance.md).
+
+## Documentation
+
+| | |
+|---|---|
+| [Vision](docs/vision.md) | Pourquoi Naflow, objectifs mesurables |
+| [Architecture](docs/architecture.md) | Les couches et le cycle d'une mise à jour |
+| [Guide de l'API](docs/guide/api.md) | Widgets, modificateurs, réactivité, animations |
+| [Tests](docs/guide/tests.md) | Tester son interface sans téléphone |
+| [Android](docs/deploiement/android.md) · [iOS](docs/deploiement/ios.md) | Déploiement |
+| [Feuille de route](docs/roadmap.md) | De 0.1 à 1.0 |
+| [ADR](docs/adr/README.md) · [RFC](docs/rfc/README.md) | Décisions et propositions |
+| [Index complet](docs/README.md) | |
+
+## Traçabilité
+
+- **[CHANGELOG.md](CHANGELOG.md)** : chaque changement, version par version.
+- **[VERSIONING.md](VERSIONING.md)** : SemVer, tags `vX.Y.Z`, correspondance avec les stores,
+  processus de release (`scripts/release.sh`).
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** : Conventional Commits, définition de « terminé ».
+- **CI** : chaque commit est testé et compilé pour 6 cibles ; chaque tag publie une release
+  avec l'APK et son empreinte SHA-256.
+
+## Limites actuelles
+
+Accessibilité (TalkBack / VoiceOver), multi-touch, safe area, saisie de texte avancée
+(sélection, IME asiatiques), navigation avec transitions, modules natifs (caméra,
+notifications…), hot reload. Tout est planifié dans la [feuille de route](docs/roadmap.md).
+
+## Licence
+
+Au choix : [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE).

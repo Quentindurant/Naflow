@@ -1,0 +1,118 @@
+# Architecture
+
+## Vue d'ensemble
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│ Application : fn app() -> impl View        (naflow::prelude)  │
+├───────────────────────────────────────────────────────────────┤
+│ naflow            façade : prelude, main!, run, headless      │
+├───────────────┬───────────────────────────────────────────────┤
+│ naflow-shell  │ fenêtre et cycle de vie (winit) : Android      │
+│               │ NativeActivity, iOS UIKit, macOS/Windows/Linux │
+├───────────────┼───────────────────────────────────────────────┤
+│ naflow-render │ wgpu : ubershader WGSL, atlas de glyphes,      │
+│               │ 1 draw call instancié par frame                │
+├───────────────┼───────────────────────────────────────────────┤
+│ naflow-core   │ arbre de nœuds, layout (taffy), texte          │
+│               │ (cosmic-text), gestes, animations, widgets     │
+├───────────────┼───────────────────────────────────────────────┤
+│ naflow-reactive│ signaux, effets, memo, batch, scopes          │
+└───────────────┴───────────────────────────────────────────────┘
+  Vulkan / GLES (Android) · Metal (iOS, macOS) · DX12 (Windows)
+```
+
+Chaque crate ne dépend que des couches situées en dessous d'elle.
+
+| Crate | Rôle | Fichiers clés |
+|---|---|---|
+| `naflow-reactive` | Moteur réactif à grain fin | `src/lib.rs` |
+| `naflow-core` | Tout ce qui est indépendant du GPU et de la plateforme | `tree.rs`, `view.rs`, `widgets.rs`, `app.rs`, `text.rs`, `anim.rs` |
+| `naflow-render` | Traduit une `Scene` en commandes GPU | `lib.rs`, `shader.wgsl`, `offscreen.rs` |
+| `naflow-shell` | Relie l'app au système (fenêtre, surface GPU, entrées) | `lib.rs` |
+| `naflow` | API publique et outils de test | `lib.rs`, `headless.rs` |
+
+## Le cycle de vie d'une mise à jour
+
+```
+toucher ──► App::handle(Event)
+              │  hit-test (ordre de peinture inverse) → on_click …
+              ▼
+         signal.set(v) ──► effets abonnés (ordre de création, en lot)
+                              │  ex. : nouveau texte d'un nœud, nouvelle couleur
+                              ▼
+                         mutation ciblée de l'arbre (1 nœud)
+                              │
+App::frame(now) ◄────────────┘   (seulement si needs_frame())
+  1. animations (ressorts) + défilement inertiel
+  2. layout flexbox (taffy, incrémental)
+  3. publication des métriques de défilement (listes virtualisées) → re-layout si besoin
+  4. peinture → Scene (liste de primitives)
+              ▼
+Renderer::prepare  (glyphes rasterisés une fois → atlas, instances → buffer GPU)
+Renderer::render   (1 draw call)
+```
+
+**Pourquoi c'est rapide :** il n'y a ni DOM virtuel ni comparaison d'arbres. `app()`
+s'exécute une seule fois. Ensuite, chaque propriété réactive est un petit effet qui ne
+modifie que son nœud.
+
+## Réactivité (`naflow-reactive`)
+
+- **Runtime local au thread** (`thread_local!`), avec des slotmaps pour les signaux, les
+  effets et les propriétaires.
+- `Signal<T>` est `Copy` : on le capture sans `clone()` dans les closures.
+- **Suivi automatique** : lire un signal dans un effet abonne cet effet au signal.
+- **Propriétaires (scopes)** : chaque effet appartient à un scope. `dynamic`, `show` et
+  `for_each` créent des scopes enfants qui sont détruits avec leur vue, ce qui libère tous
+  les signaux, effets et `on_cleanup`. Le test `navigation_entre_onglets_sans_fuite` le
+  vérifie.
+- **Règle d'or** : on n'écrit jamais un signal pendant un emprunt de l'arbre
+  (`with_tree`). Les callbacks utilisateur sont appelés hors emprunt.
+
+## Arbre et layout (`naflow-core`)
+
+- L'arbre vit dans un `RefCell<Option<Tree>>` local au thread. On y accède avec des
+  emprunts courts (`with_tree`).
+- **Layout** : taffy (flexbox + grid), avec la **sémantique React Native** :
+  conteneurs en `flex_shrink: 0` et `min_size: 0`, `.grow(v)` = `flex: v`
+  (`basis 0, shrink 1`), et `row` aligné au centre par défaut.
+- **Texte** : cosmic-text pour la mise en forme, Inter embarquée, repli sur les polices du
+  système (`/system/fonts` sous Android, `/System/Library/Fonts` sous iOS). Le style de
+  texte est hérité comme en CSS.
+- **Peinture** : parcours en profondeur avec transformations (translation, échelle),
+  élimination de ce qui est hors écran, clip arrondi et décalage des zones défilantes.
+
+## Rendu (`naflow-render`)
+
+- **Un seul ubershader WGSL**, où chaque instance est une primitive : rectangle arrondi
+  avec bordure, ombre, glyphe monochrome, glyphe couleur (emoji) ou image.
+- **SDF** : les coins arrondis, les bordures et le clip sont calculés au pixel près dans le
+  shader. Les ombres utilisent l'approximation gaussienne d'Evan Wallace.
+- **Atlas** : R8 pour les glyphes monochromes, RGBA pour les emoji et les images
+  (2048², allocateur etagere). Quand un atlas est plein, il est réinitialisé et la frame
+  est reconstruite.
+- **Couleurs** : alpha prémultiplié, mélange dans l'espace sRGB, comme les navigateurs et
+  Figma ([ADR 0008](adr/0008-melange-srgb.md)).
+
+## Plateforme (`naflow-shell`)
+
+- winit 0.30 (`ApplicationHandler`), un seul chemin de code pour toutes les plateformes.
+- **Android** : NativeActivity, sans une ligne de Java ou de Kotlin. La surface GPU est
+  recréée à `resumed` et libérée à `suspended`.
+- **Économie d'énergie** : `ControlFlow::Wait`. On ne redessine que si `needs_frame()`
+  est vrai (animation, défilement inertiel ou changement d'état).
+- **Clavier virtuel** : `set_ime_allowed` quand un champ a le focus.
+
+## Tests headless
+
+`naflow::headless::Headless` exécute l'app sans fenêtre, avec une horloge simulée à 60 Hz.
+Le rendu passe par le vrai GPU, en logiciel si nécessaire (lavapipe). Voir
+[guide/tests.md](guide/tests.md).
+
+## Limites connues de l'architecture actuelle
+
+- La peinture est refaite entièrement à chaque frame demandée (environ 0,5 ms pour 5 000
+  nœuds). Une peinture incrémentale par zones sales est prévue.
+- Un seul pointeur est suivi (pas de multi-touch).
+- Un seul thread UI. Le travail lourd devra passer par une API de tâches asynchrones (à concevoir).
