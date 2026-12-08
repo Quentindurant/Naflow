@@ -1,0 +1,21 @@
+[package]
+name = "naflow-shell"
+description = "Intégration plateforme (Android, iOS, desktop) de Naflow via winit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+naflow-core.workspace = true
+naflow-render.workspace = true
+naflow-reactive.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+pollster.workspace = true
+log.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, features = ["android-native-activity"] }
+android_logger = "0.15"
