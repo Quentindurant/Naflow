@@ -1,0 +1,16 @@
+[package]
+name = "naflow-render"
+description = "Moteur de rendu GPU (wgpu : Vulkan, Metal, DX12, GLES) de Naflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+naflow-core.workspace = true
+wgpu.workspace = true
+etagere.workspace = true
+bytemuck.workspace = true
+cosmic-text.workspace = true
+log.workspace = true
