@@ -10,6 +10,20 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **CLI `naflow`** (crate `naflow-cli`, RFC 0001 et 0005, B-071), l'équivalent d'Expo CLI :
+  - `new` : un projet prêt à lancer et à tester (app, test d'interface, `naflow.toml`) ;
+  - `doctor` : vérifie Rust, les cibles, cargo-apk, Java, le SDK, le NDK, la plateforme et
+    `adb`, avec la commande qui corrige chaque problème ; `--corriger` lance celles qui
+    peuvent l'être sans risque ;
+  - `check` : valide `naflow.toml` ;
+  - `sync` : génère le bloc Android de `Cargo.toml` depuis `naflow.toml`, avec une mise à
+    jour vérifiée qui ne touche pas au reste du fichier ;
+  - `build android` : APK signé ;
+  - `run android` : installe, lance et affiche les journaux sur le téléphone branché.
+
+  Deux dépendances seulement, aucun code `unsafe`. Guide : [docs/guide/cli.md](docs/guide/cli.md).
+- `naflow.toml` : `[android] architectures = ["arm64", "x86_64"…]` (par défaut `arm64`),
+  écrit dans `build_targets` de cargo-apk.
 - Crate `naflow-modules`, exposée en `naflow::modules` : le socle des **modules natifs**
   façon `expo-*` (RFC 0005, B-072). Elle comprend :
   - un trait `Backend` avec des backends Android, iOS, bureau et un **téléphone simulé**
@@ -68,6 +82,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- La démo et `scripts/build-android.sh` passent par la CLI : le bloc Android de
+  `examples/demo/Cargo.toml` est généré depuis son `naflow.toml`. La CI vérifie qu'il est à
+  jour, lance `naflow doctor`, et construit l'APK d'un projet tout neuf créé par `naflow new`
+  (dont elle lance aussi les tests).
 - Consignes de l'agent : il traite les PR Dependabot (notes de version lues, fusion si CI verte), ne lance jamais « Publier une version » et n'affaiblit jamais la sécurité.
 - Publication en un clic : workflow « Publier une version » (onglet Actions de GitHub) qui
   vérifie, versionne, tague, construit l'APK et crée la release ; `release.yml` devient

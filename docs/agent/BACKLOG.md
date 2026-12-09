@@ -79,7 +79,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-071 | CLI `naflow` (RFC 0001 + 0005) : `new` (modèles Rust / web), `doctor` (vérifie et installe), `build android`, `run android` (adb) | « Une commande pour tout » | Chaque sous-commande testée (sorties, erreurs) ; doc | L | B-070 |
+| B-071b | CLI, suite : `naflow doctor --corriger` installe aussi le SDK, le NDK et la plateforme (cmdline-tools vérifiés par SHA-256) ; `naflow add <module>` (ajoute le module et sa raison dans `naflow.toml`) ; AAB | « Une commande pour tout », moins de 10 minutes de l'installation au téléphone | Tests sur machine simulée ; job CI sur machine vierge | M | B-071 |
 | B-074 | `storage` (clé-valeur, remplace B-028) et `secure_store` (Android Keystore / iOS Keychain) | Préférences et secrets | Tests simulés ; chiffrement matériel documenté | M | B-072 |
 | B-075 | `file_system` (dossiers app/cache/documents, lecture/écriture, téléchargement) | Fichiers de l'app | Tests sur le backend bureau | S | B-072 |
 | B-076 | `naflow-router` : pile, onglets, modales, transitions, retour, liens profonds typés (remplace B-022) | Toute vraie app a plusieurs écrans | Tests headless de navigation ; démo | L | B-005 |
@@ -124,6 +124,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 |---|---|---|
 | B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#6](https://github.com/Quentindurant/Naflow/pull/6) |
 | B-072 | Socle `naflow-modules` : trait `Backend`, backends Android (propriétés système), iOS (Foundation), bureau et simulé ; permissions typées ; modules `device` et `application` ; `naflow::modules` | [#7](https://github.com/Quentindurant/Naflow/pull/7) |
+| B-071 | CLI `naflow` : `new`, `doctor` (`--corriger`), `check`, `sync`, `build android`, `run android` ; architectures Android dans `naflow.toml` ; CI : projet neuf → tests → APK | [#8](https://github.com/Quentindurant/Naflow/pull/8) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |

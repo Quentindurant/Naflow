@@ -38,7 +38,11 @@ perimetre = "/"                      # scope : ce qui reste dans l'app (le reste
 [android]
 sdk_min = 26                         # min_sdk : Android 8 par défaut
 sdk_cible = 34                       # target_sdk
+architectures = ["arm64"]            # abis : arm64 (défaut), armv7, x86_64 (émulateur sur PC), x86
 ```
+
+La commande [`naflow`](cli.md) applique ce fichier : `naflow sync` écrit le bloc Android de
+`Cargo.toml`, `naflow check` le valide.
 
 Seule la section `[app]` est obligatoire, avec `nom`, `identifiant` et `version`.
 
@@ -64,6 +68,7 @@ Les règles :
 | `liens.schema` | Minuscules, commence par une lettre. Les schémas du système (`http`, `file`, `intent`…) sont refusés. |
 | `liens.domaines` | Noms de domaine (`*.exemple.fr` accepté), sans `https://`, sans doublon. |
 | `web.url` | `https://`. `http://` n'est accepté que pour le développement local (`localhost`, réseau privé, `10.0.2.2`). |
+| `architectures` | Parmi `arm64`, `armv7`, `x86_64`, `x86` (noms Android `arm64-v8a`… et cibles Rust acceptés), sans doublon, au moins une. |
 | tout le fichier | **Aucun secret.** Les champs `token`, `password`, `api_key`… et les valeurs qui ressemblent à une clé (GitHub, Stripe, AWS, Google, Slack, clé privée) sont refusés. Utilisez le module `secure_store`, ou les secrets de la CI. |
 
 ## Catalogue des modules

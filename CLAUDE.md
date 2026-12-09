@@ -30,7 +30,8 @@ scripts/install-deps-linux.sh                                      # à lancer d
 cargo test --workspace --release                                   # tests (GPU logiciel : mesa-vulkan-drivers)
 cargo run -p naflow-demo --release --bin bench                     # performances
 cargo run -p naflow-demo --release --bin screenshots -- screenshots
-scripts/build-android.sh                                           # APK (Android SDK/NDK dans /opt/android-sdk)
+scripts/build-android.sh                                           # APK de la démo, via la CLI naflow (SDK/NDK dans /opt/android-sdk)
+cargo run -p naflow-cli --release -- doctor                       # vérifie l'environnement Android
 cargo check -p naflow-demo --target aarch64-apple-ios              # iOS (compile seulement, sans Mac)
 ```
 

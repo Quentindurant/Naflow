@@ -6,44 +6,46 @@
 ## Prérequis (une seule fois)
 
 ```bash
-rustup target add aarch64-linux-android
-cargo install cargo-apk
-# Android SDK (platform 34 + build-tools) et NDK : via Android Studio ou sdkmanager
-export ANDROID_HOME=$HOME/Android/Sdk               # adapte le chemin
-export ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/<version>
+naflow doctor              # vérifie Rust, cibles, cargo-apk, Java, SDK, NDK, plateforme, adb
+naflow doctor --corriger   # installe les cibles Rust et cargo-apk s'ils manquent
 ```
 
-Java (fourni avec Android Studio) est encore nécessaire pour `keytool` et `apksigner`. La
-[RFC 0001](../rfc/0001-cli-naflow.md) prévoit de supprimer cette dépendance.
+Le SDK et le NDK s'installent avec Android Studio (*SDK Manager*) ou `sdkmanager` ;
+`naflow doctor` donne le paquet exact à installer. Java (fourni avec Android Studio) est
+encore nécessaire pour `keytool` et `apksigner`. La [RFC 0001](../rfc/0001-cli-naflow.md)
+prévoit de supprimer cette dépendance.
 
-## Construire et installer
+## Construire, installer, lancer
 
 ```bash
-scripts/build-android.sh                    # → target/release/apk/naflow-demo.apk
-adb install -r target/release/apk/naflow-demo.apk
-adb logcat | grep -iE "naflow|rust"          # logs
+naflow run android                  # compile, installe et lance sur le téléphone branché
+naflow run android --journaux       # … puis affiche les journaux de l'app
+naflow build android                # seulement l'APK : target/release/apk/<nom>.apk
+naflow build android --debug        # build de débogage
 ```
 
-Pour ton app : `scripts/build-android.sh mon-app` (nom du paquet Cargo).
+Dans ce dépôt, pour la démo : `naflow -C examples/demo build android` (ou
+`scripts/build-android.sh`).
 
-## Configuration (`Cargo.toml` de l'app)
+## Configuration
+
+Elle se fait dans [`naflow.toml`](../guide/naflow-toml.md), pas dans `Cargo.toml` :
 
 ```toml
-[package.metadata.android]
-package = "fr.exemple.monapp"        # identifiant unique sur le Play Store
-build_targets = ["aarch64-linux-android"]   # + "armv7-linux-androideabi", "x86_64-linux-android"
+[app]
+nom = "Mon App"
+identifiant = "fr.exemple.monapp"    # identifiant unique sur le Play Store
+version = "1.0.0"
 
-[package.metadata.android.sdk]
-min_sdk_version = 26                 # Android 8.0
-target_sdk_version = 34
-
-[package.metadata.android.application]
-label = "Mon App"
-theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
-
-[package.metadata.android.application.activity]
-config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
+[android]
+sdk_min = 26                         # Android 8.0
+sdk_cible = 34
+architectures = ["arm64"]            # + "armv7" (vieux téléphones), "x86_64" (émulateur sur PC)
 ```
+
+`naflow sync` (lancé aussi par chaque `naflow build`) en déduit le bloc
+`[package.metadata.android]` de `Cargo.toml`, que lit cargo-apk : identifiant, nom,
+permissions des modules, liens profonds, trafic HTTP interdit, architectures.
 
 ## Version de l'app
 
@@ -57,8 +59,8 @@ config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|ui
 
 | Usage | Clé |
 |---|---|
-| Développement | `~/.android/naflow-dev.keystore`, générée automatiquement par le script (mot de passe `android`) |
-| Publication | **Ta propre clé**, à garder précieusement : `CARGO_APK_RELEASE_KEYSTORE=/chemin/cle.jks CARGO_APK_RELEASE_KEYSTORE_PASSWORD=… scripts/build-android.sh` |
+| Développement | `~/.android/naflow-dev.keystore`, générée automatiquement au premier `naflow build android` (mot de passe `android`) |
+| Publication | **Ta propre clé**, à garder précieusement : `CARGO_APK_RELEASE_KEYSTORE=/chemin/cle.jks CARGO_APK_RELEASE_KEYSTORE_PASSWORD=… naflow build android` |
 
 ⚠️ Si tu perds la clé de publication, tu ne peux plus mettre ton app à jour sur le Play
 Store (sauf avec la signature gérée par Google Play, activée par défaut pour les nouvelles
