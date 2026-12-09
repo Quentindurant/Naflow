@@ -12,6 +12,7 @@
 //! ```
 #![forbid(unsafe_code)]
 
+pub mod add;
 pub mod android;
 pub mod doctor;
 pub mod host;
@@ -71,6 +72,8 @@ COMMANDES
       --id <identifiant>     identifiant de l'app (ex. fr.monentreprise.monapp)
       --nom-affiche <nom>    nom sous l'icône (par défaut : tiré du nom du projet)
       --naflow-local <dir>   utilise une copie locale de la crate naflow
+  add <module>           Active un module natif (camera, location, haptics…) et ses permissions
+      --raison \"<texte>\"   pourquoi l'app en a besoin (obligatoire pour les données sensibles)
   doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
       --corriger             installe ce qui peut l'être automatiquement
   check                  Valide naflow.toml et vérifie que Cargo.toml est à jour
@@ -95,6 +98,13 @@ Documentation : https://github.com/Quentindurant/Naflow/blob/main/docs/guide/cli
 pub enum Command {
     /// `naflow new`.
     New(new::NewOptions),
+    /// `naflow add`.
+    Add {
+        /// Nom du module.
+        module: String,
+        /// Raison montrée à l'utilisateur.
+        reason: Option<String>,
+    },
     /// `naflow doctor`.
     Doctor {
         /// Lancer les corrections automatiques.
@@ -182,6 +192,20 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 return Err(CliError::usage("donne un nom : `naflow new mon-app`"));
             }
             Command::New(options)
+        }
+        "add" | "ajouter" => {
+            let mut module = None;
+            let mut reason = None;
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--raison" | "--reason" => reason = Some(value(&mut it, &arg)?),
+                    a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour add : {a}"))),
+                    a if module.is_none() => module = Some(a.to_string()),
+                    a => return Err(CliError::usage(format!("un seul module à la fois (argument en trop : {a})"))),
+                }
+            }
+            let module = module.ok_or_else(|| CliError::usage("quel module ? `naflow add camera --raison \"…\"`"))?;
+            Command::Add { module, reason }
         }
         "doctor" | "docteur" => {
             let mut fix = false;
@@ -276,6 +300,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Help => out.write_all(HELP.as_bytes()).map_err(io),
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
+        Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
         Command::Check => cmd_check(dir, out),
         Command::Sync { check_only } => cmd_sync(check_only, dir, out),
@@ -304,6 +329,34 @@ fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result
         .map_err(io)?;
     }
     Ok(())
+}
+
+fn cmd_add(name: &str, reason: Option<&str>, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let module = add::find_module(name)?;
+    let project = project::load(dir)?;
+    let path = project.dir.join("naflow.toml");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| CliError::new(format!("lecture de {} impossible : {e}", path.display())))?;
+    let before: std::collections::BTreeSet<&str> = project.config.android_permissions();
+    let updated = add::add_module(&text, module, reason)?;
+    std::fs::write(&path, &updated)
+        .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+    writeln!(out, "✅ Module « {} » activé dans naflow.toml", module.name()).map_err(io)?;
+
+    let mut project = project::load(dir)?;
+    let added: Vec<&str> = project.config.android_permissions().difference(&before).copied().collect();
+    if !added.is_empty() {
+        writeln!(out, "   Permissions Android ajoutées : {}", added.join(", ")).map_err(io)?;
+    }
+    if !module.ios_usage_keys().is_empty() {
+        writeln!(out, "   iOS : la raison sera affichée avec la demande ({})", module.ios_usage_keys().join(", "))
+            .map_err(io)?;
+    }
+    let synced = project.write_synced()?;
+    if synced.changed {
+        writeln!(out, "✅ Cargo.toml mis à jour").map_err(io)?;
+    }
+    writeln!(out, "   Utilisation : docs/guide/modules.md").map_err(io)
 }
 
 fn cmd_doctor(fix: bool, host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
