@@ -12,7 +12,19 @@ docs), puis la propose et la fusionne dans `main` si la CI est verte. Tout est t
 | Voir ce qu'il a fait | [JOURNAL.md](JOURNAL.md), les pull requests GitHub, le [CHANGELOG](../../CHANGELOG.md) |
 | Voir ce qu'il compte faire | [BACKLOG.md](BACKLOG.md) |
 | Refuser un changement | Ferme sa pull request avec un commentaire : il en tiendra compte au passage suivant |
+| Lui parler directement | Écris-lui dans sa session Claude Code « Naflow — agent d'amélioration continue » |
+| Le relancer tout de suite | Lance la tâche planifiée du même nom à la main (« Exécuter maintenant ») |
 | L'arrêter | Désactive la tâche planifiée « Naflow — agent d'amélioration continue » dans Claude |
+
+## Où il tourne
+
+- Une **session Claude Code dédiée**, « Naflow — agent d'amélioration continue », avec le
+  dépôt attaché en écriture : c'est là que se lit tout son travail, passage par passage.
+- Une **tâche planifiée** du même nom lui envoie un message « Nouveau passage » **toutes les
+  6 heures** (vers 00 h 32, 06 h 32, 12 h 32 et 18 h 32 UTC). La conversation continue d'un
+  passage à l'autre ; le conteneur, lui, peut être neuf : il réinstalle ses outils à chaque fois.
+- Chaque passage consomme de l'usage Claude : espace les passages (ou désactive la tâche)
+  si c'est trop.
 
 ## Ce qu'il fait à chaque passage
 
