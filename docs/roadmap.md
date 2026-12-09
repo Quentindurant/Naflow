@@ -34,7 +34,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] Analyseur de compatibilité Next.js, modes embarqué / connecté / hybride, `@naflow/next` (RFC 0003 P2)
 - [ ] Lecture du manifest, génération des icônes (RFC 0002 P1)
 - [ ] Projet de référence `examples/next-nest`
-- [ ] CLI `naflow new` / `doctor` / `build android` / `run android` (RFC 0001, RFC 0005 P0)
+- [x] CLI `naflow new` / `doctor` / `check` / `sync` / `build android` / `run android` (RFC 0001, RFC 0005 P0)
 
 ## 0.4.0 — TypeScript natif + iOS
 - [ ] `@naflow/bridge` (API typée : partage, haptique, biométrie, stockage sécurisé) et `@naflow/nest` (push, CORS, liens profonds) (RFC 0003 P3)

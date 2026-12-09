@@ -10,6 +10,7 @@
 - [Démarrage](guide/demarrage.md) : lancer la démo, créer son app
 - [Guide de l'API](guide/api.md) : widgets, modificateurs, réactivité, animations
 - [Tests](guide/tests.md) : tester son interface sans téléphone
+- [CLI `naflow`](guide/cli.md) : créer, vérifier, construire et lancer une app
 - [`naflow.toml`](guide/naflow-toml.md) : configurer son app en un seul fichier (modules, permissions, liens profonds)
 - [Modules natifs](guide/modules.md) : appareil, application, permissions (équivalents des `expo-*`), testables sans téléphone
 

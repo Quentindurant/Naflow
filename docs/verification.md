@@ -61,6 +61,9 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Modules `device` et `application` sur Android (propriétés système, nom du processus) | 🟡 | `cargo check` ARM64 et ARMv7 ; non testé sur appareil |
 | Modules `device` et `application` sur iOS (Foundation) | 🟡 | `cargo check` appareil et simulateur ; non testé sur appareil |
 | Demande de permissions sur Android / iOS | ❌ | B-098 (Android), avec chaque module (iOS) |
+| CLI `naflow` : `new`, `doctor`, `check`, `sync`, `build android`, `run android` (logique) | ✅ | 32 tests sur machine simulée et dossiers temporaires |
+| `naflow new` → `cargo test` → `naflow build android` → APK, sur une vraie machine Linux | ✅ | Fait à la main le 2026-12-09, puis à chaque CI (jobs Tests et APK) |
+| `naflow run android` sur un vrai téléphone | ⏳ | Commandes `adb` testées sur machine simulée seulement |
 
 ## Comment mettre à jour ce document
 

@@ -1,0 +1,72 @@
+# La commande `naflow`
+
+De l'idée à l'app sur le téléphone, sans Gradle ni Android Studio
+([RFC 0001](../rfc/0001-cli-naflow.md), [RFC 0005](../rfc/0005-parite-expo-et-au-dela.md)).
+C'est l'équivalent d'Expo CLI.
+
+```bash
+cargo install --git https://github.com/Quentindurant/Naflow naflow-cli
+
+naflow new mon-app            # un projet prêt à lancer et à tester
+cd mon-app
+cargo run                     # l'app sur le bureau
+cargo test                    # ses tests d'interface, sans téléphone
+naflow doctor                 # ce qui manque pour Android, et comment le corriger
+naflow run android            # compile, installe et lance sur le téléphone branché
+```
+
+## Les commandes
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `naflow new <nom>` | Crée `<nom>/` : `naflow.toml`, `Cargo.toml` (bloc Android déjà généré), une app compteur, un test d'interface, un README. Options : `--id fr.monentreprise.monapp`, `--nom-affiche "Mon App"`, `--naflow-local <chemin de crates/naflow>` |
+| `naflow doctor` | Vérifie Rust (≥ 1.97), les cibles Rust Android, cargo-apk, Java, le SDK, le NDK, la plateforme Android de `sdk_cible`, les build-tools et `adb`. Chaque problème vient avec la commande qui le corrige. `--corriger` lance celles qui peuvent l'être sans risque (`rustup target add`, `cargo install cargo-apk`) |
+| `naflow check` | Valide `naflow.toml` (erreurs en français, avec la ligne et une suggestion), résume l'app (modules, permissions, architectures), signale un identifiant `com.example` (refusé par Google Play) et un `Cargo.toml` pas à jour |
+| `naflow sync` | Écrit dans `Cargo.toml` le bloc `[package.metadata.android]` généré depuis `naflow.toml`, et aligne la version du paquet. `--verifier` échoue sans rien écrire si ce n'est pas à jour (pour la CI) |
+| `naflow build android` | `sync`, puis `cargo apk build` avec le bon SDK et le bon NDK : APK **release** signé dans `target/release/apk/<nom>.apk`. `--debug` pour un build de débogage, `--architecture x86_64` pour une seule architecture |
+| `naflow run android` | `build`, puis installe et lance l'app sur le téléphone branché (`adb`). `--appareil <série>` si plusieurs sont branchés, `--journaux` pour suivre les journaux de l'app |
+
+`-C <dossier>` fait travailler la commande dans un autre dossier. Sans lui, `naflow` cherche
+`naflow.toml` dans le dossier courant puis dans ses parents (comme `git`).
+
+## Un seul fichier de configuration
+
+Tu modifies `naflow.toml`, jamais le bloc Android de `Cargo.toml` : il est régénéré par
+`naflow sync` (et par chaque `naflow build`). Le reste de `Cargo.toml` (dépendances,
+commentaires) n'est jamais touché, et chaque mise à jour est vérifiée : le fichier doit se
+relire et tout le reste doit être identique.
+
+## Signature
+
+- **Par défaut**, l'APK release est signé avec une clé de développement créée au premier
+  build (`~/.android/naflow-dev.keystore`). Elle suffit pour installer l'app sur tes
+  téléphones, **pas** pour Google Play.
+- **Pour publier**, définis `CARGO_APK_RELEASE_KEYSTORE` (chemin de ta clé) et
+  `CARGO_APK_RELEASE_KEYSTORE_PASSWORD` (en secret, jamais dans un fichier du dépôt).
+
+## Téléphone Android
+
+1. Sur le téléphone : *Paramètres › À propos › Numéro de build* (7 appuis) pour activer
+   les options pour les développeurs, puis activer le **débogage USB**.
+2. Brancher en USB et accepter l'autorisation sur l'écran.
+3. `naflow run android`.
+
+Un émulateur fonctionne aussi. Sur un PC Intel/AMD, ajoute `"x86_64"` à
+`architectures` dans `naflow.toml`, ou lance `naflow run android --architecture x86_64`.
+
+## Sécurité
+
+La CLI n'a que deux dépendances : `naflow-config` et `toml`. Elle n'a pas d'analyseur
+d'arguments externe et pas de client HTTP. Elle ne télécharge rien elle-même : les
+installations passent par `rustup` et `cargo install` (version épinglée de cargo-apk), que
+`doctor --corriger` affiche avant de les lancer.
+
+## Ce qui arrive ensuite
+
+| Commande | Backlog |
+|---|---|
+| `naflow doctor` qui installe aussi le SDK et le NDK | B-071 (suite) |
+| `naflow add <module>` (ajoute le module, sa raison, ses permissions) | B-071 (suite) |
+| `naflow new --modele web` (site web empaqueté) | B-004 |
+| `naflow dev` (rechargement à chaud, app Naflow Go) | B-089 |
+| `naflow build ios` (Mac ou CI macOS), AAB, `naflow submit` | B-014, B-088 |
