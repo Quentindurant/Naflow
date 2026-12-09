@@ -31,7 +31,9 @@ GPU maison comme Flutter, une réactivité plus fine que React, et aucun runtime
 | Déploiement | Gradle + Xcode + Metro | Gradle + Xcode | trivial, mais hors stores | **une commande** *(en cours, [RFC 0001](docs/rfc/0001-cli-naflow.md))* |
 | Site web → app | — | — | c'est déjà un site | **`naflow web <url>`** *(prévu, [RFC 0002](docs/rfc/0002-site-web-vers-app.md))* |
 | Projet Next.js / NestJS → app | réécriture | réécriture | partiel | **un clic depuis GitHub, code TS réutilisé** *(prévu, [RFC 0003](docs/rfc/0003-depot-github-vers-app.md))* |
-| Langage de l'app | JS/TS | Dart | JS/TS | **Rust aujourd'hui, TypeScript demain, avec le noyau en Rust** *(prévu, [RFC 0004](docs/rfc/0004-couche-typescript-multi-langage.md))* |
+| Langage de l'app | JS/TS | Dart | JS/TS | **Rust aujourd'hui, puis TypeScript, Kotlin, Swift, Python, C#…, toujours sur le noyau Rust** *(prévu, [RFC 0004](docs/rfc/0004-couche-typescript-multi-langage.md), [RFC 0005](docs/rfc/0005-parite-expo-et-au-dela.md))* |
+| Fonctionnalités d'Expo (config en un fichier, modules natifs, routeur, rechargement à chaud, OTA, publication) | avec Expo | partiel | — | **toutes, sans service payant obligatoire** *(prévu, [RFC 0005](docs/rfc/0005-parite-expo-et-au-dela.md))* |
+| Sécurité par défaut | à configurer | à configurer | navigateur | **aucun `unsafe`, dépendances auditées en CI, navigation web filtrée** *([SECURITY.md](SECURITY.md))* |
 
 Pourquoi et comment : [docs/vision.md](docs/vision.md).
 
@@ -95,7 +97,8 @@ Mesuré sur un CPU serveur à 2,3 GHz sans GPU. Le budget d'une frame est de 16,
 | [Tests](docs/guide/tests.md) | Tester son interface sans téléphone |
 | [Android](docs/deploiement/android.md) · [iOS](docs/deploiement/ios.md) | Déploiement |
 | [Feuille de route](docs/roadmap.md) | De 0.1 à 1.0 |
-| [ADR](docs/adr/README.md) · [RFC](docs/rfc/README.md) | Décisions et propositions (dont [Next.js/NestJS → app](docs/rfc/0003-depot-github-vers-app.md)) |
+| [ADR](docs/adr/README.md) · [RFC](docs/rfc/README.md) | Décisions et propositions (dont [Next.js/NestJS → app](docs/rfc/0003-depot-github-vers-app.md) et [parité Expo](docs/rfc/0005-parite-expo-et-au-dela.md)) |
+| [Sécurité](SECURITY.md) | Signaler une faille, ce qui protège Naflow |
 | [Index complet](docs/README.md) | |
 
 ## Un agent qui fait avancer le projet
@@ -113,8 +116,9 @@ pull request et la fusionne si la CI est verte. On le pilote en écrivant ses so
 - **[VERSIONING.md](VERSIONING.md)** : SemVer, tags `vX.Y.Z`, correspondance avec les stores,
   processus de release (`scripts/release.sh`).
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** : Conventional Commits, définition de « terminé ».
-- **CI** : chaque commit est testé et compilé pour 6 cibles ; chaque tag publie une release
-  avec l'APK et son empreinte SHA-256.
+- **CI** : chaque commit est testé, audité (failles, licences) et compilé pour 6 cibles.
+- **Publication en un clic** : onglet Actions → « Publier une version » ; la release contient
+  l'APK et son empreinte SHA-256.
 
 ## Limites actuelles
 

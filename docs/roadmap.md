@@ -9,6 +9,11 @@ version sort quand ses critères sont remplis et vérifiés.
 > Ensuite, écrire une app Naflow en **TypeScript** sans perdre la fluidité, le noyau restant
 > en Rust ([RFC 0004](rfc/0004-couche-typescript-multi-langage.md), [ADR 0010](adr/0010-noyau-rust-langages-en-couches.md)).
 >
+>
+> **Ajout (2026-12-09)** : **parité Expo et au-delà** ([RFC 0005](rfc/0005-parite-expo-et-au-dela.md)) :
+> `naflow.toml`, modules natifs, routeur, CLI, rechargement à chaud, OTA, publication sur
+> les stores, dans **n'importe quel langage**. Et la **sécurité par défaut** ([SECURITY.md](../SECURITY.md)).
+>
 > Le travail au jour le jour est détaillé dans le [backlog de l'agent](agent/BACKLOG.md).
 
 ## ✅ 0.1.0 — Fondations (2026-12-08)
@@ -20,28 +25,36 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] Safe area (encoche, barre de gestes), bouton et geste retour Android
 - [ ] Coque WebView Android : une URL → APK, écran de lancement, liens externes, écran hors-ligne (RFC 0002 P0, RFC 0003 P0)
 - [ ] Mesure du démarrage à froid
+- [ ] `naflow.toml` : un seul fichier de configuration d'app (RFC 0005 P0)
+- [ ] Socle des modules natifs + `device`, `application`, `clipboard`, `haptics`, `linking`, `storage`, `secure_store` (RFC 0005 P0)
+- [x] Durcissement de sécurité : cargo-deny, Dependabot, CI et release au moindre privilège, `SECURITY.md`, publication en un clic
 
 ## 0.3.0 — Dépôt Next.js → APK
 - [ ] `npx naflow init` + GitHub Action `naflow/build-action` : push → APK dans les Releases (RFC 0003 P1)
 - [ ] Analyseur de compatibilité Next.js, modes embarqué / connecté / hybride, `@naflow/next` (RFC 0003 P2)
 - [ ] Lecture du manifest, génération des icônes (RFC 0002 P1)
 - [ ] Projet de référence `examples/next-nest`
+- [ ] CLI `naflow new` / `doctor` / `build android` / `run android` (RFC 0001, RFC 0005 P0)
 
 ## 0.4.0 — TypeScript natif + iOS
 - [ ] `@naflow/bridge` (API typée : partage, haptique, biométrie, stockage sécurisé) et `@naflow/nest` (push, CORS, liens profonds) (RFC 0003 P3)
 - [ ] Coque WKWebView iOS, build iOS dans l'Action (macOS), AAB, publication Play / TestFlight (RFC 0003 P4)
 - [ ] Cache hors-ligne Rust et préchargement (RFC 0002 P2)
+- [ ] Routeur : pile, onglets, modales, liens profonds (RFC 0005 P1)
+- [ ] `status_bar`, `splash_screen`, `screen_orientation`, `file_system`, `network`, notifications locales, `location`, polices personnalisées (RFC 0005 P1)
 
 ## 0.5.0 — Un clic
 - [ ] GitHub App : bouton « Créer mon app mobile » qui ouvre une PR de configuration (RFC 0003 P5)
 - [ ] Tableau de bord des builds, glisser-déposer d'un dossier
 - [ ] Notifications push de bout en bout (FCM / APNs)
 - [ ] Prototype TypeScript : QuickJS embarqué, widgets et signaux pilotés depuis du JS, benchmark (RFC 0004 P0)
+- [ ] Naflow Go (QR code, rechargement à chaud TypeScript), inspecteur (RFC 0005 P2)
+- [ ] Caméra, galerie, audio/vidéo, SQLite, connexion OAuth (PKCE), biométrie, capteurs (RFC 0005 P2)
 
 ## 0.6.0 — Écrans natifs et autres stacks
 - [ ] Migration progressive : écrans natifs Naflow mêlés aux pages web (RFC 0002 P5)
 - [ ] Vite/React, Vue/Nuxt, Angular, SvelteKit, Remix (RFC 0003 P6)
-- [ ] CLI native : `naflow new`, `naflow dev android|ios`, `naflow doctor` ([RFC 0001](rfc/0001-cli-naflow.md))
+- [ ] CLI : `naflow dev android|ios` avec rechargement à chaud ([RFC 0001](rfc/0001-cli-naflow.md))
 - [ ] `@naflow/ui` + JSX + types, CLI Bun `bunx naflow dev` avec rechargement à chaud (RFC 0004 P1–P2)
 
 ## 0.7.0 — Moteur natif complet
@@ -50,12 +63,17 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] Multi-touch et gestes (pinch, glisser pour fermer)
 - [ ] Accessibilité : TalkBack et VoiceOver (AccessKit), tailles de police système
 - [ ] Comparatif QuickJS / Hermes → ADR (RFC 0004 P3)
+- [ ] Mises à jour OTA signées, `naflow submit android|ios` (RFC 0005 P3)
 
 ## 0.8.0 — Expérience de développement
 - [ ] Hot reload, inspecteur d'interface
 - [ ] Peinture incrémentale (performance)
 - [ ] Modules natifs : caméra, fichiers, pont Kotlin/Swift pour les modules tiers
-- [ ] `naflow-ffi` : API C stable pour les autres langages (RFC 0004 P4)
+- [ ] `naflow-ffi` : API C stable + liaisons Kotlin, Swift, Python générées (RFC 0004 P4, RFC 0005 P3)
+
+## 0.9.0 — Tout le reste d'Expo, tous les langages
+- [ ] Cartes, achats intégrés, tâches de fond, widgets d'écran d'accueil (RFC 0005 P4)
+- [ ] Liaisons C#, Go, Dart ; guides « Naflow en X » pour chaque langage
 
 ## 1.0.0 — Stabilité
 Critères : API stable et documentée, accessibilité complète, matrice d'au moins 10
