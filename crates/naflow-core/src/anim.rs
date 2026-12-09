@@ -123,6 +123,9 @@ pub fn animated<T: Animatable>(target: impl Fn() -> T + 'static, transition: Tra
     out
 }
 
+/// Fonction qui applique une valeur animée (jusqu'à 4 composantes) à sa cible.
+type ValueSetter = Rc<dyn Fn([f32; 4])>;
+
 /// Avance toutes les animations jusqu'à l'instant `now` (secondes).
 /// Renvoie `true` si au moins une animation est encore en cours.
 pub fn tick(now: f64) -> bool {
@@ -133,7 +136,7 @@ pub fn tick(now: f64) -> bool {
         a.retain(|s| s.borrow().alive);
         a.clone()
     });
-    let mut updates: Vec<(Rc<dyn Fn([f32; 4])>, [f32; 4])> = Vec::new();
+    let mut updates: Vec<(ValueSetter, [f32; 4])> = Vec::new();
     let mut any = false;
     for a in anims {
         let mut s = a.borrow_mut();

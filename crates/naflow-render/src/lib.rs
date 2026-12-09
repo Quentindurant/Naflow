@@ -199,10 +199,7 @@ impl Renderer {
                     attributes: &attrs,
                 })],
             },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                ..Default::default()
-            },
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
@@ -334,7 +331,8 @@ impl Renderer {
             SwashContent::Color => (self.color.insert(queue, w, h, &img.data).ok_or(())?, true),
             SwashContent::SubpixelMask => {
                 // On réduit le sous-pixel en simple couverture (rendu identique partout).
-                let data: Vec<u8> = img.data.chunks(4).map(|p| ((p[0] as u16 + p[1] as u16 + p[2] as u16) / 3) as u8).collect();
+                let data: Vec<u8> =
+                    img.data.chunks(4).map(|p| ((p[0] as u16 + p[1] as u16 + p[2] as u16) / 3) as u8).collect();
                 (self.mask.insert(queue, w, h, &data).ok_or(())?, false)
             }
         };

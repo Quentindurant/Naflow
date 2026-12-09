@@ -58,19 +58,19 @@ impl Project {
         let synced = sync::sync_manifest(&self.manifest, &self.config).map_err(|e| CliError::new(e.0))?;
         if synced.version == VersionSync::Workspace {
             let wanted = self.config.version().to_string();
-            match self.workspace_version() {
-                Some(v) if v == wanted => {}
-                Some(v) => {
-                    return Err(CliError::new(format!(
-                        "la version de l'espace de travail ({v}) diffère de celle de naflow.toml ({wanted}) : aligne-les"
-                    )))
-                }
-                None => {
-                    return Err(CliError::new(
-                        "Cargo.toml hérite sa version de l'espace de travail (version.workspace = true), \
-                         mais [workspace.package] version est introuvable",
-                    ))
-                }
+            let problem = match self.workspace_version() {
+                Some(v) if v == wanted => None,
+                Some(v) => Some(format!(
+                    "la version de l'espace de travail ({v}) diffère de celle de naflow.toml ({wanted}) : aligne-les"
+                )),
+                None => Some(
+                    "Cargo.toml hérite sa version de l'espace de travail (version.workspace = true), \
+                     mais [workspace.package] version est introuvable"
+                        .to_string(),
+                ),
+            };
+            if let Some(problem) = problem {
+                return Err(CliError::new(problem));
             }
         }
         Ok(synced)

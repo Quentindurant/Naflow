@@ -43,7 +43,8 @@ impl Backend for IosBackend {
         let bundle = NSBundle::mainBundle();
         let mut systeme = AppInfo::new();
         systeme.id = bundle.bundleIdentifier().map(|id| id.to_string());
-        systeme.name = info_plist_string(&bundle, "CFBundleDisplayName").or_else(|| info_plist_string(&bundle, "CFBundleName"));
+        systeme.name =
+            info_plist_string(&bundle, "CFBundleDisplayName").or_else(|| info_plist_string(&bundle, "CFBundleName"));
         systeme.version = info_plist_string(&bundle, "CFBundleShortVersionString");
         systeme.build = info_plist_string(&bundle, "CFBundleVersion");
         systeme.or(build_info())

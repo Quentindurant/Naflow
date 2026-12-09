@@ -96,10 +96,9 @@ impl fmt::Display for ConfigError {
                 f,
                 "« {url} » n'est pas chiffrée : utilisez https:// (http:// est réservé au développement local)"
             ),
-            ConfigError::StartUrlOutOfScope { start_url, scope } => write!(
-                f,
-                "l'URL de départ « {start_url} » n'est pas dans le périmètre « {scope} »"
-            ),
+            ConfigError::StartUrlOutOfScope { start_url, scope } => {
+                write!(f, "l'URL de départ « {start_url} » n'est pas dans le périmètre « {scope} »")
+            }
         }
     }
 }
@@ -174,10 +173,7 @@ impl WebShell {
     /// qu'il peut lancer n'importe quel composant Android (il sera traité par des règles
     /// dédiées plus tard).
     pub fn decide(&self, target: &str) -> Navigation {
-        let Ok(url) = Url::options()
-            .base_url(Some(&self.start_url))
-            .parse(target.trim())
-        else {
+        let Ok(url) = Url::options().base_url(Some(&self.start_url)).parse(target.trim()) else {
             return Navigation::Blocked;
         };
         match url.scheme() {
@@ -199,8 +195,8 @@ impl WebShell {
                     Navigation::Blocked
                 }
             }
-            "javascript" | "data" | "file" | "content" | "intent" | "filesystem"
-            | "view-source" | "chrome" | "ws" | "wss" => Navigation::Blocked,
+            "javascript" | "data" | "file" | "content" | "intent" | "filesystem" | "view-source" | "chrome" | "ws"
+            | "wss" => Navigation::Blocked,
             _ => Navigation::External,
         }
     }
@@ -211,19 +207,12 @@ fn parse_http(input: &str, base: Option<&Url>) -> Result<Url, ConfigError> {
     let url = Url::options()
         .base_url(base)
         .parse(input.trim())
-        .map_err(|e| ConfigError::InvalidUrl {
-            url: input.to_string(),
-            reason: e.to_string(),
-        })?;
+        .map_err(|e| ConfigError::InvalidUrl { url: input.to_string(), reason: e.to_string() })?;
     if !matches!(url.scheme(), "http" | "https") || url.host().is_none() {
-        return Err(ConfigError::UnsupportedScheme {
-            url: input.to_string(),
-        });
+        return Err(ConfigError::UnsupportedScheme { url: input.to_string() });
     }
     if url.scheme() == "http" && !is_local_dev_host(&url) {
-        return Err(ConfigError::InsecureUrl {
-            url: input.to_string(),
-        });
+        return Err(ConfigError::InsecureUrl { url: input.to_string() });
     }
     Ok(url)
 }
@@ -268,17 +257,8 @@ mod tests {
     fn perimetre_par_defaut_est_le_dossier_de_l_url_de_depart() {
         let c = coque();
         assert_eq!(c.scope().as_str(), "https://monsite.fr/app/");
-        assert_eq!(
-            c.start_url().as_str(),
-            "https://monsite.fr/app/index.html?source=pwa#haut"
-        );
-        assert_eq!(
-            WebShell::new("https://monsite.fr")
-                .unwrap()
-                .scope()
-                .as_str(),
-            "https://monsite.fr/"
-        );
+        assert_eq!(c.start_url().as_str(), "https://monsite.fr/app/index.html?source=pwa#haut");
+        assert_eq!(WebShell::new("https://monsite.fr").unwrap().scope().as_str(), "https://monsite.fr/");
     }
 
     #[test]
@@ -357,41 +337,23 @@ mod tests {
     fn perimetre_explicite() {
         let tout_le_site = coque().with_scope("/").unwrap();
         assert_eq!(tout_le_site.scope().as_str(), "https://monsite.fr/");
-        assert_eq!(
-            tout_le_site.decide("https://monsite.fr/blog/"),
-            Navigation::InApp
-        );
+        assert_eq!(tout_le_site.decide("https://monsite.fr/blog/"), Navigation::InApp);
 
         let absolu = coque().with_scope("https://monsite.fr/app/?x=1#y").unwrap();
         assert_eq!(absolu.scope().as_str(), "https://monsite.fr/app/");
 
         // Comme dans le standard : comparaison de chaînes sur le chemin.
-        let sans_barre = WebShell::new("https://monsite.fr/app")
-            .unwrap()
-            .with_scope("/app")
-            .unwrap();
-        assert_eq!(
-            sans_barre.decide("https://monsite.fr/application"),
-            Navigation::InApp
-        );
-        assert_eq!(
-            sans_barre.decide("https://monsite.fr/blog"),
-            Navigation::External
-        );
+        let sans_barre = WebShell::new("https://monsite.fr/app").unwrap().with_scope("/app").unwrap();
+        assert_eq!(sans_barre.decide("https://monsite.fr/application"), Navigation::InApp);
+        assert_eq!(sans_barre.decide("https://monsite.fr/blog"), Navigation::External);
     }
 
     #[test]
     fn http_reserve_au_developpement_local() {
-        for url in [
-            "http://monsite.fr/",
-            "http://8.8.8.8/",
-            "http://monsite.fr.localhost.evil.com/",
-            "http://[2001:db8::1]/",
-        ] {
-            assert!(
-                matches!(WebShell::new(url), Err(ConfigError::InsecureUrl { .. })),
-                "{url} devrait être refusée"
-            );
+        for url in
+            ["http://monsite.fr/", "http://8.8.8.8/", "http://monsite.fr.localhost.evil.com/", "http://[2001:db8::1]/"]
+        {
+            assert!(matches!(WebShell::new(url), Err(ConfigError::InsecureUrl { .. })), "{url} devrait être refusée");
         }
         for url in [
             "http://localhost:3000/",
@@ -413,26 +375,11 @@ mod tests {
 
     #[test]
     fn configurations_invalides_refusees() {
-        assert!(matches!(
-            WebShell::new("monsite.fr"),
-            Err(ConfigError::InvalidUrl { .. })
-        ));
-        assert!(matches!(
-            WebShell::new("ftp://monsite.fr/"),
-            Err(ConfigError::UnsupportedScheme { .. })
-        ));
-        assert!(matches!(
-            WebShell::new("file:///index.html"),
-            Err(ConfigError::UnsupportedScheme { .. })
-        ));
-        assert!(matches!(
-            coque().with_scope("/boutique/"),
-            Err(ConfigError::StartUrlOutOfScope { .. })
-        ));
-        assert!(matches!(
-            coque().with_scope("https://autre-site.fr/"),
-            Err(ConfigError::StartUrlOutOfScope { .. })
-        ));
+        assert!(matches!(WebShell::new("monsite.fr"), Err(ConfigError::InvalidUrl { .. })));
+        assert!(matches!(WebShell::new("ftp://monsite.fr/"), Err(ConfigError::UnsupportedScheme { .. })));
+        assert!(matches!(WebShell::new("file:///index.html"), Err(ConfigError::UnsupportedScheme { .. })));
+        assert!(matches!(coque().with_scope("/boutique/"), Err(ConfigError::StartUrlOutOfScope { .. })));
+        assert!(matches!(coque().with_scope("https://autre-site.fr/"), Err(ConfigError::StartUrlOutOfScope { .. })));
         let message = coque().with_scope("/boutique/").unwrap_err().to_string();
         assert!(message.contains("n'est pas dans le périmètre"), "{message}");
     }

@@ -24,9 +24,9 @@ pub struct NewOptions {
 }
 
 const RUST_KEYWORDS: &[&str] = &[
-    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for",
-    "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static", "struct",
-    "super", "trait", "true", "type", "unsafe", "use", "where", "while", "test", "core", "std", "naflow",
+    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn",
+    "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static",
+    "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while", "test", "core", "std", "naflow",
 ];
 
 /// Vérifie le nom du paquet : minuscules, chiffres, `-` ou `_`, commence par une lettre.
@@ -218,7 +218,8 @@ pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> 
             std::fs::create_dir_all(parent)
                 .map_err(|e| CliError::new(format!("création de {} impossible : {e}", parent.display())))?;
         }
-        std::fs::write(&path, content).map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+        std::fs::write(&path, content)
+            .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
     Ok(dir)
 }
@@ -239,7 +240,10 @@ mod tests {
     fn projet_complet_et_coherent() {
         let files = files(&options("mon-app")).unwrap();
         let names: Vec<_> = files.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
-        assert_eq!(names, ["Cargo.toml", "naflow.toml", "src/lib.rs", "src/main.rs", "tests/interface.rs", "README.md", ".gitignore"]);
+        assert_eq!(
+            names,
+            ["Cargo.toml", "naflow.toml", "src/lib.rs", "src/main.rs", "tests/interface.rs", "README.md", ".gitignore"]
+        );
 
         let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();
         assert_eq!(config.name(), "Mon App");

@@ -189,11 +189,7 @@ impl Runtime {
                 if pending.is_empty() {
                     break;
                 }
-                let (idx, _) = pending
-                    .iter()
-                    .enumerate()
-                    .min_by_key(|(_, e)| effects[**e].seq)
-                    .unwrap();
+                let (idx, _) = pending.iter().enumerate().min_by_key(|(_, e)| effects[**e].seq).unwrap();
                 pending.swap_remove(idx)
             };
             self.run_effect(next);
@@ -260,10 +256,8 @@ impl<T> PartialEq for Signal<T> {
 /// Crée un signal possédé par le propriétaire courant.
 pub fn signal<T: 'static>(value: T) -> Signal<T> {
     with_rt(|rt| {
-        let id = rt.signals.borrow_mut().insert(SignalSlot {
-            value: Rc::new(RefCell::new(value)),
-            subscribers: Vec::new(),
-        });
+        let id =
+            rt.signals.borrow_mut().insert(SignalSlot { value: Rc::new(RefCell::new(value)), subscribers: Vec::new() });
         if let Some(owner) = rt.owner.get() {
             if let Some(o) = rt.owners.borrow_mut().get_mut(owner) {
                 o.signals.push(id);
@@ -291,9 +285,7 @@ impl<T: 'static> Signal<T> {
 
     /// Lit la valeur sans s'abonner.
     pub fn with_untracked<R>(&self, f: impl FnOnce(&T) -> R) -> R {
-        let cell = self
-            .cell()
-            .expect("naflow: lecture d'un signal détruit (sa vue a été retirée)");
+        let cell = self.cell().expect("naflow: lecture d'un signal détruit (sa vue a été retirée)");
         let b = cell.borrow();
         f(b.downcast_ref::<T>().expect("type de signal"))
     }
@@ -363,12 +355,8 @@ pub fn effect(f: impl FnMut() + 'static) {
         let owner = rt.new_owner(parent);
         let seq = rt.seq.get() + 1;
         rt.seq.set(seq);
-        let id = rt.effects.borrow_mut().insert(EffectSlot {
-            f: Rc::new(RefCell::new(f)),
-            deps: Vec::new(),
-            owner,
-            seq,
-        });
+        let id =
+            rt.effects.borrow_mut().insert(EffectSlot { f: Rc::new(RefCell::new(f)), deps: Vec::new(), owner, seq });
         if let Some(p) = parent {
             if let Some(o) = rt.owners.borrow_mut().get_mut(p) {
                 o.effects.push(id);
@@ -500,13 +488,7 @@ impl Owner {
 
 /// Statistiques du runtime (pour les tests et le débogage des fuites).
 pub fn debug_counts() -> (usize, usize, usize) {
-    with_rt(|rt| {
-        (
-            rt.signals.borrow().len(),
-            rt.effects.borrow().len(),
-            rt.owners.borrow().len(),
-        )
-    })
+    with_rt(|rt| (rt.signals.borrow().len(), rt.effects.borrow().len(), rt.owners.borrow().len()))
 }
 
 #[cfg(test)]

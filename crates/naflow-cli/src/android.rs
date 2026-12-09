@@ -160,7 +160,13 @@ pub struct BuildOptions {
 }
 
 /// La commande `cargo apk build` à lancer dans le dossier du projet.
-pub fn build_command(project_dir: &Path, package: &str, sdk: &Sdk, options: &BuildOptions, signing: Option<&Signing>) -> CommandSpec {
+pub fn build_command(
+    project_dir: &Path,
+    package: &str,
+    sdk: &Sdk,
+    options: &BuildOptions,
+    signing: Option<&Signing>,
+) -> CommandSpec {
     let mut cmd = CommandSpec::new("cargo", &["apk", "build", "-p", package, "--lib"]).in_dir(project_dir);
     if !options.debug {
         cmd.args.push("--release".into());
@@ -219,7 +225,10 @@ pub fn devices(adb_output: &str) -> Vec<String> {
 pub fn install_and_start(adb: &str, serial: &str, apk: &Path, app_id: &str) -> [CommandSpec; 2] {
     [
         CommandSpec::new(adb, &["-s", serial, "install", "-r", &apk.to_string_lossy()]),
-        CommandSpec::new(adb, &["-s", serial, "shell", "am", "start", "-n", &format!("{app_id}/android.app.NativeActivity")]),
+        CommandSpec::new(
+            adb,
+            &["-s", serial, "shell", "am", "start", "-n", &format!("{app_id}/android.app.NativeActivity")],
+        ),
     ]
 }
 
@@ -251,7 +260,11 @@ mod tests {
 
     #[test]
     fn variables_d_environnement_prioritaires() {
-        let host = sdk_complet().dir("/sdk/perso").env("ANDROID_HOME", "/sdk/perso").dir("/ndk/a").env("ANDROID_NDK_ROOT", "/ndk/a");
+        let host = sdk_complet()
+            .dir("/sdk/perso")
+            .env("ANDROID_HOME", "/sdk/perso")
+            .dir("/ndk/a")
+            .env("ANDROID_NDK_ROOT", "/ndk/a");
         let sdk = find_sdk(&host).unwrap();
         assert_eq!(sdk.home, PathBuf::from("/sdk/perso"));
         assert_eq!(sdk.ndk, Some(PathBuf::from("/ndk/a")));
@@ -299,8 +312,10 @@ mod tests {
 
     #[test]
     fn dossier_target_et_apk() {
-        let host = FakeHost::new()
-            .output("cargo locate-project --workspace --message-format plain --manifest-path /ws/apps/a/Cargo.toml", "/ws/Cargo.toml\n");
+        let host = FakeHost::new().output(
+            "cargo locate-project --workspace --message-format plain --manifest-path /ws/apps/a/Cargo.toml",
+            "/ws/Cargo.toml\n",
+        );
         let target = target_dir(&host, Path::new("/ws/apps/a"));
         assert_eq!(target, PathBuf::from("/ws/target"));
         assert_eq!(apk_path(&target, "a", false), PathBuf::from("/ws/target/release/apk/a.apk"));

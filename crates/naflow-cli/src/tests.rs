@@ -42,10 +42,7 @@ fn analyse_des_commandes() {
     assert_eq!(parse(args("sync --check")).unwrap().command, Command::Sync { check_only: true });
     let i = parse(args("-C apps/caisse build android --debug --architecture x86_64")).unwrap();
     assert_eq!(i.dir, Some(PathBuf::from("apps/caisse")));
-    assert_eq!(
-        i.command,
-        Command::BuildAndroid(android::BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) })
-    );
+    assert_eq!(i.command, Command::BuildAndroid(android::BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) }));
     assert_eq!(
         parse(args("run android --appareil emulator-5554 --journaux")).unwrap().command,
         Command::RunAndroid { build: Default::default(), device: Some("emulator-5554".into()), logs: true }
@@ -105,7 +102,10 @@ fn new_puis_check_puis_sync() {
 
     // On ajoute un module : Cargo.toml n'est plus à jour, puis sync le corrige.
     let toml = std::fs::read_to_string(app.join("naflow.toml")).unwrap();
-    let toml = toml.replace("# [modules]\n# camera", "[modules]\ncamera").replace("[android]", "[android]\n").replace("version = \"0.1.0\"", "version = \"0.2.0\"");
+    let toml = toml
+        .replace("# [modules]\n# camera", "[modules]\ncamera")
+        .replace("[android]", "[android]\n")
+        .replace("version = \"0.1.0\"", "version = \"0.2.0\"");
     std::fs::write(app.join("naflow.toml"), toml).unwrap();
     assert!(naflow("check", &host, &app).1.contains("n'est pas à jour"));
     let (code, _, err) = naflow("sync --verifier", &host, &app);
@@ -151,7 +151,9 @@ fn build_android_de_bout_en_bout() {
     assert_eq!(ran.len(), 1, "clé déjà présente : seule la compilation est lancée");
     assert_eq!(ran[0].display(), "cargo apk build -p appli --lib --release");
     assert_eq!(ran[0].cwd.as_deref(), Some(app.as_path()));
-    assert!(ran[0].env.contains(&("CARGO_APK_RELEASE_KEYSTORE".into(), "/home/dev/.android/naflow-dev.keystore".into())));
+    assert!(ran[0]
+        .env
+        .contains(&("CARGO_APK_RELEASE_KEYSTORE".into(), "/home/dev/.android/naflow-dev.keystore".into())));
     assert!(out.contains("clé de développement") && out.contains("✅ APK : /cible/release/apk/appli.apk"), "{out}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -229,7 +231,8 @@ fn run_android_installe_et_lance() {
 
 #[test]
 fn doctor_corrige_ce_qu_il_peut() {
-    let host = FakeHost::new().output("rustc --version", "rustc 1.97.0 (x)\n").output("rustup target list --installed", "");
+    let host =
+        FakeHost::new().output("rustc --version", "rustc 1.97.0 (x)\n").output("rustup target list --installed", "");
     let (code, out, err) = naflow("doctor --corriger", &host, Path::new("/"));
     assert_eq!(code, 1, "il manque encore le SDK");
     assert!(err.contains("installation incomplète"));

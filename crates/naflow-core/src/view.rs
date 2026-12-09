@@ -4,9 +4,7 @@ use crate::geom::{Color, Point, Radii};
 use crate::prop::{IntoProp, Prop};
 use crate::scene::ImageId;
 use crate::text::{FontWeight, TextAlign, TextLayout, TextStyle};
-use crate::tree::{
-    with_tree, Axis, Callback, Handlers, InputState, Kind, NodeId, ScrollState, Shadow, Visual,
-};
+use crate::tree::{with_tree, Axis, Callback, Handlers, InputState, Kind, NodeId, ScrollState, Shadow, Visual};
 use naflow_reactive::{effect, Signal};
 use std::rc::Rc;
 use taffy::{Dimension, LengthPercentage, LengthPercentageAuto};
@@ -176,11 +174,7 @@ impl Element {
 
     // ------------------------------------------------------------ outils internes
 
-    fn layout_prop<T: 'static>(
-        mut self,
-        p: impl IntoProp<T>,
-        apply: impl Fn(&mut taffy::Style, T) + 'static,
-    ) -> Self {
+    fn layout_prop<T: 'static>(mut self, p: impl IntoProp<T>, apply: impl Fn(&mut taffy::Style, T) + 'static) -> Self {
         match p.into_prop() {
             Prop::Static(v) => apply(&mut self.style, v),
             Prop::Dyn(f) => {
@@ -439,9 +433,7 @@ impl Element {
             ElemKind::Container => self.style.display,
             _ => taffy::Display::Flex,
         };
-        self.layout_prop(v, move |s, hide| {
-            s.display = if hide { taffy::Display::None } else { kind_display }
-        })
+        self.layout_prop(v, move |s, hide| s.display = if hide { taffy::Display::None } else { kind_display })
     }
 
     // ------------------------------------------------------------ apparence
@@ -484,9 +476,7 @@ impl Element {
     /// Découpe les enfants aux bords (et coins arrondis) de l'élément.
     pub fn clip(self) -> Self {
         let s = self.visual_prop(true, |v, _| v.clip = true);
-        s.layout_prop(true, |s, _| {
-            s.overflow = taffy::Point { x: taffy::Overflow::Hidden, y: taffy::Overflow::Hidden }
-        })
+        s.layout_prop(true, |s, _| s.overflow = taffy::Point { x: taffy::Overflow::Hidden, y: taffy::Overflow::Hidden })
     }
     pub fn translate(self, p: impl IntoProp<Point>) -> Self {
         self.visual_prop(p, |v, p| v.translate = p)
@@ -580,18 +570,8 @@ impl Element {
 
 impl View for Element {
     fn build(self) -> NodeId {
-        let Element {
-            kind,
-            style,
-            visual,
-            text_style,
-            handlers,
-            children,
-            setups,
-            scroll,
-            scroll_signal,
-            label,
-        } = self;
+        let Element { kind, style, visual, text_style, handlers, children, setups, scroll, scroll_signal, label } =
+            self;
 
         let mut child_ids = Vec::new();
         for c in children {

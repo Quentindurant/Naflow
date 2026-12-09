@@ -78,7 +78,11 @@ fn main() -> Result<(), String> {
         h.frame();
         idle.push(t.elapsed().as_secs_f64() * 1000.0);
     }
-    println!("Frame sans changement : {:.4} ms (et needs_frame() = {} → l'app dort)", median(idle), h.app.needs_frame());
+    println!(
+        "Frame sans changement : {:.4} ms (et needs_frame() = {} → l'app dort)",
+        median(idle),
+        h.app.needs_frame()
+    );
 
     // 5. Préparation GPU (scène → instances, glyphes en cache)
     match h.gpu() {

@@ -170,7 +170,9 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 match arg.as_str() {
                     "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
                     "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
-                    "--naflow-local" | "--naflow-path" => options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?)),
+                    "--naflow-local" | "--naflow-path" => {
+                        options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?))
+                    }
                     a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour new : {a}"))),
                     a if options.name.is_empty() => options.name = a.to_string(),
                     a => return Err(CliError::usage(format!("argument en trop : {a}"))),
@@ -337,7 +339,8 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let c = &project.config;
     writeln!(out, "✅ naflow.toml valide : « {} » ({}) version {}", c.name(), c.id(), c.version()).map_err(io)?;
     let modules: Vec<&str> = c.modules().keys().map(|m| m.name()).collect();
-    writeln!(out, "   Modules : {}", if modules.is_empty() { "aucun".to_string() } else { modules.join(", ") }).map_err(io)?;
+    writeln!(out, "   Modules : {}", if modules.is_empty() { "aucun".to_string() } else { modules.join(", ") })
+        .map_err(io)?;
     let permissions: Vec<&str> = c.android_permissions().into_iter().collect();
     writeln!(
         out,
@@ -348,12 +351,17 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let abis: Vec<&str> = c.android().abis.iter().map(|a| a.name()).collect();
     writeln!(out, "   Architectures Android : {}", abis.join(", ")).map_err(io)?;
     if c.id().starts_with("com.example.") {
-        writeln!(out, "⚠️  L'identifiant {} est refusé par Google Play : choisis le tien (ex. fr.monentreprise.monapp).", c.id())
-            .map_err(io)?;
+        writeln!(
+            out,
+            "⚠️  L'identifiant {} est refusé par Google Play : choisis le tien (ex. fr.monentreprise.monapp).",
+            c.id()
+        )
+        .map_err(io)?;
     }
     let synced = project.synced()?;
     if synced.changed {
-        writeln!(out, "⚠️  Cargo.toml n'est pas à jour : lance `naflow sync` (fait aussi par `naflow build`).").map_err(io)?;
+        writeln!(out, "⚠️  Cargo.toml n'est pas à jour : lance `naflow sync` (fait aussi par `naflow build`).")
+            .map_err(io)?;
     } else {
         writeln!(out, "✅ Cargo.toml à jour").map_err(io)?;
     }
@@ -447,7 +455,10 @@ fn cmd_run_android(
     let serial = match device {
         Some(wanted) if devices.iter().any(|d| d == wanted) => wanted.to_string(),
         Some(wanted) => {
-            return Err(CliError::new(format!("appareil « {wanted} » non connecté (appareils : {})", devices.join(", "))))
+            return Err(CliError::new(format!(
+                "appareil « {wanted} » non connecté (appareils : {})",
+                devices.join(", ")
+            )))
         }
         None => devices.first().cloned().ok_or_else(|| {
             CliError::new(
@@ -472,7 +483,9 @@ fn cmd_run_android(
             if attempt > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(300));
             }
-            host.capture(&adb, &["-s", &serial, "shell", "pidof", "-s", id]).map(|p| p.trim().to_string()).filter(|p| !p.is_empty())
+            host.capture(&adb, &["-s", &serial, "shell", "pidof", "-s", id])
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
         });
         match pid {
             Some(pid) => {

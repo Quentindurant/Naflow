@@ -208,9 +208,9 @@ thread_local! {
 /// Ne jamais écrire un signal ni appeler de callback utilisateur dans `f`.
 pub fn with_tree<R>(f: impl FnOnce(&mut Tree) -> R) -> R {
     TREE.with(|t| {
-        let mut b = t.try_borrow_mut().expect(
-            "naflow: accès ré-entrant à l'arbre (un signal a été écrit pendant un with_tree ?)",
-        );
+        let mut b = t
+            .try_borrow_mut()
+            .expect("naflow: accès ré-entrant à l'arbre (un signal a été écrit pendant un with_tree ?)");
         let tree = b.get_or_insert_with(Tree::new);
         f(tree)
     })
@@ -307,11 +307,8 @@ impl Tree {
             return;
         }
         if let Some(parent) = self.nodes.get(old).and_then(|n| n.parent) {
-            let children: Vec<NodeId> = self.nodes[parent]
-                .children
-                .iter()
-                .map(|c| if *c == old { new } else { *c })
-                .collect();
+            let children: Vec<NodeId> =
+                self.nodes[parent].children.iter().map(|c| if *c == old { new } else { *c }).collect();
             self.set_children(parent, children);
         } else if self.root == Some(old) {
             self.root = Some(new);
@@ -465,31 +462,33 @@ impl Tree {
         taffy
             .compute_layout_with_measure(troot, size, |inputs, _tid, ctx, style| {
                 let id = ctx.map(|c| *c);
-                taffy::compute_leaf_layout(inputs, style, |_, _| 0.0, |known, avail| {
-                    if let (Some(w), Some(h)) = (known.width, known.height) {
-                        return taffy::Size { width: w, height: h };
-                    }
-                    let Some(node) = id.and_then(|id| nodes.get_mut(id)) else {
-                        return taffy::Size::ZERO;
-                    };
-                    let max_w = known.width.or(match avail.width {
-                        AvailableSpace::Definite(w) => Some(w),
-                        AvailableSpace::MinContent => Some(0.0),
-                        AvailableSpace::MaxContent => None,
-                    });
-                    let (w, h) = match &mut node.kind {
-                        Kind::Text(l) => l.measure(&mut text.font_system, max_w),
-                        Kind::Input(inp) => {
-                            let (w, h) = inp.layout.measure(&mut text.font_system, None);
-                            (w.max(80.0), h)
+                taffy::compute_leaf_layout(
+                    inputs,
+                    style,
+                    |_, _| 0.0,
+                    |known, avail| {
+                        if let (Some(w), Some(h)) = (known.width, known.height) {
+                            return taffy::Size { width: w, height: h };
                         }
-                        _ => (0.0, 0.0),
-                    };
-                    taffy::Size {
-                        width: known.width.unwrap_or(w),
-                        height: known.height.unwrap_or(h),
-                    }
-                })
+                        let Some(node) = id.and_then(|id| nodes.get_mut(id)) else {
+                            return taffy::Size::ZERO;
+                        };
+                        let max_w = known.width.or(match avail.width {
+                            AvailableSpace::Definite(w) => Some(w),
+                            AvailableSpace::MinContent => Some(0.0),
+                            AvailableSpace::MaxContent => None,
+                        });
+                        let (w, h) = match &mut node.kind {
+                            Kind::Text(l) => l.measure(&mut text.font_system, max_w),
+                            Kind::Input(inp) => {
+                                let (w, h) = inp.layout.measure(&mut text.font_system, None);
+                                (w.max(80.0), h)
+                            }
+                            _ => (0.0, 0.0),
+                        };
+                        taffy::Size { width: known.width.unwrap_or(w), height: known.height.unwrap_or(h) }
+                    },
+                )
             })
             .expect("taffy layout");
         self.update_scroll_extents();
@@ -560,12 +559,8 @@ impl Tree {
             return;
         }
         let l = self.taffy.layout(node.taffy).expect("taffy");
-        let local = Rect::new(
-            parent_origin.x + l.location.x,
-            parent_origin.y + l.location.y,
-            l.size.width,
-            l.size.height,
-        );
+        let local =
+            Rect::new(parent_origin.x + l.location.x, parent_origin.y + l.location.y, l.size.width, l.size.height);
         let content_off = Point::new(l.padding.left + l.border.left, l.padding.top + l.border.top);
         let v = &node.visual;
 
@@ -582,15 +577,12 @@ impl Tree {
             xf
         };
         let r = xf.rect(local);
-        let opacity =
-            opacity * v.opacity * if node.pressed { v.pressed_opacity.unwrap_or(1.0) } else { 1.0 };
+        let opacity = opacity * v.opacity * if node.pressed { v.pressed_opacity.unwrap_or(1.0) } else { 1.0 };
         if opacity <= 0.002 {
             return;
         }
-        let shadow_extent = v
-            .shadow
-            .map(|s| (s.blur * 3.0 + s.spread + s.offset.x.abs().max(s.offset.y.abs())) * xf.s)
-            .unwrap_or(0.0);
+        let shadow_extent =
+            v.shadow.map(|s| (s.blur * 3.0 + s.spread + s.offset.x.abs().max(s.offset.y.abs())) * xf.s).unwrap_or(0.0);
         if !r.inflate(shadow_extent).intersects(&clip.rect) {
             return; // Hors écran : ni peint ni testable.
         }
@@ -610,13 +602,7 @@ impl Tree {
             scene.push(Primitive::Shadow { rect: sr, radii, color: fade(sh.color), blur: sh.blur * xf.s, clip });
         }
         // Fond et bordure (avec états survol / appui)
-        let bg = if node.pressed && v.pressed_bg.is_some() {
-            v.pressed_bg.unwrap()
-        } else if node.hovered && v.hover_bg.is_some() {
-            v.hover_bg.unwrap()
-        } else {
-            v.bg
-        };
+        let bg = v.pressed_bg.filter(|_| node.pressed).or(v.hover_bg.filter(|_| node.hovered)).unwrap_or(v.bg);
         if bg.is_visible() || (v.border_width > 0.0 && v.border_color.is_visible()) {
             scene.push(Primitive::Rect {
                 rect: r,
@@ -646,19 +632,15 @@ impl Tree {
                     (l.size.height - l.padding.top - l.padding.bottom).max(0.0) * xf.s,
                 );
                 let input_clip = clip.intersect(content_rect.inflate(1.0 * xf.s), 0.0);
-                let color = if inp.showing_placeholder { text_color.with_alpha(text_color.a * 0.45) } else { text_color };
+                let color =
+                    if inp.showing_placeholder { text_color.with_alpha(text_color.a * 0.45) } else { text_color };
                 let origin = Point::new(content_origin.x - inp.scroll_x * xf.s, content_origin.y);
                 emit_text(scene, &inp.layout, origin, xf.s, fade(color), input_clip);
                 if is_focused {
                     let cx = if inp.showing_placeholder { 0.0 } else { inp.layout.caret_x(inp.cursor) };
                     let lh = inp.layout.buffer.metrics().line_height;
                     scene.push(Primitive::Rect {
-                        rect: Rect::new(
-                            (origin.x + cx * xf.s).round(),
-                            origin.y,
-                            (1.5 * xf.s).max(1.0),
-                            lh * xf.s,
-                        ),
+                        rect: Rect::new((origin.x + cx * xf.s).round(), origin.y, (1.5 * xf.s).max(1.0), lh * xf.s),
                         color: fade(accent),
                         radii: Radii::all(0.75 * xf.s),
                         border_width: 0.0,
@@ -726,10 +708,7 @@ impl Tree {
     pub fn hit_test(&self, p: Point) -> Option<NodeId> {
         let pp = Point::new(p.x * self.scale, p.y * self.scale);
         self.paint_order.iter().rev().copied().find(|id| {
-            self.nodes
-                .get(*id)
-                .map(|n| n.painted.contains(pp) && n.painted_clip.contains(pp))
-                .unwrap_or(false)
+            self.nodes.get(*id).map(|n| n.painted.contains(pp) && n.painted_clip.contains(pp)).unwrap_or(false)
         })
     }
 
@@ -750,10 +729,7 @@ impl Tree {
 
     /// Recherche un nœud texte affichant exactement `text`.
     pub fn find_text(&self, text: &str) -> Option<NodeId> {
-        self.nodes
-            .iter()
-            .find(|(_, n)| matches!(&n.kind, Kind::Text(l) if l.text == text))
-            .map(|(k, _)| k)
+        self.nodes.iter().find(|(_, n)| matches!(&n.kind, Kind::Text(l) if l.text == text)).map(|(k, _)| k)
     }
 
     /// Centre (pixels logiques) du nœud tel que peint à la dernière frame.
@@ -773,9 +749,7 @@ fn emit_text(scene: &mut Scene, layout: &TextLayout, origin: Point, s: f32, colo
         }
         for g in run.glyphs.iter() {
             let pg = g.physical((origin.x, origin.y), s);
-            let color = g.color_opt.map(|c| {
-                Color::rgba(c.r(), c.g(), c.b(), c.a())
-            }).unwrap_or(color);
+            let color = g.color_opt.map(|c| Color::rgba(c.r(), c.g(), c.b(), c.a())).unwrap_or(color);
             scene.push(Primitive::Glyph {
                 key: pg.cache_key,
                 x: pg.x,

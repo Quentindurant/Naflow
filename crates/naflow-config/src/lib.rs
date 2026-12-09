@@ -106,10 +106,7 @@ struct Collector(Vec<Error>);
 
 impl Collector {
     fn push(&mut self, field: impl Into<String>, message: impl Into<String>) {
-        self.0.push(Error {
-            field: field.into(),
-            message: message.into(),
-        });
+        self.0.push(Error { field: field.into(), message: message.into() });
     }
 }
 
@@ -352,11 +349,7 @@ pub struct AndroidConfig {
 
 impl Default for AndroidConfig {
     fn default() -> Self {
-        Self {
-            min_sdk: 26,
-            target_sdk: 34,
-            abis: vec![AndroidAbi::Arm64],
-        }
+        Self { min_sdk: 26, target_sdk: 34, abis: vec![AndroidAbi::Arm64] }
     }
 }
 
@@ -380,32 +373,19 @@ impl AppConfig {
     /// Lit et valide un fichier `naflow.toml`.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Errors> {
         let path = path.as_ref();
-        let fail = |message: String| {
-            Errors(vec![Error {
-                field: path.display().to_string(),
-                message,
-            }])
-        };
-        let size = std::fs::metadata(path)
-            .map_err(|e| fail(format!("fichier illisible ({e})")))?
-            .len();
+        let fail = |message: String| Errors(vec![Error { field: path.display().to_string(), message }]);
+        let size = std::fs::metadata(path).map_err(|e| fail(format!("fichier illisible ({e})")))?.len();
         if size > MAX_FILE_SIZE {
-            return Err(fail(format!(
-                "fichier trop gros ({size} octets, maximum {MAX_FILE_SIZE})"
-            )));
+            return Err(fail(format!("fichier trop gros ({size} octets, maximum {MAX_FILE_SIZE})")));
         }
-        let text =
-            std::fs::read_to_string(path).map_err(|e| fail(format!("fichier illisible ({e})")))?;
+        let text = std::fs::read_to_string(path).map_err(|e| fail(format!("fichier illisible ({e})")))?;
         Self::from_toml(&text)
     }
 
     /// Lit et valide le contenu d'un `naflow.toml`.
     pub fn from_toml(text: &str) -> Result<Self, Errors> {
         let syntax = |e: toml::de::Error| {
-            let line = e
-                .span()
-                .and_then(|span| text.get(..span.start))
-                .map(|before| before.matches('\n').count() + 1);
+            let line = e.span().and_then(|span| text.get(..span.start)).map(|before| before.matches('\n').count() + 1);
             Errors(vec![Error {
                 field: match line {
                     Some(l) => format!("naflow.toml, ligne {l}"),
@@ -495,11 +475,8 @@ impl AppConfig {
     /// Permissions Android à déclarer : celles des modules actifs, plus `INTERNET` pour
     /// une coque web.
     pub fn android_permissions(&self) -> BTreeSet<&'static str> {
-        let mut perms: BTreeSet<&'static str> = self
-            .modules
-            .keys()
-            .flat_map(|m| m.android_permissions().iter().copied())
-            .collect();
+        let mut perms: BTreeSet<&'static str> =
+            self.modules.keys().flat_map(|m| m.android_permissions().iter().copied()).collect();
         if self.web.is_some() {
             perms.insert("android.permission.INTERNET");
         }
@@ -509,9 +486,7 @@ impl AppConfig {
     /// `true` seulement si la coque web pointe vers un serveur de développement local en
     /// `http://` (seul cas où le trafic non chiffré est autorisé).
     pub fn uses_cleartext_traffic(&self) -> bool {
-        self.web
-            .as_ref()
-            .is_some_and(|w| w.start_url().scheme() == "http")
+        self.web.as_ref().is_some_and(|w| w.start_url().scheme() == "http")
     }
 
     /// Métadonnées `[package.metadata.android]` pour `cargo-apk`, à placer dans le
@@ -547,10 +522,7 @@ impl AppConfig {
             f.insert("actions".into(), Value::Array(vec![s("android.intent.action.VIEW")]));
             f.insert(
                 "categories".into(),
-                Value::Array(vec![
-                    s("android.intent.category.DEFAULT"),
-                    s("android.intent.category.BROWSABLE"),
-                ]),
+                Value::Array(vec![s("android.intent.category.DEFAULT"), s("android.intent.category.BROWSABLE")]),
             );
             f.insert("data".into(), Value::Array(data));
             Value::Table(f)
@@ -580,14 +552,8 @@ impl AppConfig {
 
         let mut application = Table::new();
         application.insert("label".into(), s(&self.name));
-        application.insert(
-            "theme".into(),
-            s("@android:style/Theme.DeviceDefault.Light.NoActionBar"),
-        );
-        application.insert(
-            "uses_cleartext_traffic".into(),
-            Value::Boolean(self.uses_cleartext_traffic()),
-        );
+        application.insert("theme".into(), s("@android:style/Theme.DeviceDefault.Light.NoActionBar"));
+        application.insert("uses_cleartext_traffic".into(), Value::Boolean(self.uses_cleartext_traffic()));
         application.insert("activity".into(), Value::Table(activity));
 
         let mut android = Table::new();
@@ -631,10 +597,7 @@ impl AppConfig {
         entries.push(("CFBundleIdentifier".into(), string(&self.id)));
         entries.push(("CFBundleName".into(), string(&self.name)));
         entries.push(("CFBundleDisplayName".into(), string(&self.name)));
-        entries.push((
-            "CFBundleShortVersionString".into(),
-            string(&self.version.to_string()),
-        ));
+        entries.push(("CFBundleShortVersionString".into(), string(&self.version.to_string())));
         entries.push(("CFBundleVersion".into(), string("1")));
         entries.push(("CFBundleExecutable".into(), string("$(EXECUTABLE_NAME)")));
         entries.push(("CFBundlePackageType".into(), string("APPL")));
@@ -646,17 +609,11 @@ impl AppConfig {
                 "UIInterfaceOrientationLandscapeRight",
             ],
             Orientation::Portrait => &["UIInterfaceOrientationPortrait"],
-            Orientation::Landscape => &[
-                "UIInterfaceOrientationLandscapeLeft",
-                "UIInterfaceOrientationLandscapeRight",
-            ],
+            Orientation::Landscape => &["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
         };
         entries.push((
             "UISupportedInterfaceOrientations".into(),
-            format!(
-                "<array>{}</array>",
-                orientations.iter().map(|o| string(o)).collect::<String>()
-            ),
+            format!("<array>{}</array>", orientations.iter().map(|o| string(o)).collect::<String>()),
         ));
         for (module, settings) in &self.modules {
             if let Some(reason) = &settings.reason {
@@ -704,39 +661,22 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
 
     let id = raw.app.identifiant.trim().to_string();
     if let Err(why) = check_app_id(&id) {
-        errors.push(
-            "app.identifiant",
-            format!("« {id} » {why} (exemple valide : fr.exemple.monapp)"),
-        );
+        errors.push("app.identifiant", format!("« {id} » {why} (exemple valide : fr.exemple.monapp)"));
     }
 
     let version = parse_version(raw.app.version.trim()).unwrap_or_else(|why| {
-        errors.push(
-            "app.version",
-            format!("« {} » {why} (exemple : 1.2.0)", raw.app.version),
-        );
-        Version {
-            major: 0,
-            minor: 0,
-            patch: 0,
-        }
+        errors.push("app.version", format!("« {} » {why} (exemple : 1.2.0)", raw.app.version));
+        Version { major: 0, minor: 0, patch: 0 }
     });
 
     let icon = raw.app.icone.inspect(|p| check_asset_path("app.icone", p, errors));
-    let color = raw
-        .app
-        .couleur
-        .as_deref()
-        .and_then(|c| parse_color("app.couleur", c, errors));
+    let color = raw.app.couleur.as_deref().and_then(|c| parse_color("app.couleur", c, errors));
     let orientation = match raw.app.orientation.as_deref().map(str::trim) {
         None | Some("auto") | Some("any") => Orientation::Auto,
         Some("portrait") => Orientation::Portrait,
         Some("paysage") | Some("landscape") => Orientation::Landscape,
         Some(other) => {
-            errors.push(
-                "app.orientation",
-                format!("« {other} » inconnue : « auto », « portrait » ou « paysage »"),
-            );
+            errors.push("app.orientation", format!("« {other} » inconnue : « auto », « portrait » ou « paysage »"));
             Orientation::Auto
         }
     };
@@ -747,10 +687,7 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         }
         Splash {
             image: s.image,
-            background: s
-                .fond
-                .as_deref()
-                .and_then(|c| parse_color("ecran_de_lancement.fond", c, errors)),
+            background: s.fond.as_deref().and_then(|c| parse_color("ecran_de_lancement.fond", c, errors)),
         }
     });
 
@@ -758,9 +695,7 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
     for (key, value) in raw.modules {
         let field = format!("modules.{key}");
         let Some(module) = Module::from_name(&key) else {
-            let hint = Module::suggest(&key)
-                .map(|m| format!(" (vouliez-vous dire « {m} » ?)"))
-                .unwrap_or_default();
+            let hint = Module::suggest(&key).map(|m| format!(" (vouliez-vous dire « {m} » ?)")).unwrap_or_default();
             errors.push(field, format!("module inconnu « {key} »{hint}"));
             continue;
         };
@@ -802,10 +737,7 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
                     errors.push("liens.domaines", format!("« {d} » est en double"));
                 }
             }
-            Links {
-                scheme: l.schema,
-                domains: l.domaines,
-            }
+            Links { scheme: l.schema, domains: l.domaines }
         })
         .unwrap_or_default();
 
@@ -863,29 +795,64 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         }
     }
 
-    AppConfig {
-        name,
-        id,
-        version,
-        icon,
-        color,
-        orientation,
-        splash,
-        modules,
-        links,
-        web,
-        android,
-    }
+    AppConfig { name, id, version, icon, color, orientation, splash, modules, links, web, android }
 }
 
 /// Mots réservés de Java/Kotlin, interdits comme segment d'un package Android.
 const JAVA_KEYWORDS: &[&str] = &[
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
-    "continue", "default", "do", "double", "else", "enum", "extends", "false", "final", "finally",
-    "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long",
-    "native", "new", "null", "package", "private", "protected", "public", "return", "short",
-    "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws",
-    "transient", "true", "try", "void", "volatile", "while",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "false",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "true",
+    "try",
+    "void",
+    "volatile",
+    "while",
 ];
 
 /// Identifiant valide **à la fois** comme package Android et comme bundle id iOS : au
@@ -903,9 +870,7 @@ fn check_app_id(id: &str) -> Result<(), &'static str> {
         let mut chars = seg.chars();
         match chars.next() {
             None => return Err("contient une partie vide"),
-            Some(c) if !c.is_ascii_alphabetic() => {
-                return Err(": chaque partie doit commencer par une lettre")
-            }
+            Some(c) if !c.is_ascii_alphabetic() => return Err(": chaque partie doit commencer par une lettre"),
             _ => {}
         }
         if !chars.all(|c| c.is_ascii_alphanumeric()) {
@@ -924,11 +889,7 @@ fn parse_version(v: &str) -> Result<Version, &'static str> {
         return Err("doit être de la forme X.Y.Z");
     }
     let n = |p: &str| p.parse::<u8>().map_err(|_| "chaque nombre doit être ≤ 255");
-    Ok(Version {
-        major: n(parts[0])?,
-        minor: n(parts[1])?,
-        patch: n(parts[2])?,
-    })
+    Ok(Version { major: n(parts[0])?, minor: n(parts[1])?, patch: n(parts[2])? })
 }
 
 fn parse_color(field: &str, c: &str, errors: &mut Collector) -> Option<Color> {
@@ -939,12 +900,7 @@ fn parse_color(field: &str, c: &str, errors: &mut Collector) -> Option<Color> {
         return None;
     }
     let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
-    Some(Color {
-        r: byte(0),
-        g: byte(2),
-        b: byte(4),
-        a: if hex.len() == 8 { byte(6) } else { 255 },
-    })
+    Some(Color { r: byte(0), g: byte(2), b: byte(4), a: if hex.len() == 8 { byte(6) } else { 255 } })
 }
 
 /// Un chemin de ressource reste dans le projet : relatif, sans `..`, en PNG.
@@ -963,8 +919,23 @@ fn check_asset_path(field: &str, p: &str, errors: &mut Collector) {
 
 /// Schémas réservés au système ou dangereux : interdits comme schéma d'app.
 const RESERVED_SCHEMES: &[&str] = &[
-    "http", "https", "file", "javascript", "data", "content", "intent", "about", "blob", "ftp",
-    "mailto", "tel", "sms", "market", "geo", "ws", "wss",
+    "http",
+    "https",
+    "file",
+    "javascript",
+    "data",
+    "content",
+    "intent",
+    "about",
+    "blob",
+    "ftp",
+    "mailto",
+    "tel",
+    "sms",
+    "market",
+    "geo",
+    "ws",
+    "wss",
 ];
 
 fn check_scheme(scheme: &str, errors: &mut Collector) {
@@ -975,7 +946,9 @@ fn check_scheme(scheme: &str, errors: &mut Collector) {
     if !valid {
         errors.push(
             "liens.schema",
-            format!("« {scheme} » : minuscules, chiffres, « + », « . » ou « - », en commençant par une lettre (ex. monapp)"),
+            format!(
+                "« {scheme} » : minuscules, chiffres, « + », « . » ou « - », en commençant par une lettre (ex. monapp)"
+            ),
         );
     } else if RESERVED_SCHEMES.contains(&scheme) {
         errors.push("liens.schema", format!("« {scheme} » est réservé au système"));
@@ -1001,8 +974,19 @@ fn is_valid_domain(d: &str) -> bool {
 
 /// Noms de champs qui annoncent un secret.
 const SECRET_KEY_WORDS: &[&str] = &[
-    "token", "secret", "password", "passwd", "mot_de_passe", "motdepasse", "api_key", "apikey",
-    "cle_api", "private_key", "cle_privee", "client_secret", "credential",
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "mot_de_passe",
+    "motdepasse",
+    "api_key",
+    "apikey",
+    "cle_api",
+    "private_key",
+    "cle_privee",
+    "client_secret",
+    "credential",
 ];
 
 /// `true` si la valeur ressemble à un secret connu (jeton GitHub, clé Stripe, AWS,
@@ -1057,10 +1041,8 @@ fn translate_serde_message(msg: &str) -> String {
     let quoted = |s: &str| s.replace('`', "« ").replace("« ,", "»,");
     if let Some(rest) = msg.strip_prefix("unknown field `") {
         let (field, expected) = rest.split_once('`').unwrap_or((rest, ""));
-        let expected = expected
-            .trim_start_matches(", expected one of ")
-            .trim_start_matches(", expected ")
-            .replace('`', "");
+        let expected =
+            expected.trim_start_matches(", expected one of ").trim_start_matches(", expected ").replace('`', "");
         return format!("champ inconnu « {field} » (champs possibles : {expected})");
     }
     if let Some(rest) = msg.strip_prefix("missing field `") {

@@ -138,10 +138,7 @@ fn info_plist_ios() {
 
 #[test]
 fn texte_echappe_dans_le_plist() {
-    let c = AppConfig::from_toml(&app(
-        "[modules]\ncamera = { raison = \"Photos <b>&</b> \\\"scans\\\"\" }\n",
-    ))
-    .unwrap();
+    let c = AppConfig::from_toml(&app("[modules]\ncamera = { raison = \"Photos <b>&</b> \\\"scans\\\"\" }\n")).unwrap();
     let plist = c.ios_info_plist();
     assert!(plist.contains("Photos &lt;b&gt;&amp;&lt;/b&gt; &quot;scans&quot;"));
 }
@@ -226,7 +223,14 @@ fn champs_inconnus_refuses() {
 
 #[test]
 fn chemins_hors_du_projet_refuses() {
-    for p in ["/etc/passwd.png", "../icone.png", "assets/../../icone.png", "C:\\icone.png", "assets/icone.jpg", "https://cdn/icone.png"] {
+    for p in [
+        "/etc/passwd.png",
+        "../icone.png",
+        "assets/../../icone.png",
+        "C:\\icone.png",
+        "assets/icone.jpg",
+        "https://cdn/icone.png",
+    ] {
         let e = erreurs(&app(&format!("icone = '{p}'\n")));
         assert!(e.concerns("app.icone"), "{p} aurait dû être refusé");
     }
@@ -278,10 +282,7 @@ fn coque_web() {
     let dev = AppConfig::from_toml(&app("[web]\nurl = \"http://10.0.2.2:3000/\"\n")).unwrap();
     assert!(dev.uses_cleartext_traffic());
     let meta: toml::Table = toml::from_str(&dev.cargo_apk_metadata()).unwrap();
-    assert_eq!(
-        meta["package"]["metadata"]["android"]["application"]["uses_cleartext_traffic"].as_bool(),
-        Some(true)
-    );
+    assert_eq!(meta["package"]["metadata"]["android"]["application"]["uses_cleartext_traffic"].as_bool(), Some(true));
 }
 
 #[test]
@@ -309,8 +310,7 @@ fn fichier_illisible_ou_trop_gros() {
 fn naflow_toml_de_la_demo_coherent_avec_son_cargo_toml() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo");
     let config = AppConfig::load(root.join("naflow.toml")).unwrap_or_else(|e| panic!("{e}"));
-    let cargo: toml::Table =
-        toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
+    let cargo: toml::Table = toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
     let generated: toml::Table = toml::from_str(&config.cargo_apk_metadata()).unwrap();
     assert_eq!(
         cargo["package"]["version"].as_table().and_then(|t| t.get("workspace")).and_then(|v| v.as_bool()),
@@ -334,10 +334,8 @@ fn naflow_toml_de_la_demo_coherent_avec_son_cargo_toml() {
         cargo["package"].get("metadata").and_then(|m| m.get("android")),
     );
     // Et la version de naflow.toml est celle du workspace.
-    let workspace: toml::Table = toml::from_str(
-        &std::fs::read_to_string(root.join("../../Cargo.toml")).unwrap(),
-    )
-    .unwrap();
+    let workspace: toml::Table =
+        toml::from_str(&std::fs::read_to_string(root.join("../../Cargo.toml")).unwrap()).unwrap();
     assert_eq!(
         workspace["workspace"]["package"]["version"].as_str(),
         Some(config.version().to_string().as_str()),
@@ -357,8 +355,10 @@ fn architectures_android() {
     );
 
     // Noms courts, noms Android ou cibles Rust.
-    let c = AppConfig::from_toml(&app("[android]\narchitectures = [\"arm64-v8a\", \"x86_64\", \"armv7-linux-androideabi\"]"))
-        .unwrap();
+    let c = AppConfig::from_toml(&app(
+        "[android]\narchitectures = [\"arm64-v8a\", \"x86_64\", \"armv7-linux-androideabi\"]",
+    ))
+    .unwrap();
     assert_eq!(c.android().abis, vec![AndroidAbi::Arm64, AndroidAbi::X86_64, AndroidAbi::Armv7]);
     assert!(c.cargo_apk_metadata().contains("\"x86_64-linux-android\""));
 
