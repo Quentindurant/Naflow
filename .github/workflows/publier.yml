@@ -4,8 +4,9 @@
 # 1. vérifie : tests de main ;
 # 2. prépare : version dans Cargo.toml, section datée du CHANGELOG, commit
 #    « chore(release): vX.Y.Z » sur main et tag vX.Y.Z (scripts/release.sh) ;
-#    si la version demandée est déjà celle de Cargo.toml et que son commit de release
-#    existe sans tag (cas de v0.1.0), il pose seulement le tag manquant ;
+#    si la version demandée est déjà celle de Cargo.toml (version restée sans tag, cas de
+#    la v0.1.0), il pose seulement le tag, sur le commit indiqué ou sur son commit de
+#    release, après avoir vérifié que ce commit est dans main et porte bien cette version ;
 # 3. publie : APK signé et release GitHub (workflow release.yml).
 #
 # Réservé au propriétaire : seul un humain avec le droit d'écriture lance ce workflow.
@@ -19,6 +20,11 @@ on:
         description: "Version à publier, SemVer sans « v » (ex. 0.2.0)"
         required: true
         type: string
+      commit:
+        description: "Facultatif : commit à taguer pour publier la version actuelle restée sans tag (ex. 14bf5a4 pour la v0.1.0)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -74,6 +80,7 @@ jobs:
         name: Version, CHANGELOG, commit et tag
         env:
           VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
@@ -85,9 +92,19 @@ jobs:
           fi
           CUR=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           if [ "$VERSION" = "$CUR" ]; then
-            SHA=$(git log --format=%H -n 1 --fixed-strings --grep="chore(release): v$VERSION" HEAD)
-            [ -n "$SHA" ] || { echo "::error::v$VERSION est la version actuelle mais son commit de release est introuvable"; exit 1; }
+            if [ -n "$COMMIT" ]; then
+              [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::« $COMMIT » n'est pas un identifiant de commit"; exit 1; }
+              SHA=$(git rev-parse --verify "$COMMIT^{commit}")
+            else
+              SHA=$(git log --format=%H -n 1 --fixed-strings --grep="chore(release): v$VERSION" HEAD)
+              [ -n "$SHA" ] || { echo "::error::v$VERSION est la version actuelle : indique le commit à taguer (champ « commit »)"; exit 1; }
+            fi
+            git merge-base --is-ancestor "$SHA" HEAD || { echo "::error::$SHA n'est pas dans main"; exit 1; }
+            AT=$(git show "$SHA:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
+            [ "$AT" = "$VERSION" ] || { echo "::error::le commit $SHA porte la version $AT, pas $VERSION"; exit 1; }
             git tag -a "v$VERSION" -m "Naflow v$VERSION" "$SHA"
+          elif [ -n "$COMMIT" ]; then
+            echo "::error::le champ « commit » ne sert qu'à publier la version actuelle ($CUR)"; exit 1
           else
             NAFLOW_SKIP_TESTS=1 scripts/release.sh "$VERSION"
             git push origin HEAD:refs/heads/main
