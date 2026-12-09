@@ -1,0 +1,109 @@
+# `naflow.toml` : configurer son app en un seul fichier
+
+Un seul fichier, à la racine de l'app, décrit tout ce que les stores et les systèmes
+attendent. C'est l'équivalent de `app.json` pour Expo
+([RFC 0005](../rfc/0005-parite-expo-et-au-dela.md)). Naflow en tire :
+- le manifeste Android : métadonnées `cargo-apk`, permissions, liens profonds ;
+- l'`Info.plist` iOS.
+
+Les noms de champs existent en **français et en anglais**.
+
+```toml
+[app]
+nom = "Mon App"                      # name
+identifiant = "fr.exemple.monapp"    # id : package Android et bundle id iOS
+version = "1.2.0"                    # X.Y.Z, chaque nombre ≤ 255
+icone = "assets/icone.png"           # icon : PNG, chemin relatif au projet
+couleur = "#4F46E5"                  # color : #RRGGBB ou #RRGGBBAA
+orientation = "portrait"             # auto (défaut) | portrait | paysage (landscape)
+
+[ecran_de_lancement]                 # splash
+image = "assets/logo.png"
+fond = "#FFFFFF"                     # background
+
+[modules]
+camera = { raison = "Scanner les tickets de caisse" }   # reason : texte montré à l'utilisateur
+notifications = true
+secure_store = true
+contacts = false                     # désactivé (équivaut à l'absence)
+
+[liens]                              # links
+schema = "monapp"                    # scheme : monapp://…
+domaines = ["monapp.exemple.fr"]     # domains : https://monapp.exemple.fr/… ouvre l'app
+
+[web]                                # coque web (RFC 0002) : l'app affiche ce site
+url = "https://monsite.fr/app/"
+perimetre = "/"                      # scope : ce qui reste dans l'app (le reste part dans le navigateur)
+
+[android]
+sdk_min = 26                         # min_sdk : Android 8 par défaut
+sdk_cible = 34                       # target_sdk
+```
+
+Seule la section `[app]` est obligatoire, avec `nom`, `identifiant` et `version`.
+
+## Vérification
+
+Toutes les erreurs sont signalées **d'un coup**, avec le champ ou la ligne concernés :
+
+```text
+naflow.toml contient 3 erreurs :
+  - app.identifiant : « fr.exemple.mon-app » : lettres et chiffres uniquement (ni espace, ni tiret, ni accent) (exemple valide : fr.exemple.monapp)
+  - modules.camra : module inconnu « camra » (vouliez-vous dire « camera » ?)
+  - modules.location : ce module accède à des données sensibles : indiquez pourquoi, ex. location = { raison = "…" } (texte affiché à l'utilisateur)
+```
+
+Les règles :
+
+| Champ | Règle |
+|---|---|
+| `identifiant` | Au moins deux parties (`fr.exemple.monapp`). Chaque partie commence par une lettre et ne contient que des lettres et des chiffres ASCII, pour être valide à la fois sur Android et sur iOS. Pas de mot réservé Java (`class`, `new`…). |
+| `version` | `X.Y.Z`, chaque nombre ≤ 255 : le `versionCode` Android vaut `1<<24 \| X<<16 \| Y<<8 \| Z`. |
+| `icone`, `image` | PNG, chemin relatif au projet, sans `..`. |
+| `modules.*` | Nom connu (voir le catalogue). `raison` obligatoire pour les modules sensibles. |
+| `liens.schema` | Minuscules, commence par une lettre. Les schémas du système (`http`, `file`, `intent`…) sont refusés. |
+| `liens.domaines` | Noms de domaine (`*.exemple.fr` accepté), sans `https://`, sans doublon. |
+| `web.url` | `https://`. `http://` n'est accepté que pour le développement local (`localhost`, réseau privé, `10.0.2.2`). |
+| tout le fichier | **Aucun secret.** Les champs `token`, `password`, `api_key`… et les valeurs qui ressemblent à une clé (GitHub, Stripe, AWS, Google, Slack, clé privée) sont refusés. Utilisez le module `secure_store`, ou les secrets de la CI. |
+
+## Catalogue des modules
+
+Une permission n'est déclarée **que** si le module qui en a besoin est actif.
+
+| Module | Android | iOS (texte exigé) | `raison` |
+|---|---|---|---|
+| `device`, `application`, `linking`, `clipboard`, `battery`, `localization` | — | — | non |
+| `haptics` | `VIBRATE` | — | non |
+| `keep_awake` | `WAKE_LOCK` | — | non |
+| `network` | `ACCESS_NETWORK_STATE` | — | non |
+| `status_bar`, `splash_screen`, `screen_orientation`, `system_ui`, `brightness` | — | — | non |
+| `storage`, `secure_store`, `file_system`, `sqlite` | — | — | non |
+| `fetch`, `websocket`, `auth_session` | `INTERNET` | — | non |
+| `web_browser`, `crypto` | — | — | non |
+| `local_authentication` | `USE_BIOMETRIC` | `NSFaceIDUsageDescription` | **oui** |
+| `location` | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | `NSLocationWhenInUseUsageDescription` | **oui** |
+| `accelerometer`, `gyroscope`, `magnetometer`, `barometer` | — | — | non |
+| `pedometer` | `ACTIVITY_RECOGNITION` | `NSMotionUsageDescription` | **oui** |
+| `camera` | `CAMERA` | `NSCameraUsageDescription` | **oui** |
+| `image_picker` (sélecteur du système) | — | — | non |
+| `media_library` | `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` | `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription` | **oui** |
+| `audio`, `video`, `image_manipulator` | — | — | non |
+| `microphone` | `RECORD_AUDIO` | `NSMicrophoneUsageDescription` | **oui** |
+| `notifications` | `POST_NOTIFICATIONS` | — | non |
+| `sharing`, `sms`, `mail_composer`, `print` | — | — | non |
+| `contacts` | `READ_CONTACTS` | `NSContactsUsageDescription` | **oui** |
+| `calendar` | `READ_CALENDAR`, `WRITE_CALENDAR` | `NSCalendarsUsageDescription`, `NSCalendarsFullAccessUsageDescription` | **oui** |
+
+La configuration et les permissions sont prêtes pour les 44 modules. Leur implémentation
+arrive module par module ([backlog](../agent/BACKLOG.md), B-072 et suivants).
+
+## Depuis Rust
+
+```rust
+let config = naflow_config::AppConfig::load("naflow.toml")?;   // erreurs : naflow_config::Errors
+println!("{}", config.cargo_apk_metadata());   // à placer dans Cargo.toml
+std::fs::write("Info.plist", config.ios_info_plist())?;
+```
+
+`cargo-apk` lit la version dans le `Cargo.toml` de l'app : gardez la même que dans
+`naflow.toml`. La future CLI `naflow` (B-071) synchronisera tout cela automatiquement.

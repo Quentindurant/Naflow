@@ -18,7 +18,6 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004b | WebView Android plein écran pilotée depuis la NativeActivity + **ADR** (JNI pur / petite classe Java compilée en dex sans Gradle / `wry`) ; `shouldOverrideUrlLoading` branché sur `WebShell::decide` | Cœur de la coque | APK construit ; ADR ; [verification.md](../verification.md) à jour (non testé sur appareil) | M | B-004a |
 | B-004c | Bouton retour (historique de la WebView, puis fermeture), ouverture des liens `External` par un Intent `ACTION_VIEW`, écran de lancement aux couleurs du site | Comportement attendu d'une app | APK construit ; logique de décision testée en Rust | M | B-004b |
 | B-004d | Exemple `examples/web-shell` + job CI qui construit son APK | Ne jamais casser la coque | Job CI vert, APK en artefact | S | B-004b |
-| B-070 | `naflow.toml` (RFC 0005 P0) : crate `naflow-config`, lecture + validation (identifiant, version, couleurs, modules, liens), erreurs en français, génération de la section `[package.metadata.android]` / du manifeste | Un seul fichier de configuration, comme `app.json` d'Expo ; base de la CLI | Tests sur fixtures valides/invalides ; doc avec exemple | M | — |
 | B-072 | Socle `naflow-modules` (RFC 0005) : forme commune des modules (backend Android JNI / iOS objc2 / bureau / simulé pour les tests), permissions typées ; premiers modules `device` et `application` | Toutes les fonctionnalités natives d'Expo reposent dessus | API + tests avec le backend simulé ; compile pour Android et iOS ; verification.md | M | — |
 | B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
@@ -71,7 +70,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-060 | Suivre `ttf-parser` (non maintenu, RUSTSEC-2026-0192, via cosmic-text) : mettre à jour dès qu'un remplaçant existe, retirer l'exception de `deny.toml` | Pas de dépendance abandonnée | Exception retirée, `cargo deny check` vert | S | — |
 | B-061 | Fuzzing (`cargo-fuzz`) de `WebShell::decide` et de l'édition de texte UTF-8, job CI court (60 s) | Trouver les cas limites avant un attaquant | Cibles de fuzz + job CI | M | — |
 | B-062 | `cargo clippy` avec lints de robustesse (`unwrap_used` hors tests, `indexing_slicing` dans les parseurs) | Pas de panique sur une entrée externe | Job CI vert | S | B-001 |
-| B-063 | Configuration réseau Android sûre par défaut (`usesCleartextTraffic=false`, `network_security_config`, `allowBackup` réglable) dans le manifeste généré | Sécurité par défaut des apps produites | Manifeste vérifié dans un test | S | B-070 |
+| B-063 | Configuration réseau Android sûre par défaut : `usesCleartextTraffic=false` ✅ (B-070) ; reste `network_security_config` (épinglage de certificats optionnel) et `allowBackup` réglable | Sécurité par défaut des apps produites | Manifeste vérifié dans un test | S | B-070 |
 | B-064 | Pont web ↔ natif sécurisé (`window.naflow`) : origine vérifiée par `WebShell`, méthodes en liste blanche, messages JSON validés, taille bornée | Une page tierce ne doit pas piloter le téléphone | Tests du protocole en Rust | M | B-004b |
 | B-065 | Analyse statique des workflows GitHub (`zizmor`) en CI | Garder la CI durcie dans le temps | Job CI vert | S | — |
 | B-042 | Attestation de provenance des APK dans `release.yml` (`actions/attest-build-provenance`) | Traçabilité vérifiable | Attestation visible sur la release | S | — |
@@ -122,6 +121,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | PR |
 |---|---|---|
+| B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#5](https://github.com/Quentindurant/Naflow/pull/5) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |

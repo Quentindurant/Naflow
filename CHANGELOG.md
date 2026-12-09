@@ -10,6 +10,21 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Crate `naflow-config` : **`naflow.toml`**, la configuration d'une app en un seul fichier
+  (équivalent de `app.json` d'Expo, RFC 0005 P0, B-070). Elle couvre :
+  - l'identité de l'app, l'écran de lancement et l'orientation ;
+  - les modules natifs, dont la liste décide des permissions (catalogue de 44 modules) ;
+  - les liens profonds, la coque web et les réglages Android.
+
+  Toutes les erreurs sont signalées en une fois, en français, avec le numéro de ligne et une
+  suggestion (« vouliez-vous dire « camera » ? »). La crate génère les métadonnées
+  `cargo-apk` (manifeste Android) et l'`Info.plist` iOS. Sécurité par défaut :
+  - permissions minimales ;
+  - raison obligatoire pour les modules sensibles ;
+  - secrets refusés (jetons GitHub, clés Stripe, AWS, Google, clés privées…) ;
+  - trafic HTTP clair interdit, sauf en développement local ;
+  - chemins de ressources confinés au projet.
+- `examples/demo/naflow.toml`, vérifié par un test contre le `Cargo.toml` de la démo.
 - Crate `naflow-web`, première étape de la coque web (RFC 0002, B-004) : `WebShell`
   (URL de départ, périmètre au sens du Web App Manifest) et `WebShell::decide`, qui dit
   pour chaque lien s'il reste dans l'app, part dans le navigateur ou le système
@@ -40,6 +55,7 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - `scripts/install-deps-linux.sh` vérifie l'empreinte SHA-256 du SDK Android ; `cargo-apk`
   est installé en version épinglée (0.10.0).
 - `serde` 1.0.229 (version retirée de crates.io) remplacée par 1.0.230.
+- Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
 - Publication en un clic : workflow « Publier une version » (onglet Actions de GitHub) qui
