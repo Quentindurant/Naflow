@@ -661,10 +661,7 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         }
     });
 
-    let icon = raw.app.icone.map(|p| {
-        check_asset_path("app.icone", &p, errors);
-        p
-    });
+    let icon = raw.app.icone.inspect(|p| check_asset_path("app.icone", p, errors));
     let color = raw
         .app
         .couleur
