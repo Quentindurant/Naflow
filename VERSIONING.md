@@ -50,6 +50,18 @@ ignoré dans `versionCode`. Deux builds `1.0.0-rc.1` et `1.0.0-rc.2` ont donc le
 `versionCode` : Google Play refuse le second. Pour une app publiée, on incrémente le
 correctif, ou on fixe `version_code` dans `[package.metadata.android]`.
 
+## Du binaire au code : commit gravé dans l'app
+
+Chaque app construite par `naflow build android` (ou par l'action GitHub) porte le **commit
+git** de son code (suivi de `-dirty` s'il y avait des modifications non commitées) et la
+**date du build** (`SOURCE_DATE_EPOCH` si défini, pour des builds reproductibles) :
+
+- dans les journaux au démarrage : `app dev.naflow.demo 0.2.0 (commit 3f2a9c1b7d04, 2026-12-09) — Naflow 0.2.0` ;
+- dans le code : `naflow::modules::application::info()`, champs `commit` et `build_date`,
+  par exemple pour un écran « À propos » ou un rapport de bug.
+
+Un APK trouvé sur un téléphone se relie donc toujours à son commit.
+
 ## Tags et branches
 
 - `main` est toujours dans un état publiable : la CI doit passer.

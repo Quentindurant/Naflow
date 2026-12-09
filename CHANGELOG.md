@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Traçabilité binaire ↔ code** (B-002) : `naflow build android` grave dans l'app le
+  commit git (`-dirty` si des modifications ne sont pas commitées) et la date du build
+  (`SOURCE_DATE_EPOCH` respecté). Ils sont écrits dans les journaux au démarrage et lisibles
+  par `application::info()` (champs `commit` et `build_date`, résumé `summary()`).
 - `naflow add <module> [--raison "…"]` : active un module natif dans `naflow.toml`
   (l'équivalent de `npx expo install`). La raison est exigée pour les données sensibles ;
   les commentaires du fichier sont gardés, le résultat est revalidé, et les permissions

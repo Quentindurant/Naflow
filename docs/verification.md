@@ -66,6 +66,7 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | `naflow run android` sur un vrai téléphone | ⏳ | Commandes `adb` testées sur machine simulée seulement |
 | Action GitHub Naflow (`action.yml`) : APK de la démo, sorties `apk` et `signature` | ✅ | Job CI « APK Android » (`uses: ./`) ; étape de build simulée en local avec et sans clé (clé temporaire supprimée) |
 | Action utilisée depuis un autre dépôt (`uses: Quentindurant/Naflow@main`) | ⏳ | Pas encore de dépôt d'app de test |
+| Commit git et date du build gravés dans l'app (`naflow build`) | ✅ | Tests CLI et façade ; vérifié dans un vrai binaire (chaîne présente, recompilation de la seule app quand le commit change) |
 
 ## Comment mettre à jour ce document
 
