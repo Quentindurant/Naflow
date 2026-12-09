@@ -44,7 +44,12 @@ pub struct CommandSpec {
 impl CommandSpec {
     /// Nouvelle commande.
     pub fn new(program: impl Into<String>, args: &[&str]) -> Self {
-        CommandSpec { program: program.into(), args: args.iter().map(|a| a.to_string()).collect(), cwd: None, env: Vec::new() }
+        CommandSpec {
+            program: program.into(),
+            args: args.iter().map(|a| a.to_string()).collect(),
+            cwd: None,
+            env: Vec::new(),
+        }
     }
 
     /// Dans ce dossier.
@@ -112,7 +117,9 @@ impl Host for RealHost {
 
     fn list_dir(&self, path: &Path) -> Vec<String> {
         std::fs::read_dir(path)
-            .map(|entries| entries.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|entries| {
+                entries.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()
+            })
             .unwrap_or_default()
     }
 

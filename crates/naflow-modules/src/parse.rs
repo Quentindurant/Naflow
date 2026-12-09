@@ -28,7 +28,9 @@ pub(crate) fn package_from_cmdline(cmdline: &[u8]) -> Option<String> {
 pub(crate) fn is_android_emulator(qemu: Option<&str>, hardware: Option<&str>, model: Option<&str>) -> bool {
     qemu == Some("1")
         || hardware.is_some_and(|h| matches!(h, "goldfish" | "ranchu" | "vbox86"))
-        || model.is_some_and(|m| m.starts_with("sdk_gphone") || m.contains("Emulator") || m.contains("Android SDK built for"))
+        || model.is_some_and(|m| {
+            m.starts_with("sdk_gphone") || m.contains("Emulator") || m.contains("Android SDK built for")
+        })
 }
 
 /// Valeur d'une clé de `/etc/os-release` (`VERSION_ID="24.04"` → `24.04`).
@@ -73,7 +75,8 @@ mod tests {
 
     #[test]
     fn lecture_de_os_release() {
-        let texte = "NAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\nEMPTY=\"\"\n";
+        let texte =
+            "NAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\nEMPTY=\"\"\n";
         assert_eq!(os_release_value(texte, "VERSION_ID").as_deref(), Some("24.04"));
         assert_eq!(os_release_value(texte, "ID").as_deref(), Some("ubuntu"));
         assert_eq!(os_release_value(texte, "EMPTY"), None);

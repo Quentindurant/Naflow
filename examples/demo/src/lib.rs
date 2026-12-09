@@ -64,12 +64,13 @@ fn tab_bar(tab: Signal<Tab>) -> Element {
     let item = move |t: Tab, icon: &'static str, label: &'static str| {
         let selected = move || tab.get() == t;
         col((
-            row(text(icon).font_size(18.0))
-                .justify_center()
-                .width(56.0)
-                .height(30.0)
-                .radius(15.0)
-                .bg(move || if selected() { theme::PRIMARY_CONTAINER } else { Color::TRANSPARENT }),
+            row(text(icon).font_size(18.0)).justify_center().width(56.0).height(30.0).radius(15.0).bg(move || {
+                if selected() {
+                    theme::PRIMARY_CONTAINER
+                } else {
+                    Color::TRANSPARENT
+                }
+            }),
             text(label)
                 .font_size(12.0)
                 .color(move || if selected() { theme::ON_PRIMARY_CONTAINER } else { MUTED })
@@ -83,15 +84,11 @@ fn tab_bar(tab: Signal<Tab>) -> Element {
         .label(label)
         .on_click(move || tab.set(t))
     };
-    row((
-        item(Tab::Accueil, "🏠", "Accueil"),
-        item(Tab::Taches, "✅", "Tâches"),
-        item(Tab::Liste, "📜", "Liste"),
-    ))
-    .bg(Color::WHITE)
-    .border(0.0, theme::OUTLINE)
-    .padding_bottom(8.0)
-    .elevation(3.0)
+    row((item(Tab::Accueil, "🏠", "Accueil"), item(Tab::Taches, "✅", "Tâches"), item(Tab::Liste, "📜", "Liste")))
+        .bg(Color::WHITE)
+        .border(0.0, theme::OUTLINE)
+        .padding_bottom(8.0)
+        .elevation(3.0)
 }
 
 fn section_title(t: &'static str) -> Element {
@@ -104,10 +101,7 @@ fn accueil() -> Element {
     let count = signal(0i32);
     let on = signal(false);
     let x = animated(move || if on.get() { 1.0f32 } else { 0.0 }, Transition::bouncy());
-    let bg = animated(
-        move || if on.get() { Color::hex(0xFF8A65) } else { theme::PRIMARY },
-        Transition::ease(0.3),
-    );
+    let bg = animated(move || if on.get() { Color::hex(0xFF8A65) } else { theme::PRIMARY }, Transition::ease(0.3));
 
     scroll(
         col((
@@ -136,11 +130,7 @@ fn accueil() -> Element {
             .gap(12.0),
             card((
                 section_title("ANIMATIONS PHYSIQUES"),
-                row((
-                    text("Ressort rebondissant").medium().grow(1.0),
-                    toggle(on).label("toggle"),
-                ))
-                .gap(12.0),
+                row((text("Ressort rebondissant").medium().grow(1.0), toggle(on).label("toggle"))).gap(12.0),
                 col(el()
                     .size(56.0, 56.0)
                     .radius(move || 28.0 * x.get() + 12.0 * (1.0 - x.get()))
@@ -171,11 +161,7 @@ fn accueil() -> Element {
 
 fn feature(icon: &'static str, title: &'static str, desc: &'static str) -> Element {
     row((
-        row(text(icon).font_size(20.0))
-            .justify_center()
-            .size(44.0, 44.0)
-            .radius(12.0)
-            .bg(theme::PRIMARY_CONTAINER),
+        row(text(icon).font_size(20.0)).justify_center().size(44.0, 44.0).radius(12.0).bg(theme::PRIMARY_CONTAINER),
         col((text(title).semibold(), text(desc).font_size(13.0).color(MUTED))).gap(2.0).grow(1.0).shrink(1.0),
     ))
     .gap(12.0)
@@ -236,10 +222,7 @@ fn todo_row(t: Todo, todos: Signal<Vec<Todo>>) -> Element {
             .radius(13.0)
             .border(2.0, move || theme::OUTLINE.lerp(theme::PRIMARY, check.get()))
             .bg(move || theme::PRIMARY.with_alpha(check.get())),
-        text(t.title.clone())
-            .grow(1.0)
-            .shrink(1.0)
-            .color(move || if done.get() { MUTED } else { theme::ON_SURFACE }),
+        text(t.title.clone()).grow(1.0).shrink(1.0).color(move || if done.get() { MUTED } else { theme::ON_SURFACE }),
         row(text("✕").font_size(14.0).color(MUTED))
             .justify_center()
             .size(32.0, 32.0)
@@ -265,10 +248,7 @@ const PALETTE: [u32; 6] = [0x6750A4, 0x1E88E5, 0x00897B, 0xF4511E, 0xD81B60, 0x7
 
 fn liste() -> Element {
     col((
-        text("100 000 éléments · seules les lignes visibles existent")
-            .font_size(13.0)
-            .color(MUTED)
-            .padding_x(20.0),
+        text("100 000 éléments · seules les lignes visibles existent").font_size(13.0).color(MUTED).padding_x(20.0),
         virtual_list(
             || 100_000,
             72.0,
@@ -276,11 +256,7 @@ fn liste() -> Element {
                 let c = Color::hex(PALETTE[i % PALETTE.len()]);
                 let initial = ((b'A' + (i % 26) as u8) as char).to_string();
                 row((
-                    row(text(initial).bold().color(Color::WHITE))
-                        .justify_center()
-                        .size(44.0, 44.0)
-                        .radius(22.0)
-                        .bg(c),
+                    row(text(initial).bold().color(Color::WHITE)).justify_center().size(44.0, 44.0).radius(22.0).bg(c),
                     col((
                         text(format!("Élément n°{}", i + 1)).semibold(),
                         text(format!("Créé à la demande · index {i}")).font_size(13.0).color(MUTED),

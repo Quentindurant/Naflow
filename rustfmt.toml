@@ -1,0 +1,5 @@
+# Formatage du code (`cargo fmt --all`), vérifié par la CI (job « Qualité »).
+# 120 colonnes : les interfaces Naflow enchaînent les modificateurs
+# (`text(…).font_size(…).bold()`), des lignes plus larges restent lisibles.
+max_width = 120
+use_small_heuristics = "Max"

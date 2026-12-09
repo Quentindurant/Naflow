@@ -7,9 +7,9 @@
 use crate::application::{build_info, AppInfo};
 #[cfg(not(target_os = "macos"))]
 use crate::permissions::Callback;
+use crate::{Backend, DeviceInfo, Platform};
 #[cfg(not(target_os = "macos"))]
 use crate::{Permission, PermissionStatus, Result};
-use crate::{Backend, DeviceInfo, Platform};
 
 pub(crate) struct DesktopBackend;
 

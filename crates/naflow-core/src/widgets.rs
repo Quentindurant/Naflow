@@ -1,7 +1,6 @@
 //! Les widgets de base. Tous sont de simples compositions d'[`Element`].
 
 use crate::anim::{animated, Transition};
-use taffy::prelude::TaffyZero;
 use crate::geom::Color;
 use crate::prop::IntoProp;
 use crate::scene::ImageId;
@@ -13,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
+use taffy::prelude::TaffyZero;
 
 /// Taille minimale nulle, comme Yoga/React Native : un conteneur peut rétrécir
 /// sous la taille de son contenu (indispensable pour les zones défilantes).
@@ -143,14 +143,12 @@ pub struct ScrollMetrics {
 
 fn scroll_axis(child: impl View, axis: Axis) -> Element {
     let (dir, overflow) = match axis {
-        Axis::Vertical => (
-            taffy::FlexDirection::Column,
-            taffy::Point { x: taffy::Overflow::Hidden, y: taffy::Overflow::Scroll },
-        ),
-        Axis::Horizontal => (
-            taffy::FlexDirection::Row,
-            taffy::Point { x: taffy::Overflow::Scroll, y: taffy::Overflow::Hidden },
-        ),
+        Axis::Vertical => {
+            (taffy::FlexDirection::Column, taffy::Point { x: taffy::Overflow::Hidden, y: taffy::Overflow::Scroll })
+        }
+        Axis::Horizontal => {
+            (taffy::FlexDirection::Row, taffy::Point { x: taffy::Overflow::Scroll, y: taffy::Overflow::Hidden })
+        }
     };
     let style = taffy::Style {
         display: taffy::Display::Flex,
@@ -284,14 +282,7 @@ pub fn virtual_list<V: View>(
             (a..b).collect::<Vec<_>>()
         },
         |i| *i,
-        move |i| {
-            col(row_view(i))
-                .absolute()
-                .top(i as f32 * row_height)
-                .left(0.0)
-                .right(0.0)
-                .height(row_height)
-        },
+        move |i| col(row_view(i)).absolute().top(i as f32 * row_height).left(0.0).right(0.0).height(row_height),
     )
     .height(move || count() as f32 * row_height);
     scroll(content).scroll_metrics(metrics)
@@ -300,10 +291,8 @@ pub fn virtual_list<V: View>(
 /// Interrupteur animé (ressort) lié à un signal booléen.
 pub fn toggle(value: Signal<bool>) -> Element {
     let knob = animated(move || if value.get() { 20.0f32 } else { 0.0 }, Transition::spring());
-    let track = animated(
-        move || if value.get() { theme::PRIMARY } else { Color::hex(0xC9C5D0) },
-        Transition::ease(0.18),
-    );
+    let track =
+        animated(move || if value.get() { theme::PRIMARY } else { Color::hex(0xC9C5D0) }, Transition::ease(0.18));
     row(el().size(24.0, 24.0).radius(12.0).bg(Color::WHITE).elevation(1.5).translate_x(knob))
         .size(48.0, 28.0)
         .padding(2.0)

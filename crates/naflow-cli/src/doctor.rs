@@ -85,7 +85,9 @@ pub fn diagnose(host: &dyn Host, abis: &[AndroidAbi], target_sdk: u32) -> Vec<Ch
                 .with_auto_fix(CommandSpec::new("rustup", &["update", "stable"])),
             ),
         },
-        None => checks.push(Check::problem("Rust", Status::Missing, "introuvable", "installer Rust : https://rustup.rs")),
+        None => {
+            checks.push(Check::problem("Rust", Status::Missing, "introuvable", "installer Rust : https://rustup.rs"))
+        }
     }
 
     // Cibles Rust Android.
@@ -125,11 +127,17 @@ pub fn diagnose(host: &dyn Host, abis: &[AndroidAbi], target_sdk: u32) -> Vec<Ch
     match host.capture("cargo", &["apk", "version"]) {
         Some(out) if out.contains(CARGO_APK_VERSION) => checks.push(Check::ok("cargo-apk", out.trim())),
         Some(out) => checks.push(
-            Check::problem("cargo-apk", Status::Warning, format!("{} (testé avec {CARGO_APK_VERSION})", out.trim()), fix_apk)
-                .with_auto_fix(install_apk),
+            Check::problem(
+                "cargo-apk",
+                Status::Warning,
+                format!("{} (testé avec {CARGO_APK_VERSION})", out.trim()),
+                fix_apk,
+            )
+            .with_auto_fix(install_apk),
         ),
-        None => checks
-            .push(Check::problem("cargo-apk", Status::Missing, "introuvable", fix_apk).with_auto_fix(install_apk)),
+        None => {
+            checks.push(Check::problem("cargo-apk", Status::Missing, "introuvable", fix_apk).with_auto_fix(install_apk))
+        }
     }
 
     // Java (signature de l'APK : keytool, apksigner).
@@ -160,7 +168,12 @@ fn sdk_checks(sdk: &Sdk, target_sdk: u32, checks: &mut Vec<Check>) {
     checks.push(Check::ok("SDK Android", sdk.home.to_string_lossy()));
     match &sdk.ndk {
         Some(ndk) => checks.push(Check::ok("NDK Android", ndk.to_string_lossy())),
-        None => checks.push(Check::problem("NDK Android", Status::Missing, "absent", sdkmanager(&format!("ndk;{NDK_VERSION}")))),
+        None => checks.push(Check::problem(
+            "NDK Android",
+            Status::Missing,
+            "absent",
+            sdkmanager(&format!("ndk;{NDK_VERSION}")),
+        )),
     }
     if sdk.platforms.contains(&target_sdk) {
         checks.push(Check::ok("Plateforme Android", format!("android-{target_sdk}")));
@@ -174,7 +187,12 @@ fn sdk_checks(sdk: &Sdk, target_sdk: u32, checks: &mut Vec<Check>) {
     }
     match &sdk.build_tools {
         Some(v) => checks.push(Check::ok("Build-tools", v.clone())),
-        None => checks.push(Check::problem("Build-tools", Status::Missing, "absents", sdkmanager(&format!("build-tools;{target_sdk}.0.0")))),
+        None => checks.push(Check::problem(
+            "Build-tools",
+            Status::Missing,
+            "absents",
+            sdkmanager(&format!("build-tools;{target_sdk}.0.0")),
+        )),
     }
     match &sdk.adb {
         Some(adb) => checks.push(Check::ok("adb", adb.to_string_lossy())),
@@ -250,7 +268,10 @@ mod tests {
         assert_eq!(by_name("Rust").status, Status::Missing);
         let cibles = by_name("Cibles Rust Android");
         assert_eq!(cibles.fix.as_deref(), Some("rustup target add aarch64-linux-android x86_64-linux-android"));
-        assert_eq!(cibles.auto_fix.as_ref().unwrap().display(), "rustup target add aarch64-linux-android x86_64-linux-android");
+        assert_eq!(
+            cibles.auto_fix.as_ref().unwrap().display(),
+            "rustup target add aarch64-linux-android x86_64-linux-android"
+        );
         assert_eq!(
             by_name("cargo-apk").auto_fix.as_ref().unwrap().display(),
             "cargo install cargo-apk --version 0.10.0 --locked"

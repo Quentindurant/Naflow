@@ -29,38 +29,13 @@ pub struct ImageId(pub u32);
 #[derive(Clone, Debug)]
 pub enum Primitive {
     /// Rectangle plein à coins arrondis, avec bordure optionnelle.
-    Rect {
-        rect: Rect,
-        color: Color,
-        radii: Radii,
-        border_width: f32,
-        border_color: Color,
-        clip: Clip,
-    },
+    Rect { rect: Rect, color: Color, radii: Radii, border_width: f32, border_color: Color, clip: Clip },
     /// Ombre portée floue (approximation gaussienne analytique, sans passe de flou).
-    Shadow {
-        rect: Rect,
-        radii: Radii,
-        color: Color,
-        blur: f32,
-        clip: Clip,
-    },
+    Shadow { rect: Rect, radii: Radii, color: Color, blur: f32, clip: Clip },
     /// Un glyphe de texte : rasterisé à la demande dans l'atlas du GPU.
-    Glyph {
-        key: cosmic_text::CacheKey,
-        x: i32,
-        y: i32,
-        color: Color,
-        clip: Clip,
-    },
+    Glyph { key: cosmic_text::CacheKey, x: i32, y: i32, color: Color, clip: Clip },
     /// Une image RGBA.
-    Image {
-        rect: Rect,
-        image: ImageId,
-        radii: Radii,
-        opacity: f32,
-        clip: Clip,
-    },
+    Image { rect: Rect, image: ImageId, radii: Radii, opacity: f32, clip: Clip },
 }
 
 /// Données d'une image à téléverser sur le GPU.

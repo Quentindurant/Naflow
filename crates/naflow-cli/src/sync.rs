@@ -183,8 +183,8 @@ impl std::fmt::Display for SyncError {
 
 /// Calcule le nouveau `Cargo.toml` pour `config`.
 pub fn sync_manifest(manifest: &str, config: &AppConfig) -> Result<Synced, SyncError> {
-    let original: Table = toml::from_str(manifest)
-        .map_err(|e| SyncError(format!("Cargo.toml illisible : {}", e.message())))?;
+    let original: Table =
+        toml::from_str(manifest).map_err(|e| SyncError(format!("Cargo.toml illisible : {}", e.message())))?;
     let package = original
         .get("package")
         .and_then(Value::as_table)
@@ -233,7 +233,8 @@ pub fn sync_manifest(manifest: &str, config: &AppConfig) -> Result<Synced, SyncE
     let mismatch = android_table(&relu) != android_table(&expected)
         || without_managed(relu.clone()) != without_managed(original.clone())
         || (version != VersionSync::Workspace
-            && relu.get("package").and_then(|p| p.get("version")).and_then(Value::as_str) != Some(wanted_version.as_str()));
+            && relu.get("package").and_then(|p| p.get("version")).and_then(Value::as_str)
+                != Some(wanted_version.as_str()));
     if mismatch {
         return Err(SyncError(format!(
             "Cargo.toml trop inhabituel pour être mis à jour automatiquement (bloc Android défini autrement \
@@ -281,13 +282,17 @@ naflow = { git = "https://github.com/Quentindurant/Naflow" }
         let s = sync_manifest(MANIFESTE, &config("")).unwrap();
         assert!(s.changed);
         assert_eq!(s.version, VersionSync::Updated { from: "0.1.0".into(), to: "1.2.0".into() });
-        assert!(s.manifest.starts_with("# Mon application\n[package]\nname = \"mon-app\"\nversion = \"1.2.0\" # la version publiée\n"));
+        assert!(s.manifest.starts_with(
+            "# Mon application\n[package]\nname = \"mon-app\"\nversion = \"1.2.0\" # la version publiée\n"
+        ));
         assert!(s.manifest.contains(MARKER));
         assert!(s.manifest.contains("package = \"fr.exemple.monapp\""));
         assert!(s.manifest.contains("apk_name = \"mon-app\""));
         assert!(s.manifest.contains("build_targets = [\"aarch64-linux-android\"]"));
         // Le reste du fichier est intact.
-        assert!(s.manifest.contains("[dependencies]\nnaflow = { git = \"https://github.com/Quentindurant/Naflow\" }\n"));
+        assert!(s
+            .manifest
+            .contains("[dependencies]\nnaflow = { git = \"https://github.com/Quentindurant/Naflow\" }\n"));
     }
 
     #[test]
@@ -325,7 +330,10 @@ naflow = { git = "https://github.com/Quentindurant/Naflow" }
         let s = sync_manifest(&manifeste, &config("")).unwrap();
         assert_eq!(s.version, VersionSync::Workspace);
         assert!(s.manifest.contains("version.workspace = true"));
-        assert_eq!(workspace_version("[workspace]\n[workspace.package]\nversion = \"1.2.0\"\n").as_deref(), Some("1.2.0"));
+        assert_eq!(
+            workspace_version("[workspace]\n[workspace.package]\nversion = \"1.2.0\"\n").as_deref(),
+            Some("1.2.0")
+        );
         assert_eq!(workspace_version("[workspace]\n"), None);
     }
 
@@ -348,7 +356,10 @@ naflow = { git = "https://github.com/Quentindurant/Naflow" }
     #[test]
     fn en_tetes_reconnus() {
         assert_eq!(header_name("[package.metadata.android]").as_deref(), Some("package.metadata.android"));
-        assert_eq!(header_name("  [[ package . metadata.\"android\".x ]] # c").as_deref(), Some("package.metadata.android.x"));
+        assert_eq!(
+            header_name("  [[ package . metadata.\"android\".x ]] # c").as_deref(),
+            Some("package.metadata.android.x")
+        );
         assert_eq!(header_name("name = \"[x]\""), None);
         assert!(is_android_header("package.metadata.android.sdk"));
         assert!(!is_android_header("package.metadata.androidx"));

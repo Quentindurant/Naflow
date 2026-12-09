@@ -30,6 +30,9 @@ struct Press {
     samples: VecDeque<(f64, Point)>,
 }
 
+/// Rappel de survol (`on_hover_change`).
+type HoverCallback = Rc<dyn Fn(bool)>;
+
 pub struct App {
     owner: Owner,
     scene: Scene,
@@ -51,10 +54,7 @@ impl App {
                 let style = taffy::Style {
                     display: taffy::Display::Flex,
                     flex_direction: taffy::FlexDirection::Column,
-                    size: taffy::Size {
-                        width: taffy::Dimension::percent(1.0),
-                        height: taffy::Dimension::percent(1.0),
-                    },
+                    size: taffy::Size { width: taffy::Dimension::percent(1.0), height: taffy::Dimension::percent(1.0) },
                     ..Default::default()
                 };
                 let r = t.create(Kind::Container, style, Default::default());
@@ -166,10 +166,8 @@ impl App {
                 .iter()
                 .copied()
                 .find(|a| t.nodes[*a].handlers.is_pressable() || t.nodes[*a].visual.pressed_bg.is_some());
-            let scroll = chain
-                .iter()
-                .copied()
-                .find(|a| t.nodes[*a].scroll.as_ref().map(|s| s.max > 0.0).unwrap_or(false));
+            let scroll =
+                chain.iter().copied().find(|a| t.nodes[*a].scroll.as_ref().map(|s| s.max > 0.0).unwrap_or(false));
             if let Some(s) = scroll {
                 let sc = t.nodes[s].scroll.as_mut().unwrap();
                 if sc.animating && sc.velocity.abs() > 40.0 && sc.offset >= 0.0 && sc.offset <= sc.max {
@@ -191,7 +189,8 @@ impl App {
                 let local_x = (pos.x * t.scale - n.painted.x) / n.painted_scale;
                 if let Kind::Input(inp) = &mut n.kind {
                     let pad = 14.0;
-                    inp.cursor = if inp.showing_placeholder { 0 } else { inp.layout.hit_index(local_x - pad + inp.scroll_x) };
+                    inp.cursor =
+                        if inp.showing_placeholder { 0 } else { inp.layout.hit_index(local_x - pad + inp.scroll_x) };
                 }
             }
             let pressable = if caught_fling { None } else { pressable };
@@ -282,10 +281,12 @@ impl App {
                     };
                     // Résistance élastique au-delà des bords (rebond façon iOS).
                     let out = if sc.offset < 0.0 { -sc.offset } else { (sc.offset - sc.max).max(0.0) };
-                    let resist = if out > 0.0 { (1.0 - out / (sc.viewport * 0.6 + 1.0)).clamp(0.15, 1.0) * 0.55 } else { 1.0 };
+                    let resist =
+                        if out > 0.0 { (1.0 - out / (sc.viewport * 0.6 + 1.0)).clamp(0.15, 1.0) * 0.55 } else { 1.0 };
                     sc.offset -= d * resist;
                     t.needs_paint = true;
-                    sc.signal.map(|sig| (sig, ScrollMetrics { offset: sc.offset.clamp(0.0, sc.max), viewport: sc.viewport }))
+                    sc.signal
+                        .map(|sig| (sig, ScrollMetrics { offset: sc.offset.clamp(0.0, sc.max), viewport: sc.viewport }))
                 });
                 publish_metrics(metrics.into_iter().collect());
             }
@@ -381,7 +382,7 @@ impl App {
         if chain == self.hovered {
             return;
         }
-        let mut cbs: Vec<(Rc<dyn Fn(bool)>, bool)> = Vec::new();
+        let mut cbs: Vec<(HoverCallback, bool)> = Vec::new();
         with_tree(|t| {
             for old in &self.hovered {
                 if !chain.contains(old) {
@@ -423,7 +424,13 @@ impl App {
                 let Some(sc) = t.nodes.get_mut(a).and_then(|n| n.scroll.as_mut()) else { continue };
                 let d = match sc.axis {
                     Axis::Vertical => delta.y,
-                    Axis::Horizontal => if delta.x != 0.0 { delta.x } else { delta.y },
+                    Axis::Horizontal => {
+                        if delta.x != 0.0 {
+                            delta.x
+                        } else {
+                            delta.y
+                        }
+                    }
                 };
                 if sc.max <= 0.0 || d == 0.0 {
                     continue;

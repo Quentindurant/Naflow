@@ -113,12 +113,7 @@ impl Color {
         Self::rgba(r, g, b, 255)
     }
     pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
-        Self {
-            r: r as f32 / 255.0,
-            g: g as f32 / 255.0,
-            b: b as f32 / 255.0,
-            a: a as f32 / 255.0,
-        }
+        Self { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: a as f32 / 255.0 }
     }
     /// `Color::hex(0x6750A4)`
     pub const fn hex(v: u32) -> Self {
