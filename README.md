@@ -31,6 +31,7 @@ GPU maison comme Flutter, une réactivité plus fine que React, et aucun runtime
 | Déploiement | Gradle + Xcode + Metro | Gradle + Xcode | trivial, mais hors stores | **une commande** *(en cours, [RFC 0001](docs/rfc/0001-cli-naflow.md))* |
 | Site web → app | — | — | c'est déjà un site | **`naflow web <url>`** *(prévu, [RFC 0002](docs/rfc/0002-site-web-vers-app.md))* |
 | Projet Next.js / NestJS → app | réécriture | réécriture | partiel | **un clic depuis GitHub, code TS réutilisé** *(prévu, [RFC 0003](docs/rfc/0003-depot-github-vers-app.md))* |
+| Langage de l'app | JS/TS | Dart | JS/TS | **Rust aujourd'hui, TypeScript demain, avec le noyau en Rust** *(prévu, [RFC 0004](docs/rfc/0004-couche-typescript-multi-langage.md))* |
 
 Pourquoi et comment : [docs/vision.md](docs/vision.md).
 
@@ -96,6 +97,15 @@ Mesuré sur un CPU serveur à 2,3 GHz sans GPU. Le budget d'une frame est de 16,
 | [Feuille de route](docs/roadmap.md) | De 0.1 à 1.0 |
 | [ADR](docs/adr/README.md) · [RFC](docs/rfc/README.md) | Décisions et propositions (dont [Next.js/NestJS → app](docs/rfc/0003-depot-github-vers-app.md)) |
 | [Index complet](docs/README.md) | |
+
+## Un agent qui fait avancer le projet
+
+Un agent Claude améliore Naflow **en continu et en autonomie** : il choisit l'élément le
+plus utile du [backlog](docs/agent/BACKLOG.md), le réalise avec tests et docs, ouvre une
+pull request et la fusionne si la CI est verte. On le pilote en écrivant ses souhaits dans
+[docs/agent/PRIORITES.md](docs/agent/PRIORITES.md). Ce qu'il fait est noté dans le
+[journal](docs/agent/JOURNAL.md). Le fonctionnement complet est dans
+[docs/agent/README.md](docs/agent/README.md).
 
 ## Traçabilité
 
