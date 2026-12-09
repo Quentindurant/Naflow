@@ -22,7 +22,26 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - `scripts/install-deps-linux.sh` : installe en une commande les outils de développement
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
+### Sécurité
+- `SECURITY.md` : comment signaler une faille, et ce qui protège Naflow.
+- CI : job « Sécurité » (cargo-deny : failles RustSec, licences, sources, versions joker ;
+  règles dans `deny.toml`) ; Dependabot pour les crates et les actions GitHub.
+- CI et release : actions GitHub épinglées par empreinte de commit, jeton en lecture
+  seule par défaut, jeton retiré de `.git/config` pendant les compilations, secrets de
+  signature limités à l'étape qui signe, plus de cache partagé dans les builds de release,
+  publication séparée de la compilation.
+- `#![forbid(unsafe_code)]` dans toutes les crates ; le dernier bloc `unsafe` (exécuteur
+  de `naflow-render`) est remplacé par `Waker::noop()`.
+- `naflow-web` : `http://` non chiffré refusé hors développement local
+  (`ConfigError::InsecureUrl`).
+- `scripts/install-deps-linux.sh` vérifie l'empreinte SHA-256 du SDK Android ; `cargo-apk`
+  est installé en version épinglée (0.10.0).
+- `serde` 1.0.229 (version retirée de crates.io) remplacée par 1.0.230.
+
 ### Modifié
+- Publication en un clic : workflow « Publier une version » (onglet Actions de GitHub) qui
+  vérifie, versionne, tague, construit l'APK et crée la release ; `release.yml` devient
+  réutilisable. `scripts/release.sh` met aussi à jour la version des dépendances internes.
 - Feuille de route : priorité au passage web/TypeScript → mobile (coque WebView en 0.2,
   dépôt Next.js → APK en 0.3).
 - CI : la compilation iOS est vérifiée sur Linux (les runners macOS de GitHub étaient

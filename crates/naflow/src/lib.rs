@@ -26,6 +26,7 @@
 //! - **Rendu GPU propre** (wgpu : Vulkan / Metal / DX12 / GLES) façon Flutter : pixel-identique
 //!   sur toutes les plateformes, un seul draw call par frame.
 //! - **Zéro runtime** : pas de JavaScript, pas de VM, pas de ramasse-miettes.
+#![forbid(unsafe_code)]
 
 pub mod headless;
 

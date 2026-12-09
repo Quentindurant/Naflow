@@ -55,11 +55,27 @@ correctif, ou on fixe `version_code` dans `[package.metadata.android]`.
 - `main` est toujours dans un état publiable : la CI doit passer.
 - Chaque version a un **tag git annoté** `vX.Y.Z`, posé sur le commit
   `chore(release): vX.Y.Z`.
-- Un tag poussé déclenche le workflow `release.yml` : tests, construction de l'APK, puis
-  release GitHub avec les notes extraites du CHANGELOG et l'APK en pièce jointe.
+- Le workflow `release.yml` (tests, construction de l'APK, release GitHub avec les notes
+  extraites du CHANGELOG, l'APK et son empreinte SHA-256) est lancé par le bouton
+  « Publier une version » ou par un tag poussé à la main.
 - Corrections d'une ancienne version (après 1.0) : branche `release/X.Y` depuis le tag.
 
 ## Processus de release
+
+### En un clic (recommandé)
+Sur GitHub : onglet **Actions** → **Publier une version** → **Run workflow**, puis saisir
+la version (ex. `0.2.0`). Ça marche aussi depuis l'app GitHub sur téléphone. Le workflow :
+1. lance les tests sur `main` ;
+2. exécute `scripts/release.sh` : version dans `Cargo.toml`/`Cargo.lock`, section datée du
+   CHANGELOG, commit `chore(release): vX.Y.Z` poussé sur `main`, tag `vX.Y.Z` ;
+3. construit l'APK signé et crée la release GitHub.
+
+Si la version saisie est déjà celle de `Cargo.toml` et que son commit de release existe
+sans tag (cas de la v0.1.0), il pose seulement le tag manquant, puis publie.
+
+Seul un humain lance ce workflow : l'agent autonome ne publie jamais.
+
+### À la main
 
 ```bash
 # 1. Le CHANGELOG contient les entrées sous [Unreleased] (le script refuse s'il est vide)

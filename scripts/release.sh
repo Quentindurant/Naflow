@@ -37,6 +37,9 @@ fi
 echo "▶ Version $OLD → $NEW"
 awk -v old="$OLD" -v new="$NEW" '!done && $0 == "version = \"" old "\"" {print "version = \"" new "\""; done=1; next} {print}' \
   Cargo.toml > Cargo.toml.tmp && mv Cargo.toml.tmp Cargo.toml
+# Versions des dépendances internes (naflow-* = { path = …, version = "X.Y.Z" }).
+sed -E "s/^(naflow[a-z-]* = \{ path = \"[^\"]+\", version = \")$OLD(\" \})/\1$NEW\2/" \
+  Cargo.toml > Cargo.toml.tmp && mv Cargo.toml.tmp Cargo.toml
 cargo update --workspace --quiet
 
 DATE=$(date +%Y-%m-%d)

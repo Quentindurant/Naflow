@@ -6,6 +6,7 @@
 //! - **Un seul draw call instancié** par frame, quelle que soit la complexité de l'UI.
 //! - Antialiasing analytique (SDF) : coins arrondis, bordures et ombres nets à toute densité.
 //! - Glyphes rasterisés à la demande dans un atlas (masque R8 + couleur RGBA pour les emojis).
+#![forbid(unsafe_code)]
 
 mod offscreen;
 
