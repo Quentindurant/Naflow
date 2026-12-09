@@ -18,8 +18,11 @@ rétroportage sur les anciennes séries.
 ## Ce qui protège Naflow aujourd'hui
 
 ### Le code
-- **Aucun `unsafe`** : `#![forbid(unsafe_code)]` dans toutes les crates de Naflow. Le
-  code non sûr reste confiné aux dépendances éprouvées (wgpu, winit, ndk).
+- **Pas d'`unsafe`** : `#![forbid(unsafe_code)]` dans toutes les crates de Naflow, sauf
+  `naflow-web-android` (pont JNI de la WebView, [ADR 0011](docs/adr/0011-coque-web-android-dex-embarque.md)) :
+  `deny(unsafe_code)` et **deux** blocs `unsafe` autorisés un par un, justifiés par un
+  commentaire `SAFETY`. Le reste du code non sûr est confiné aux dépendances éprouvées
+  (wgpu, winit, ndk, jni).
 - **Coque web** (`naflow-web`, [RFC 0002](docs/rfc/0002-site-web-vers-app.md)) :
   - liste blanche de navigation : `javascript:`, `data:`, `file:`, `content:`, `intent:`
     et les `blob:` d'une autre origine sont refusés ; le web hors du périmètre de l'app
@@ -27,7 +30,10 @@ rétroportage sur les anciennes séries.
   - comparaison d'origines faite par l'analyseur d'URL WHATWG (pas de comparaison de
     chaînes contournable par `https://monsite.fr@pirate.com` ou `monsite.fr.pirate.com`) ;
   - `http://` non chiffré refusé, sauf pour le développement local (`localhost`, réseau
-    privé, `10.0.2.2` de l'émulateur Android).
+    privé, `10.0.2.2` de l'émulateur Android) ;
+  - WebView Android (`naflow-web-android`) : accès aux fichiers et aux content providers
+    coupé, contenu mixte http/https interdit, chaque navigation décidée en Rust ; si la
+    décision échoue ou panique, la navigation est **refusée** (code 0 = refus).
 
 ### Les dépendances
 - **cargo-deny** en CI (job « Sécurité », règles dans [deny.toml](deny.toml)) :

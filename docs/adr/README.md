@@ -17,6 +17,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0008](0008-melange-srgb.md) | Mélange des couleurs dans l'espace sRGB | Acceptée | 2026-12-08 |
 | [0009](0009-version-unique-tracabilite.md) | Version unique et traçabilité totale | Acceptée | 2026-12-08 |
 | [0010](0010-noyau-rust-langages-en-couches.md) | Le noyau reste en Rust ; les autres langages s'y branchent par des couches | Acceptée | 2026-12-09 |
+| [0011](0011-coque-web-android-dex-embarque.md) | Coque web Android : classe Java compilée en dex embarqué (sans Gradle), JNI confiné à une crate | Acceptée | 2026-12-09 |
 
 ## Modèle
 

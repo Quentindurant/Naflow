@@ -48,7 +48,8 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Emoji couleur, accents, retour à la ligne | ✅ | Captures d'écran (contrôle visuel) |
 | Clavier virtuel Android / iOS | ⏳ | Code présent, non testé sur appareil |
 | Cycle de vie (arrière-plan / retour) | ⏳ | Code présent, non testé sur appareil |
-| Coque web : politique de navigation (périmètre, liens externes, schémas refusés) | ✅ | 7 tests unitaires + doctest `naflow-web` (logique seule : la WebView Android/iOS n'existe pas encore) |
+| Coque web : politique de navigation (périmètre, liens externes, schémas refusés) | ✅ | 7 tests unitaires + doctest `naflow-web` |
+| Coque web Android : WebView plein écran, liens externes par Intent (`naflow-web-android`, `examples/web-shell`) | 🟡 | APK construit (`naflow build android`, 1 Mo) ; `android_main` exporté ; dex extrait de la bibliothèque et relu par `dexdump` (3 classes) ; permission `INTERNET` dans le manifeste ; codes Rust ↔ Java testés. **Jamais lancé sur un appareil ni un émulateur** (pas de KVM dans le conteneur) |
 | Accessibilité, multi-touch, safe area | ❌ | [roadmap.md](roadmap.md) |
 
 ## Depuis v0.1.0 (non publié)
