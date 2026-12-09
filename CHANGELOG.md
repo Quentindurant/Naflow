@@ -10,6 +10,16 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Crate `naflow-modules`, exposée en `naflow::modules` : le socle des **modules natifs**
+  façon `expo-*` (RFC 0005, B-072). Elle comprend :
+  - un trait `Backend` avec des backends Android, iOS, bureau et un **téléphone simulé**
+    (`MockBackend`) pour des tests déterministes sans appareil ;
+  - les **permissions typées** (`Undetermined`, `Granted`, `Denied`, `DeniedForever`) ;
+  - les modules `device` (système, version, fabricant, modèle, émulateur) et `application`
+    (identifiant, nom, version, build).
+
+  Aucun code `unsafe`. `naflow::main!` enregistre la version du `Cargo.toml` de l'app.
+  Guide : [docs/guide/modules.md](docs/guide/modules.md).
 - Crate `naflow-config` : **`naflow.toml`**, la configuration d'une app en un seul fichier
   (équivalent de `app.json` d'Expo, RFC 0005 P0, B-070). Elle couvre :
   - l'identité de l'app, l'écran de lancement et l'orientation ;
