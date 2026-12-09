@@ -1,0 +1,91 @@
+# GitHub Action « Naflow — APK Android » : l'équivalent d'EAS Build, dans ta propre CI.
+# Construit l'APK signé d'une app Naflow (dossier qui contient naflow.toml) avec la CLI
+# `naflow` de cette version de Naflow. Guide : docs/deploiement/github-actions.md
+#
+# Sécurité (voir SECURITY.md) :
+# - les entrées passent par des variables d'environnement, jamais interpolées dans le
+#   script (pas d'injection de commande) ;
+# - la clé de signature n'existe que le temps du build (fichier 600, supprimé ensuite) ;
+# - les actions utilisées sont épinglées par empreinte de commit.
+name: Naflow — APK Android
+description: Construit l'APK Android signé d'une app Naflow (naflow.toml) avec la CLI naflow
+author: Naflow
+branding:
+  icon: smartphone
+  color: purple
+
+inputs:
+  project:
+    description: Dossier du projet (celui qui contient naflow.toml), relatif à la racine du dépôt
+    default: "."
+  debug:
+    description: "true pour un build de débogage (par défaut : release optimisé)"
+    default: "false"
+  keystore-base64:
+    description: Clé de publication (.jks) encodée en base64 (secret). Sans elle, clé de développement jetable.
+    required: false
+  keystore-password:
+    description: Mot de passe de la clé de publication (secret)
+    required: false
+
+outputs:
+  apk:
+    description: Chemin de l'APK construit
+    value: ${{ steps.build.outputs.apk }}
+  signature:
+    description: "« publication » ou « développement » (à ne pas publier sur un store)"
+    value: ${{ steps.build.outputs.signature }}
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      with:
+        toolchain: stable
+        targets: aarch64-linux-android
+
+    - name: CLI naflow et cargo-apk (versions épinglées)
+      shell: bash
+      env:
+        NAFLOW_SRC: ${{ github.action_path }}
+      run: |
+        cargo install cargo-apk --version 0.10.0 --locked
+        # --force : toujours la CLI de cette version de Naflow, jamais une copie en cache.
+        cargo install --path "$NAFLOW_SRC/crates/naflow-cli" --locked --force
+
+    - name: Environnement (naflow doctor --corriger)
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+      run: naflow -C "$PROJECT" doctor --corriger
+
+    - name: APK (naflow build android)
+      id: build
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        DEBUG: ${{ inputs.debug }}
+        KEYSTORE_B64: ${{ inputs.keystore-base64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+      run: |
+        set -euo pipefail
+        flags=()
+        if [ "$DEBUG" = "true" ]; then flags+=(--debug); fi
+        if [ -n "$KEYSTORE_B64" ]; then
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/naflow-release.keystore"
+          export CARGO_APK_RELEASE_KEYSTORE="$RUNNER_TEMP/naflow-release.keystore"
+          export CARGO_APK_RELEASE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          echo "signature=publication" >> "$GITHUB_OUTPUT"
+        else
+          echo "signature=développement" >> "$GITHUB_OUTPUT"
+          echo "::warning::APK signé avec une clé de développement jetable : ne pas le publier sur un store (voir keystore-base64)."
+        fi
+        status=0
+        naflow -C "$PROJECT" build android "${flags[@]}" | tee "$RUNNER_TEMP/naflow-build.log" || status=$?
+        rm -f "$RUNNER_TEMP/naflow-release.keystore"
+        [ "$status" -eq 0 ] || exit "$status"
+        apk="$(sed -n 's/^✅ APK : //p' "$RUNNER_TEMP/naflow-build.log" | tail -1)"
+        [ -f "$apk" ] || { echo "::error::APK introuvable après le build"; exit 1; }
+        echo "apk=$apk" >> "$GITHUB_OUTPUT"
+        echo "### 📱 APK Android : \`$(basename "$apk")\` ($(du -h "$apk" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"

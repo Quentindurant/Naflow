@@ -10,6 +10,39 @@ use crate::CliError;
 /// Dépôt de Naflow, utilisé comme dépendance tant que Naflow n'est pas publié sur crates.io.
 pub const NAFLOW_GIT: &str = "https://github.com/Quentindurant/Naflow";
 
+/// Workflow GitHub Actions du projet créé : un APK à chaque push (action Naflow).
+pub const ANDROID_WORKFLOW: &str = r#"# APK Android à chaque push, téléchargeable dans l'onglet Actions (artefact « apk-… »).
+# Pour signer avec ta clé de publication, ajoute les secrets ANDROID_KEYSTORE_BASE64
+# (base64 -w0 cle.jks) et ANDROID_KEYSTORE_PASSWORD (Settings › Secrets and variables ›
+# Actions). Sans eux, l'APK est signé avec une clé de développement jetable.
+name: Android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pour figer le build, remplace « main » par une version publiée de Naflow (ex. v0.2.0).
+      - id: naflow
+        uses: Quentindurant/Naflow@main
+        with:
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-${{ github.sha }}
+          path: ${{ steps.naflow.outputs.apk }}
+"#;
+
 /// Options de `naflow new`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NewOptions {
@@ -192,6 +225,7 @@ naflow build android       # APK signé dans target/release/apk/
 ```
 
 La configuration (nom, identifiant, version, modules natifs) est dans `naflow.toml`.
+Sur GitHub, chaque push produit un APK (onglet Actions) : `.github/workflows/android.yml`.
 "#
     );
     Ok(vec![
@@ -202,6 +236,7 @@ La configuration (nom, identifiant, version, modules natifs) est dans `naflow.to
         (PathBuf::from("tests/interface.rs"), test_rs),
         (PathBuf::from("README.md"), readme),
         (PathBuf::from(".gitignore"), "/target\n".to_string()),
+        (PathBuf::from(".github/workflows/android.yml"), ANDROID_WORKFLOW.to_string()),
     ])
 }
 
@@ -242,8 +277,22 @@ mod tests {
         let names: Vec<_> = files.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
         assert_eq!(
             names,
-            ["Cargo.toml", "naflow.toml", "src/lib.rs", "src/main.rs", "tests/interface.rs", "README.md", ".gitignore"]
+            [
+                "Cargo.toml",
+                "naflow.toml",
+                "src/lib.rs",
+                "src/main.rs",
+                "tests/interface.rs",
+                "README.md",
+                ".gitignore",
+                ".github/workflows/android.yml"
+            ]
         );
+        // Le workflow utilise l'action Naflow, épingle les actions tierces et ne garde pas le jeton.
+        let workflow = file(&files, ".github/workflows/android.yml");
+        assert!(workflow.contains("uses: Quentindurant/Naflow@main"));
+        assert!(workflow.contains("persist-credentials: false") && workflow.contains("contents: read"));
+        assert!(workflow.contains("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"));
 
         let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();
         assert_eq!(config.name(), "Mon App");
