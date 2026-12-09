@@ -480,7 +480,13 @@ fn cmd_build_android(
         )
         .map_err(io)?;
     }
-    let command = android::build_command(&project.dir, &project.package, &sdk, options, signing.as_ref());
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let stamp = android::build_stamp(host, &project.dir, now);
+    let commit = stamp.iter().find(|(k, _)| k == "NAFLOW_GIT_COMMIT").map_or("hors git", |(_, v)| v.as_str());
+    let date = stamp.iter().find(|(k, _)| k == "NAFLOW_BUILD_DATE").map_or("", |(_, v)| v.as_str());
+    writeln!(out, "ℹ️  Traçabilité : commit {commit}, build du {date} (lisibles dans l'app et ses journaux)")
+        .map_err(io)?;
+    let command = android::build_command(&project.dir, &project.package, &sdk, options, signing.as_ref(), &stamp);
     writeln!(out, "▶ {}", command.display()).map_err(io)?;
     out.flush().map_err(io)?;
     if !host.run(&command).map_err(|e| CliError::new(format!("cargo : {e}")))? {

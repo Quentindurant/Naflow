@@ -13,6 +13,7 @@ naflow-core.workspace = true
 naflow-render.workspace = true
 naflow-shell.workspace = true
 naflow-modules.workspace = true
+log.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 image.workspace = true
