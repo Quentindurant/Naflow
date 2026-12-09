@@ -22,7 +22,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : le script accepte l'APK réel (dex de 3 388 octets) et refuse deux APK
   fabriqués : sans dex, et avec un dex corrompu (1 octet modifié) ; YAML valide ;
   `sync --verifier` vert. CI : voir la PR.
-- PR : #14 (fusion si la CI est verte).
+- PR : #14, fusionnée (11 jobs verts ; sur le runner GitHub, le dex de la coque a bien été compilé et vérifié, APK `naflow-web-shell` publié en artefact).
 - Prochain passage : B-004c (bouton retour, écran de lancement, pause/reprise de la WebView).
 
 ## 2026-12-09 (2) — Coque web, étape 2 : WebView Android (`naflow-web-android`)
