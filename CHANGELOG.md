@@ -11,6 +11,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 
 ### Ajouté
 - RFC 0003 : du dépôt GitHub (Next.js, NestJS, TypeScript) à l'app mobile en un clic.
+- RFC 0004 : écrire une app Naflow en TypeScript (et d'autres langages), noyau en Rust.
+- ADR 0010 : le noyau reste en Rust ; les autres langages s'y branchent par des couches.
+- Agent d'amélioration continue : `CLAUDE.md` (consignes des agents), `docs/agent/`
+  (fonctionnement, priorités du propriétaire, backlog priorisé, journal).
 
 ### Modifié
 - Feuille de route : priorité au passage web/TypeScript → mobile (coque WebView en 0.2,

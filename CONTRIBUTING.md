@@ -4,6 +4,9 @@ L'objectif est une **traçabilité totale** : pour chaque ligne de code, on doit
 retrouver *quoi* (commit), *pourquoi* (ADR ou RFC), *quand* (CHANGELOG et tag) et
 *comment c'est vérifié* (test ou bench).
 
+> Un agent Claude contribue aussi en continu, avec les mêmes règles ; ses consignes sont
+> dans [CLAUDE.md](CLAUDE.md) et [docs/agent/README.md](docs/agent/README.md).
+
 ## 1. Messages de commit : Conventional Commits
 
 ```

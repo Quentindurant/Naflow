@@ -17,8 +17,12 @@
 
 ## Décider et planifier
 - [Feuille de route](roadmap.md)
-- [RFC](rfc/README.md) : propositions de fonctionnalités (CLI, site web → app, dépôt Next.js/NestJS → app)
+- [RFC](rfc/README.md) : propositions de fonctionnalités (CLI, site web → app, dépôt Next.js/NestJS → app, couche TypeScript)
 - [ADR](adr/README.md) : décisions d'architecture et leurs raisons
+
+## Agent d'amélioration continue
+- [Fonctionnement](agent/README.md) : comment l'agent travaille seul et comment le piloter
+- [Priorités du propriétaire](agent/PRIORITES.md) · [Backlog](agent/BACKLOG.md) · [Journal](agent/JOURNAL.md)
 
 ## Traçabilité
 - [CHANGELOG](../CHANGELOG.md) : tout ce qui change, version par version
