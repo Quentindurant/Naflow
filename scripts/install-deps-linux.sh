@@ -2,7 +2,7 @@
 # Installe les outils de développement de Naflow sous Linux (Debian/Ubuntu, root) :
 # Vulkan logiciel pour les tests GPU headless, cibles Rust Android/iOS/Windows/macOS,
 # Android SDK + NDK (dans /opt/android-sdk, ou NAFLOW_SDK_DIR) et cargo-apk.
-# Idempotent : ce qui est déjà installé est sauté. Ne fait jamais échouer l.appelant.
+# Idempotent : ce qui est déjà installé est sauté. Ne fait jamais échouer l'appelant.
 # Usage : sudo scripts/install-deps-linux.sh   (≈ 30 s pour le SDK, +2 min pour cargo-apk)
 export PATH="/root/.cargo/bin:$PATH"
 SDK="${NAFLOW_SDK_DIR:-/opt/android-sdk}"
