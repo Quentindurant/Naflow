@@ -31,6 +31,7 @@ Chaque crate ne dépend que des couches situées en dessous d'elle.
 | `naflow-render` | Traduit une `Scene` en commandes GPU | `lib.rs`, `shader.wgsl`, `offscreen.rs` |
 | `naflow-shell` | Relie l'app au système (fenêtre, surface GPU, entrées) | `lib.rs` |
 | `naflow` | API publique et outils de test | `lib.rs`, `headless.rs` |
+| `naflow-web` | Coque web ([RFC 0002](rfc/0002-site-web-vers-app.md)) : configuration et politique de navigation (dans l'app, navigateur ou refus), indépendantes de la plateforme | `lib.rs` |
 
 ## Le cycle de vie d'une mise à jour
 

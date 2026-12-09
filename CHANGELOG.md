@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Crate `naflow-web`, première étape de la coque web (RFC 0002, B-004) : `WebShell`
+  (URL de départ, périmètre au sens du Web App Manifest) et `WebShell::decide`, qui dit
+  pour chaque lien s'il reste dans l'app, part dans le navigateur ou le système
+  (`tel:`, `mailto:`…), ou est refusé (`javascript:`, `data:`, `file:`, `intent:`…).
 - RFC 0003 : du dépôt GitHub (Next.js, NestJS, TypeScript) à l'app mobile en un clic.
 - RFC 0004 : écrire une app Naflow en TypeScript (et d'autres langages), noyau en Rust.
 - ADR 0010 : le noyau reste en Rust ; les autres langages s'y branchent par des couches.

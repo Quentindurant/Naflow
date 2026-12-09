@@ -48,6 +48,7 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Emoji couleur, accents, retour à la ligne | ✅ | Captures d'écran (contrôle visuel) |
 | Clavier virtuel Android / iOS | ⏳ | Code présent, non testé sur appareil |
 | Cycle de vie (arrière-plan / retour) | ⏳ | Code présent, non testé sur appareil |
+| Coque web : politique de navigation (périmètre, liens externes, schémas refusés) | ✅ | 7 tests unitaires + doctest `naflow-web` (logique seule : la WebView Android/iOS n'existe pas encore) |
 | Accessibilité, multi-touch, safe area | ❌ | [roadmap.md](roadmap.md) |
 
 ## Comment mettre à jour ce document

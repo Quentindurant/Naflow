@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-09 — Coque web, étape 1 : politique de navigation (`naflow-web`)
+- Élément : priorité n° 1 du propriétaire (web → mobile) → B-004, trop gros pour un passage :
+  découpé en B-004a (livré), B-004b (WebView Android + ADR), B-004c (retour, liens externes,
+  écran de lancement), B-004d (exemple + APK en CI).
+- Fait : crate `naflow-web` : `WebShell` (URL de départ, périmètre selon la règle « within
+  scope » du Web App Manifest, périmètre par défaut = dossier de l'URL de départ) et
+  `WebShell::decide` → `InApp` / `External` / `Blocked`. Écrite une fois en Rust, elle
+  servira aux coques Android et iOS.
+- Vérifié : `cargo test --workspace --release` vert, zéro avertissement (7 tests + 1 doctest
+  nouveaux, dont les pièges `https://site@pirate.fr`, sous-domaines, ports, `javascript:`
+  en majuscules) ; `cargo check` Android ARM64 et iOS.
+- CI de `main` verte au départ. PR #2 (`claude/doc-session-agent`, ouverte par le
+  propriétaire, pas une branche `auto/*`) laissée telle quelle.
+- PR : voir ci-dessous.
+- Prochain passage : B-004b (WebView Android depuis la NativeActivity, ADR sur l'approche).
+  B-001 (fmt/clippy en CI) reste en tête des éléments « qualité » non liés aux priorités.
+
 ## 2026-12-09 — Mise en place de l'agent
 - Élément : demande du propriétaire (« un agent qui améliore le projet en continu, en autonomie »).
 - Fait : `CLAUDE.md`, `docs/agent/` (README, PRIORITES, BACKLOG, JOURNAL), RFC 0004
