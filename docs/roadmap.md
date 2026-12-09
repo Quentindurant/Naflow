@@ -6,6 +6,10 @@ version sort quand ses critères sont remplis et vérifiés.
 > **Priorité (2026-12-08)** : rendre **trivial le passage d'un projet web/TypeScript
 > (Next.js, NestJS) à une app mobile**. Le site web → app et l'import depuis GitHub passent
 > donc avant le reste ([RFC 0002](rfc/0002-site-web-vers-app.md), [RFC 0003](rfc/0003-depot-github-vers-app.md)).
+> Ensuite, écrire une app Naflow en **TypeScript** sans perdre la fluidité, le noyau restant
+> en Rust ([RFC 0004](rfc/0004-couche-typescript-multi-langage.md), [ADR 0010](adr/0010-noyau-rust-langages-en-couches.md)).
+>
+> Le travail au jour le jour est détaillé dans le [backlog de l'agent](agent/BACKLOG.md).
 
 ## ✅ 0.1.0 — Fondations (2026-12-08)
 Moteur complet : réactivité, layout, texte, rendu GPU, gestes, animations, APK Android,
@@ -32,22 +36,26 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] GitHub App : bouton « Créer mon app mobile » qui ouvre une PR de configuration (RFC 0003 P5)
 - [ ] Tableau de bord des builds, glisser-déposer d'un dossier
 - [ ] Notifications push de bout en bout (FCM / APNs)
+- [ ] Prototype TypeScript : QuickJS embarqué, widgets et signaux pilotés depuis du JS, benchmark (RFC 0004 P0)
 
 ## 0.6.0 — Écrans natifs et autres stacks
 - [ ] Migration progressive : écrans natifs Naflow mêlés aux pages web (RFC 0002 P5)
 - [ ] Vite/React, Vue/Nuxt, Angular, SvelteKit, Remix (RFC 0003 P6)
 - [ ] CLI native : `naflow new`, `naflow dev android|ios`, `naflow doctor` ([RFC 0001](rfc/0001-cli-naflow.md))
+- [ ] `@naflow/ui` + JSX + types, CLI Bun `bunx naflow dev` avec rechargement à chaud (RFC 0004 P1–P2)
 
 ## 0.7.0 — Moteur natif complet
 - [ ] Navigation : pile d'écrans, onglets, transitions, glisser pour revenir
 - [ ] Saisie : sélection, copier-coller, IME (chinois, japonais, coréen), types de clavier
 - [ ] Multi-touch et gestes (pinch, glisser pour fermer)
 - [ ] Accessibilité : TalkBack et VoiceOver (AccessKit), tailles de police système
+- [ ] Comparatif QuickJS / Hermes → ADR (RFC 0004 P3)
 
 ## 0.8.0 — Expérience de développement
 - [ ] Hot reload, inspecteur d'interface
 - [ ] Peinture incrémentale (performance)
 - [ ] Modules natifs : caméra, fichiers, pont Kotlin/Swift pour les modules tiers
+- [ ] `naflow-ffi` : API C stable pour les autres langages (RFC 0004 P4)
 
 ## 1.0.0 — Stabilité
 Critères : API stable et documentée, accessibilité complète, matrice d'au moins 10
