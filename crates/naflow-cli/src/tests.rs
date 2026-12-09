@@ -248,3 +248,40 @@ fn la_demo_du_depot_est_synchronisee() {
     let (code, out, err) = naflow("sync --verifier", &FakeHost::new(), &demo);
     assert_eq!(code, 0, "{out}{err}");
 }
+
+#[test]
+fn add_active_un_module_et_met_cargo_toml_a_jour() {
+    let dir = temp("add");
+    assert_eq!(naflow("new appli --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let host = FakeHost::new();
+
+    // Raison obligatoire pour la caméra.
+    let (code, _, err) = naflow("add camera", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("--raison"), "{err}");
+
+    let args: Vec<String> = ["add", "camera", "--raison", "Scanner les tickets de caisse"].map(String::from).to_vec();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    assert_eq!(run(args, &host, &app, &mut out, &mut err), 0, "{}", String::from_utf8_lossy(&err));
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains("Module « camera » activé") && out.contains("android.permission.CAMERA"), "{out}");
+    assert!(out.contains("NSCameraUsageDescription") && out.contains("Cargo.toml mis à jour"), "{out}");
+    let cargo = std::fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    assert!(cargo.contains("android.permission.CAMERA"));
+    assert_eq!(naflow("sync --verifier", &host, &app).0, 0);
+
+    // Un module sans permission, et une faute de frappe.
+    let (code, out, _) = naflow("add haptics", &host, &app);
+    assert_eq!(code, 0);
+    assert!(out.contains("android.permission.VIBRATE"), "{out}");
+    let (code, _, err) = naflow("add camra", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("vouliez-vous dire « camera »"), "{err}");
+    assert_eq!(parse(args_of("add")).unwrap_err().code, 2);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn args_of(line: &str) -> Vec<String> {
+    line.split_whitespace().map(str::to_string).collect()
+}
