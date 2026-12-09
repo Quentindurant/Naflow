@@ -1,0 +1,13 @@
+[package]
+name = "naflow-config"
+description = "Configuration d'app Naflow (naflow.toml) : lecture, validation, génération des manifestes Android et iOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+naflow-web.workspace = true

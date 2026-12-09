@@ -40,6 +40,11 @@ awk -v old="$OLD" -v new="$NEW" '!done && $0 == "version = \"" old "\"" {print "
 # Versions des dépendances internes (naflow-* = { path = …, version = "X.Y.Z" }).
 sed -E "s/^(naflow[a-z-]* = \{ path = \"[^\"]+\", version = \")$OLD(\" \})/\1$NEW\2/" \
   Cargo.toml > Cargo.toml.tmp && mv Cargo.toml.tmp Cargo.toml
+# Version des exemples (naflow.toml), qui suit celle du workspace.
+for f in examples/*/naflow.toml; do
+  [ -f "$f" ] || continue
+  sed "s/^version = \"$OLD\"/version = \"$NEW\"/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+done
 cargo update --workspace --quiet
 
 DATE=$(date +%Y-%m-%d)
@@ -49,7 +54,7 @@ awk -v new="$NEW" -v old="$OLD" -v date="$DATE" -v repo="$REPO" '
   {print}
 ' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 
-git add Cargo.toml Cargo.lock CHANGELOG.md
+git add Cargo.toml Cargo.lock CHANGELOG.md examples/*/naflow.toml
 git commit -q -m "chore(release): v$NEW"
 git tag -a "v$NEW" -m "Naflow v$NEW"
 echo "✅ v$NEW prête (commit + tag). Publie avec :  git push origin main --follow-tags"

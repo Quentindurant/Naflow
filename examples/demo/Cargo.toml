@@ -31,6 +31,8 @@ target_sdk_version = 34
 [package.metadata.android.application]
 label = "Naflow Démo"
 theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
+# Trafic HTTP non chiffré interdit (sécurité par défaut, voir SECURITY.md).
+uses_cleartext_traffic = false
 
 [package.metadata.android.application.activity]
 config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"

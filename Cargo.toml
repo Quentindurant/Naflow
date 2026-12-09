@@ -15,6 +15,8 @@ naflow-core = { path = "crates/naflow-core", version = "0.1.0" }
 naflow-render = { path = "crates/naflow-render", version = "0.1.0" }
 naflow-shell = { path = "crates/naflow-shell", version = "0.1.0" }
 naflow = { path = "crates/naflow", version = "0.1.0" }
+naflow-web = { path = "crates/naflow-web", version = "0.1.0" }
+naflow-config = { path = "crates/naflow-config", version = "0.1.0" }
 wgpu = "31"
 winit = "0.30"
 taffy = "0.16"
