@@ -77,9 +77,11 @@ catégorie (Ajouté, Modifié, Déprécié, Supprimé, Corrigé, Sécurité).
 
 ```bash
 cargo test --workspace --release                       # tests
+cargo fmt --all                                        # format (rustfmt.toml, vérifié en CI)
+cargo clippy --workspace --all-targets -- -D warnings  # lint, aucun avertissement toléré
 cargo run -p naflow-demo --release                     # démo desktop
 cargo run -p naflow-demo --release --bin bench         # performances
 cargo run -p naflow-demo --release --bin screenshots -- screenshots
-scripts/build-android.sh                               # APK
+scripts/build-android.sh                               # APK de la démo (via la CLI naflow)
 scripts/release.sh X.Y.Z                               # préparer une version
 ```

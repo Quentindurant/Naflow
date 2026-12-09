@@ -11,7 +11,6 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-001 | `cargo fmt --check` et `cargo clippy -D warnings` dans la CI, avec corrections | Qualité constante, aucune dérive au fil des passages | Job CI vert ; règles documentées dans CONTRIBUTING | S | — |
 | B-002 | Embarquer le hash git et la date de build (`naflow::BUILD_INFO`), afficher en logs | Traçabilité binaire ↔ commit | Visible dans les logs et la démo ; test | S | — |
 | B-003 | Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
 | B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | B-004b, c, d terminés | L | — |
@@ -125,6 +124,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#6](https://github.com/Quentindurant/Naflow/pull/6) |
 | B-072 | Socle `naflow-modules` : trait `Backend`, backends Android (propriétés système), iOS (Foundation), bureau et simulé ; permissions typées ; modules `device` et `application` ; `naflow::modules` | [#7](https://github.com/Quentindurant/Naflow/pull/7) |
 | B-071 | CLI `naflow` : `new`, `doctor` (`--corriger`), `check`, `sync`, `build android`, `run android` ; architectures Android dans `naflow.toml` ; CI : projet neuf → tests → APK | [#8](https://github.com/Quentindurant/Naflow/pull/8) |
+| B-001 | `cargo fmt --check` et `cargo clippy -D warnings` dans la CI (job « Qualité »), `rustfmt.toml`, code reformaté, 3 remarques clippy corrigées | [#9](https://github.com/Quentindurant/Naflow/pull/9) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
