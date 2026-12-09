@@ -1,0 +1,491 @@
+//! # naflow-cli
+//!
+//! La commande `naflow` : de l'idée à l'app sur le téléphone, sans Gradle ni Android Studio
+//! ([RFC 0001](https://github.com/Quentindurant/Naflow/blob/main/docs/rfc/0001-cli-naflow.md),
+//! [RFC 0005](https://github.com/Quentindurant/Naflow/blob/main/docs/rfc/0005-parite-expo-et-au-dela.md)).
+//!
+//! ```text
+//! naflow new mon-app        # un projet prêt à lancer et à tester
+//! naflow doctor             # ce qui manque pour Android, et comment le corriger
+//! naflow run android        # compile, installe et lance sur le téléphone branché
+//! naflow build android      # APK signé
+//! ```
+#![forbid(unsafe_code)]
+
+pub mod android;
+pub mod doctor;
+pub mod host;
+pub mod new;
+pub mod project;
+pub mod sync;
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use naflow_config::AndroidAbi;
+
+use crate::android::{BuildOptions, Signing};
+use crate::host::Host;
+use crate::sync::VersionSync;
+
+/// Version de la CLI (celle de Naflow).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Erreur de la CLI, avec un message en français prêt à afficher.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CliError {
+    message: String,
+    /// Code de sortie : 1 pour un échec, 2 pour une commande mal écrite.
+    pub code: i32,
+}
+
+impl CliError {
+    /// Échec (code 1).
+    pub fn new(message: impl Into<String>) -> Self {
+        CliError { message: message.into(), code: 1 }
+    }
+
+    /// Commande mal écrite (code 2).
+    pub fn usage(message: impl Into<String>) -> Self {
+        CliError { message: message.into(), code: 2 }
+    }
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for CliError {}
+
+/// Aide affichée par `naflow aide`.
+pub const HELP: &str = "\
+naflow — créer, vérifier, construire et lancer une app Naflow
+
+UTILISATION
+  naflow <commande> [options]
+
+COMMANDES
+  new <nom>              Crée un projet prêt à lancer (bureau, Android) et à tester
+      --id <identifiant>     identifiant de l'app (ex. fr.monentreprise.monapp)
+      --nom-affiche <nom>    nom sous l'icône (par défaut : tiré du nom du projet)
+      --naflow-local <dir>   utilise une copie locale de la crate naflow
+  doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
+      --corriger             installe ce qui peut l'être automatiquement
+  check                  Valide naflow.toml et vérifie que Cargo.toml est à jour
+  sync                   Écrit dans Cargo.toml ce que naflow.toml décide
+      --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
+  build android          Construit l'APK signé (release ; --debug pour un build de débogage)
+      --architecture <a>     une seule architecture : arm64, armv7, x86_64, x86
+  run android            Construit, installe et lance l'app sur le téléphone branché
+      --appareil <série>     choisit l'appareil (voir `adb devices`)
+      --journaux             affiche ensuite les journaux de l'app
+  version                Affiche la version
+  aide                   Affiche cette aide
+
+OPTION GÉNÉRALE
+  -C, --dossier <dir>    travaille dans ce dossier plutôt que le dossier courant
+
+Documentation : https://github.com/Quentindurant/Naflow/blob/main/docs/guide/cli.md
+";
+
+/// Commande analysée.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// `naflow new`.
+    New(new::NewOptions),
+    /// `naflow doctor`.
+    Doctor {
+        /// Lancer les corrections automatiques.
+        fix: bool,
+    },
+    /// `naflow check`.
+    Check,
+    /// `naflow sync`.
+    Sync {
+        /// Seulement vérifier.
+        check_only: bool,
+    },
+    /// `naflow build android`.
+    BuildAndroid(BuildOptions),
+    /// `naflow run android`.
+    RunAndroid {
+        /// Options de build.
+        build: BuildOptions,
+        /// Numéro de série de l'appareil.
+        device: Option<String>,
+        /// Afficher les journaux après le lancement.
+        logs: bool,
+    },
+    /// `naflow version`.
+    Version,
+    /// `naflow aide`.
+    Help,
+}
+
+/// Commande et dossier de travail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invocation {
+    /// La commande.
+    pub command: Command,
+    /// `-C <dossier>`.
+    pub dir: Option<PathBuf>,
+}
+
+fn value(args: &mut std::vec::IntoIter<String>, option: &str) -> Result<String, CliError> {
+    args.next().filter(|v| !v.starts_with("--")).ok_or_else(|| CliError::usage(format!("{option} attend une valeur")))
+}
+
+fn platform(args: &mut std::vec::IntoIter<String>, command: &str) -> Result<(), CliError> {
+    match args.next().as_deref() {
+        Some("android") => Ok(()),
+        Some("ios") => Err(CliError::new(format!(
+            "`naflow {command} ios` arrive plus tard (il faut un Mac ou la CI macOS) : voir la RFC 0001"
+        ))),
+        Some(other) => Err(CliError::usage(format!("plateforme « {other} » inconnue : `naflow {command} android`"))),
+        None => Err(CliError::usage(format!("précise la plateforme : `naflow {command} android`"))),
+    }
+}
+
+/// Analyse les arguments (sans le nom du programme).
+pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
+    let mut dir = None;
+    let mut rest = Vec::new();
+    let mut it = args.into_iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "-C" | "--dossier" | "--dir" => dir = Some(PathBuf::from(value(&mut it, &arg)?)),
+            _ => rest.push(arg),
+        }
+    }
+    let mut it = rest.into_iter();
+    let Some(name) = it.next() else {
+        return Ok(Invocation { command: Command::Help, dir });
+    };
+    let command = match name.as_str() {
+        "new" | "nouveau" => {
+            let mut options = new::NewOptions::default();
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
+                    "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
+                    "--naflow-local" | "--naflow-path" => options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?)),
+                    a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour new : {a}"))),
+                    a if options.name.is_empty() => options.name = a.to_string(),
+                    a => return Err(CliError::usage(format!("argument en trop : {a}"))),
+                }
+            }
+            if options.name.is_empty() {
+                return Err(CliError::usage("donne un nom : `naflow new mon-app`"));
+            }
+            Command::New(options)
+        }
+        "doctor" | "docteur" => {
+            let mut fix = false;
+            for arg in it.by_ref() {
+                match arg.as_str() {
+                    "--corriger" | "--fix" => fix = true,
+                    a => return Err(CliError::usage(format!("option inconnue pour doctor : {a}"))),
+                }
+            }
+            Command::Doctor { fix }
+        }
+        "check" | "verifier" | "vérifier" => {
+            if let Some(a) = it.next() {
+                return Err(CliError::usage(format!("argument inconnu pour check : {a}")));
+            }
+            Command::Check
+        }
+        "sync" => {
+            let mut check_only = false;
+            for arg in it.by_ref() {
+                match arg.as_str() {
+                    "--verifier" | "--vérifier" | "--check" => check_only = true,
+                    a => return Err(CliError::usage(format!("option inconnue pour sync : {a}"))),
+                }
+            }
+            Command::Sync { check_only }
+        }
+        "build" | "construire" | "run" | "lancer" => {
+            let run = matches!(name.as_str(), "run" | "lancer");
+            platform(&mut it, if run { "run" } else { "build" })?;
+            let mut build = BuildOptions::default();
+            let mut device = None;
+            let mut logs = false;
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--debug" => build.debug = true,
+                    "--release" => build.debug = false,
+                    "--architecture" | "--arch" | "--abi" => {
+                        let name = value(&mut it, &arg)?;
+                        build.abi = Some(AndroidAbi::from_name(&name).ok_or_else(|| {
+                            CliError::usage(format!("architecture « {name} » inconnue : arm64, armv7, x86_64 ou x86"))
+                        })?);
+                    }
+                    "--appareil" | "--device" if run => device = Some(value(&mut it, &arg)?),
+                    "--journaux" | "--logs" if run => logs = true,
+                    a => return Err(CliError::usage(format!("option inconnue : {a}"))),
+                }
+            }
+            if run {
+                Command::RunAndroid { build, device, logs }
+            } else {
+                Command::BuildAndroid(build)
+            }
+        }
+        "version" | "--version" | "-V" => Command::Version,
+        "aide" | "help" | "--help" | "-h" => Command::Help,
+        other => {
+            return Err(CliError::usage(format!("commande « {other} » inconnue (voir `naflow aide`)")));
+        }
+    };
+    Ok(Invocation { command, dir })
+}
+
+/// Lance la CLI ; renvoie le code de sortie. `out` reçoit les messages, `err` les erreurs.
+pub fn run(args: Vec<String>, host: &dyn Host, cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let result = parse(args).and_then(|invocation| {
+        let dir = match &invocation.dir {
+            Some(d) if d.is_absolute() => d.clone(),
+            Some(d) => cwd.join(d),
+            None => cwd.to_path_buf(),
+        };
+        execute(invocation.command, host, &dir, out)
+    });
+    match result {
+        Ok(()) => 0,
+        Err(e) => {
+            let _ = writeln!(err, "erreur : {e}");
+            if e.code == 2 {
+                let _ = writeln!(err, "(aide : `naflow aide`)");
+            }
+            e.code
+        }
+    }
+}
+
+fn io(e: std::io::Error) -> CliError {
+    CliError::new(format!("écriture impossible : {e}"))
+}
+
+fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    match command {
+        Command::Help => out.write_all(HELP.as_bytes()).map_err(io),
+        Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
+        Command::New(options) => cmd_new(&options, dir, out),
+        Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
+        Command::Check => cmd_check(dir, out),
+        Command::Sync { check_only } => cmd_sync(check_only, dir, out),
+        Command::BuildAndroid(options) => cmd_build_android(&options, host, dir, out).map(|_| ()),
+        Command::RunAndroid { build, device, logs } => cmd_run_android(&build, device.as_deref(), logs, host, dir, out),
+    }
+}
+
+fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let project = new::create(dir, options)?;
+    let name = &options.name;
+    writeln!(
+        out,
+        "✅ Projet créé dans {}\n\n  cd {name}\n  cargo run                # l'app sur le bureau\n  cargo test               # \
+         ses tests d'interface\n  naflow doctor            # prêt pour Android ?\n  naflow run android       # \
+         sur le téléphone branché\n\nLa configuration de l'app est dans naflow.toml.",
+        project.display()
+    )
+    .map_err(io)?;
+    if options.id.is_none() {
+        writeln!(
+            out,
+            "\n⚠️  Identifiant provisoire « {} » : remplace-le dans naflow.toml avant de publier (Google Play refuse com.example).",
+            new::default_id(name)
+        )
+        .map_err(io)?;
+    }
+    Ok(())
+}
+
+fn cmd_doctor(fix: bool, host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    // Dans un projet, on vérifie ce que son naflow.toml demande ; sinon, les valeurs par défaut.
+    let (abis, target_sdk) = match project::find_dir(dir).and_then(|_| project::load(dir).ok()) {
+        Some(p) => (p.config.android().abis.clone(), p.config.android().target_sdk),
+        None => (vec![AndroidAbi::Arm64], naflow_config::AndroidConfig::default().target_sdk),
+    };
+    let mut checks = doctor::diagnose(host, &abis, target_sdk);
+    if fix {
+        let fixes: Vec<_> =
+            checks.iter().filter(|c| c.status != doctor::Status::Ok).filter_map(|c| c.auto_fix.clone()).collect();
+        for command in &fixes {
+            writeln!(out, "▶ {}", command.display()).map_err(io)?;
+            if !host.run(command).map_err(|e| CliError::new(format!("{} : {e}", command.program)))? {
+                writeln!(out, "  ✗ échec").map_err(io)?;
+            }
+        }
+        if !fixes.is_empty() {
+            writeln!(out).map_err(io)?;
+            checks = doctor::diagnose(host, &abis, target_sdk);
+        }
+    }
+    out.write_all(doctor::report(&checks).as_bytes()).map_err(io)?;
+    if checks.iter().any(|c| c.status == doctor::Status::Missing) {
+        return Err(CliError::new("installation incomplète (voir ci-dessus)"));
+    }
+    Ok(())
+}
+
+fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let project = project::load(dir)?;
+    let c = &project.config;
+    writeln!(out, "✅ naflow.toml valide : « {} » ({}) version {}", c.name(), c.id(), c.version()).map_err(io)?;
+    let modules: Vec<&str> = c.modules().keys().map(|m| m.name()).collect();
+    writeln!(out, "   Modules : {}", if modules.is_empty() { "aucun".to_string() } else { modules.join(", ") }).map_err(io)?;
+    let permissions: Vec<&str> = c.android_permissions().into_iter().collect();
+    writeln!(
+        out,
+        "   Permissions Android : {}",
+        if permissions.is_empty() { "aucune".to_string() } else { permissions.join(", ") }
+    )
+    .map_err(io)?;
+    let abis: Vec<&str> = c.android().abis.iter().map(|a| a.name()).collect();
+    writeln!(out, "   Architectures Android : {}", abis.join(", ")).map_err(io)?;
+    if c.id().starts_with("com.example.") {
+        writeln!(out, "⚠️  L'identifiant {} est refusé par Google Play : choisis le tien (ex. fr.monentreprise.monapp).", c.id())
+            .map_err(io)?;
+    }
+    let synced = project.synced()?;
+    if synced.changed {
+        writeln!(out, "⚠️  Cargo.toml n'est pas à jour : lance `naflow sync` (fait aussi par `naflow build`).").map_err(io)?;
+    } else {
+        writeln!(out, "✅ Cargo.toml à jour").map_err(io)?;
+    }
+    Ok(())
+}
+
+fn cmd_sync(check_only: bool, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let mut project = project::load(dir)?;
+    if check_only {
+        return if project.synced()?.changed {
+            Err(CliError::new("Cargo.toml n'est pas à jour avec naflow.toml : lance `naflow sync`"))
+        } else {
+            writeln!(out, "✅ Cargo.toml à jour").map_err(io)
+        };
+    }
+    let synced = project.write_synced()?;
+    report_sync(&synced, out)
+}
+
+fn report_sync(synced: &sync::Synced, out: &mut dyn Write) -> Result<(), CliError> {
+    if let VersionSync::Updated { from, to } = &synced.version {
+        writeln!(out, "✅ Version de Cargo.toml : {from} → {to}").map_err(io)?;
+    }
+    if synced.changed {
+        writeln!(out, "✅ Cargo.toml mis à jour depuis naflow.toml").map_err(io)
+    } else {
+        writeln!(out, "✅ Cargo.toml déjà à jour").map_err(io)
+    }
+}
+
+fn cmd_build_android(
+    options: &BuildOptions,
+    host: &dyn Host,
+    dir: &Path,
+    out: &mut dyn Write,
+) -> Result<(project::Project, android::Sdk, PathBuf), CliError> {
+    let mut project = project::load(dir)?;
+    let synced = project.write_synced()?;
+    if synced.changed {
+        report_sync(&synced, out)?;
+    }
+    let sdk = android::find_sdk(host)
+        .ok_or_else(|| CliError::new("SDK Android introuvable : lance `naflow doctor` pour savoir quoi installer"))?;
+    if sdk.ndk.is_none() {
+        return Err(CliError::new("NDK Android introuvable : lance `naflow doctor` pour savoir quoi installer"));
+    }
+    let signing = if options.debug { None } else { Some(android::release_signing(host)?) };
+    if let Some(Signing::Dev { path, create }) = &signing {
+        if let Some(create) = create {
+            writeln!(out, "▶ Création d'une clé de signature de développement : {}", path.display()).map_err(io)?;
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| CliError::new(format!("création de {} impossible : {e}", parent.display())))?;
+            }
+            if !host.run(create).map_err(|e| CliError::new(format!("keytool : {e} (Java est-il installé ?)")))? {
+                return Err(CliError::new("keytool a échoué : impossible de créer la clé de développement"));
+            }
+        }
+        writeln!(
+            out,
+            "ℹ️  Signature avec la clé de développement. Pour Google Play, utilise ta propre clé : \
+             CARGO_APK_RELEASE_KEYSTORE et CARGO_APK_RELEASE_KEYSTORE_PASSWORD."
+        )
+        .map_err(io)?;
+    }
+    let command = android::build_command(&project.dir, &project.package, &sdk, options, signing.as_ref());
+    writeln!(out, "▶ {}", command.display()).map_err(io)?;
+    out.flush().map_err(io)?;
+    if !host.run(&command).map_err(|e| CliError::new(format!("cargo : {e}")))? {
+        return Err(CliError::new("la compilation Android a échoué (voir ci-dessus ; `naflow doctor` peut aider)"));
+    }
+    let apk = android::apk_path(&android::target_dir(host, &project.dir), &project.package, options.debug);
+    writeln!(out, "✅ APK : {}", apk.display()).map_err(io)?;
+    Ok((project, sdk, apk))
+}
+
+fn cmd_run_android(
+    options: &BuildOptions,
+    device: Option<&str>,
+    logs: bool,
+    host: &dyn Host,
+    dir: &Path,
+    out: &mut dyn Write,
+) -> Result<(), CliError> {
+    let (project, sdk, apk) = cmd_build_android(options, host, dir, out)?;
+    let adb = sdk.adb();
+    let listed = host
+        .capture(&adb, &["devices"])
+        .ok_or_else(|| CliError::new("adb introuvable : installe les platform-tools (voir `naflow doctor`)"))?;
+    let devices = android::devices(&listed);
+    let serial = match device {
+        Some(wanted) if devices.iter().any(|d| d == wanted) => wanted.to_string(),
+        Some(wanted) => {
+            return Err(CliError::new(format!("appareil « {wanted} » non connecté (appareils : {})", devices.join(", "))))
+        }
+        None => devices.first().cloned().ok_or_else(|| {
+            CliError::new(
+                "aucun téléphone prêt : branche-le en USB avec le « débogage USB » activé (Options pour les \
+                 développeurs), accepte l'autorisation sur l'écran, ou lance un émulateur",
+            )
+        })?,
+    };
+    if device.is_none() && devices.len() > 1 {
+        writeln!(out, "ℹ️  Plusieurs appareils : j'utilise {serial} (choisis avec --appareil)").map_err(io)?;
+    }
+    for command in android::install_and_start(&adb, &serial, &apk, project.config.id()) {
+        writeln!(out, "▶ {}", command.display()).map_err(io)?;
+        if !host.run(&command).map_err(|e| CliError::new(format!("adb : {e}")))? {
+            return Err(CliError::new(format!("`{}` a échoué", command.display())));
+        }
+    }
+    writeln!(out, "✅ « {} » est lancée sur {serial}", project.config.name()).map_err(io)?;
+    if logs {
+        let id = project.config.id();
+        let pid = (0..10).find_map(|attempt| {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+            host.capture(&adb, &["-s", &serial, "shell", "pidof", "-s", id]).map(|p| p.trim().to_string()).filter(|p| !p.is_empty())
+        });
+        match pid {
+            Some(pid) => {
+                writeln!(out, "▶ Journaux de l'app (Ctrl+C pour arrêter)").map_err(io)?;
+                out.flush().map_err(io)?;
+                let command = host::CommandSpec::new(&adb, &["-s", &serial, "logcat", &format!("--pid={pid}")]);
+                host.run(&command).map_err(|e| CliError::new(format!("adb : {e}")))?;
+            }
+            None => writeln!(out, "⚠️  Processus introuvable : regarde `adb logcat` pour comprendre.").map_err(io)?,
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1138,6 +1138,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "naflow-cli"
+version = "0.1.0"
+dependencies = [
+ "naflow-config",
+ "toml",
+]
+
+[[package]]
 name = "naflow-config"
 version = "0.1.0"
 dependencies = [
