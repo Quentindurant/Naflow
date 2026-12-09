@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-09 (2) — Coque web, étape 2 : WebView Android (`naflow-web-android`)
+- Élément : priorité n° 1 (web → mobile) → B-004b.
+- Départ : CI de `main` verte (11 jobs), aucune PR ouverte. Beaucoup de travail fusionné
+  entre-temps par d'autres sessions (CLI `naflow`, `naflow.toml`, modules, sécurité, action
+  GitHub, B-001, B-002) ; consignes relues (fmt/clippy, cargo-deny, priorités 5 à 8).
+- Fait : ADR 0011 (classe Java ~80 lignes compilée en dex au build par `javac` + `d8`, sans
+  Gradle, chargée par `InMemoryDexClassLoader` ; JNI confiné à une crate, deux blocs
+  `unsafe` justifiés) ; crate `naflow-web-android` (`run`, `start`) : WebView plein écran,
+  réglages sûrs (pas de fichiers, pas de content providers, pas de contenu mixte), chaque
+  navigation décidée par `WebShell::decide`, liens externes par Intent `ACTION_VIEW`,
+  **échec fermé** (code 0 = refus si Rust échoue ou panique) ; exemple `examples/web-shell`
+  dont l'URL vient de `naflow.toml`.
+- Vérifié : `cargo test --workspace --release`, `cargo fmt`, `clippy -D warnings` (hôte et
+  `aarch64-linux-android`) sans avertissement ; tests de cohérence des codes et signatures
+  Rust ↔ Java ; APK construit par `naflow build android` (1 Mo) : `android_main` exporté,
+  dex extrait du `.so` relu par `dexdump`, permission `INTERNET`. **Pas lancé sur appareil
+  ni émulateur** (pas de KVM ici) : dit dans verification.md.
+- PR : voir ci-dessous.
+- Découvert : B-004e (émulateur en CI) ; B-004c réduit (les liens externes sont faits).
+- Prochain passage : B-004d (APK de l'exemple en CI), puis B-004c (retour, écran de lancement).
+
 ## 2026-12-09 — Coque web, étape 1 : politique de navigation (`naflow-web`)
 - Élément : priorité n° 1 du propriétaire (web → mobile) → B-004, trop gros pour un passage :
   découpé en B-004a (livré), B-004b (WebView Android + ADR), B-004c (retour, liens externes,

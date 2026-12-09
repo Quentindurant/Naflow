@@ -1,0 +1,18 @@
+[package]
+name = "naflow-web-android"
+description = "Coque web Android de Naflow : WebView plein écran pilotée par la politique de navigation de naflow-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+naflow-web.workspace = true
+
+# Android : JNI (même version que celle d'android-activity, déjà dans l'arbre via winit).
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+android-activity = { version = "0.6", features = ["native-activity"] }
+log.workspace = true

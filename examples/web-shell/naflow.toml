@@ -1,0 +1,16 @@
+# Exemple de coque web : l'app affiche ce site dans une WebView plein écran.
+# Les pages du périmètre restent dans l'app ; le reste du web part dans le navigateur.
+
+[app]
+nom = "Naflow Web"
+identifiant = "dev.naflow.webshell"
+version = "0.1.0"
+orientation = "auto"
+
+[web]
+url = "https://example.com/"
+perimetre = "/"
+
+[android]
+sdk_min = 26
+sdk_cible = 34

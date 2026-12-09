@@ -1,0 +1,109 @@
+//! # Coque web Android de Naflow
+//!
+//! Étape B-004b de la [RFC 0002](https://github.com/Quentindurant/Naflow/blob/main/docs/rfc/0002-site-web-vers-app.md) :
+//! une app Android qui affiche un site dans une **WebView plein écran**, et qui confie
+//! chaque navigation à la politique de [`naflow_web::WebShell::decide`] (écrite et testée
+//! en Rust) : les pages du périmètre restent dans l'app, le reste du web et les liens
+//! `tel:`, `mailto:`… partent vers le navigateur ou l'app du système, les schémas
+//! dangereux sont refusés.
+//!
+//! ```ignore
+//! use naflow_web::WebShell;
+//!
+//! #[no_mangle]
+//! fn android_main(app: android_activity::AndroidApp) {
+//!     let coque = WebShell::new("https://monsite.fr/").expect("URL valide");
+//!     naflow_web_android::run(app, coque);
+//! }
+//! ```
+//!
+//! ## Fonctionnement ([ADR 0011](https://github.com/Quentindurant/Naflow/blob/main/docs/adr/0011-coque-web-android-dex-embarque.md))
+//! La WebView n'existe qu'en Java et doit être créée sur le thread UI. Une petite classe
+//! Java (`java/dev/naflow/web/WebShell.java`, ~80 lignes) est compilée en dex au build
+//! (`javac` + `d8` du SDK Android, **sans Gradle**), embarquée dans la bibliothèque Rust et
+//! chargée en mémoire (`InMemoryDexClassLoader`, Android 8+). Sa méthode native `decide`
+//! est implémentée ici.
+//!
+//! C'est la **seule crate de Naflow qui contient du code `unsafe`** : deux appels JNI,
+//! justifiés un par un (voir `src/android.rs`). Le reste du projet garde
+//! `#![forbid(unsafe_code)]`.
+#![deny(unsafe_code)]
+
+use naflow_web::Navigation;
+
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+pub use android::{run, start, StartError};
+/// Réexporté pour écrire `android_main` sans dépendre directement d'`android-activity`.
+#[cfg(target_os = "android")]
+pub use android_activity::AndroidApp;
+
+/// Code renvoyé à Java pour une navigation refusée. Vaut 0 : si l'implémentation native
+/// échoue ou panique, JNI renvoie 0, donc la navigation est refusée (on échoue fermé).
+pub const BLOCKED: i32 = 0;
+/// Code renvoyé à Java pour une page qui reste dans l'app.
+pub const IN_APP: i32 = 1;
+/// Code renvoyé à Java pour un lien confié au système.
+pub const EXTERNAL: i32 = 2;
+
+/// Traduit une décision de navigation en code pour la classe Java.
+pub fn navigation_code(navigation: Navigation) -> i32 {
+    match navigation {
+        Navigation::InApp => IN_APP,
+        Navigation::External => EXTERNAL,
+        Navigation::Blocked => BLOCKED,
+    }
+}
+
+/// Source Java de la coque, embarquée pour les tests de cohérence avec ce fichier.
+#[cfg(test)]
+const JAVA_SOURCE: &str = include_str!("../java/dev/naflow/web/WebShell.java");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use naflow_web::WebShell;
+
+    /// Valeur d'une constante `static final int NOM = valeur;` du source Java.
+    fn java_constant(name: &str) -> i32 {
+        let prefix = format!("static final int {name} = ");
+        let line = JAVA_SOURCE.lines().find_map(|l| l.trim().strip_prefix(prefix.as_str())).unwrap_or_else(|| {
+            panic!("constante {name} absente de WebShell.java");
+        });
+        line.trim_end_matches(';').trim().parse().expect("entier")
+    }
+
+    #[test]
+    fn codes_identiques_en_rust_et_en_java() {
+        assert_eq!(java_constant("BLOCKED"), BLOCKED);
+        assert_eq!(java_constant("IN_APP"), IN_APP);
+        assert_eq!(java_constant("EXTERNAL"), EXTERNAL);
+    }
+
+    #[test]
+    fn erreur_native_vaut_refus() {
+        // Valeur par défaut d'un jint renvoyée par JNI après une erreur ou une panique.
+        assert_eq!(BLOCKED, 0);
+        assert_ne!(IN_APP, 0);
+        assert_ne!(EXTERNAL, 0);
+    }
+
+    #[test]
+    fn decisions_traduites() {
+        let coque = WebShell::new("https://monsite.fr/").unwrap();
+        assert_eq!(navigation_code(coque.decide("https://monsite.fr/panier")), IN_APP);
+        assert_eq!(navigation_code(coque.decide("https://autre.fr/")), EXTERNAL);
+        assert_eq!(navigation_code(coque.decide("tel:+33100000000")), EXTERNAL);
+        assert_eq!(navigation_code(coque.decide("javascript:alert(1)")), BLOCKED);
+    }
+
+    #[test]
+    fn signatures_java_attendues_par_rust() {
+        // Les noms et signatures utilisés côté Rust (src/android.rs) existent bien en Java.
+        assert!(JAVA_SOURCE.contains("package dev.naflow.web;"));
+        assert!(JAVA_SOURCE.contains("public final class WebShell"));
+        assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
+        assert!(JAVA_SOURCE.contains("public static void start(final Activity activity, final String startUrl)"));
+    }
+}

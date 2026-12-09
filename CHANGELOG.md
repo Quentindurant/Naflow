@@ -10,6 +10,14 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Coque web Android** (B-004b, RFC 0002, [ADR 0011](docs/adr/0011-coque-web-android-dex-embarque.md)) :
+  crate `naflow-web-android`. `naflow_web_android::run(app, coque)` affiche le site dans une
+  WebView plein écran ; chaque navigation est décidée en Rust par `WebShell::decide` : les
+  pages du périmètre restent dans l'app, le reste part dans le navigateur ou l'app du
+  système (Intent `ACTION_VIEW`), les schémas dangereux sont refusés. La partie Java
+  (~80 lignes) est compilée en dex au build par `javac` + `d8`, **sans Gradle**, et chargée
+  en mémoire. Exemple : `examples/web-shell` (URL lue dans son `naflow.toml`). Non testé sur
+  appareil.
 - **Traçabilité binaire ↔ code** (B-002) : `naflow build android` grave dans l'app le
   commit git (`-dirty` si des modifications ne sont pas commitées) et la date du build
   (`SOURCE_DATE_EPOCH` respecté). Ils sont écrits dans les journaux au démarrage et lisibles
@@ -79,6 +87,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Sécurité
+- WebView de la coque : pas d'accès aux fichiers ni aux content providers, pas de contenu
+  mixte ; une erreur dans la décision de navigation la **refuse**. Seule exception à
+  `forbid(unsafe_code)` : deux blocs `unsafe` JNI justifiés dans `naflow-web-android`.
 - `SECURITY.md` : comment signaler une faille, et ce qui protège Naflow.
 - CI : job « Sécurité » (cargo-deny : failles RustSec, licences, sources, versions joker ;
   règles dans `deny.toml`) ; Dependabot pour les crates et les actions GitHub.

@@ -1224,6 +1224,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "naflow-web-android"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "jni",
+ "log",
+ "naflow-web",
+]
+
+[[package]]
+name = "naflow-web-shell"
+version = "0.1.0"
+dependencies = [
+ "android_logger",
+ "log",
+ "naflow-config",
+ "naflow-web",
+ "naflow-web-android",
+]
+
+[[package]]
 name = "naga"
 version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

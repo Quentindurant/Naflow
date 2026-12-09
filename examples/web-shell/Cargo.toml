@@ -1,0 +1,44 @@
+[package]
+name = "naflow-web-shell"
+description = "Exemple : un site web dans une app Android (coque web Naflow, RFC 0002)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "naflow_web_shell"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+naflow-config.workspace = true
+naflow-web.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+naflow-web-android.workspace = true
+android_logger = "0.15"
+log.workspace = true
+
+# --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
+[package.metadata.android]
+apk_name = "naflow-web-shell"
+build_targets = ["aarch64-linux-android"]
+package = "dev.naflow.webshell"
+
+[package.metadata.android.application]
+label = "Naflow Web"
+theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
+uses_cleartext_traffic = false
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
+orientation = "unspecified"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
