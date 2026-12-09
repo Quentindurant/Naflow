@@ -344,3 +344,37 @@ fn naflow_toml_de_la_demo_coherent_avec_son_cargo_toml() {
         "la version de examples/demo/naflow.toml doit suivre celle du workspace"
     );
 }
+
+#[test]
+fn architectures_android() {
+    // Par défaut : ARM 64 bits seulement.
+    let c = AppConfig::from_toml(&app("")).unwrap();
+    assert_eq!(c.android().abis, vec![AndroidAbi::Arm64]);
+    let meta: toml::Table = toml::from_str(&c.cargo_apk_metadata()).unwrap();
+    assert_eq!(
+        meta["package"]["metadata"]["android"]["build_targets"],
+        toml::Value::Array(vec!["aarch64-linux-android".into()])
+    );
+
+    // Noms courts, noms Android ou cibles Rust.
+    let c = AppConfig::from_toml(&app("[android]\narchitectures = [\"arm64-v8a\", \"x86_64\", \"armv7-linux-androideabi\"]"))
+        .unwrap();
+    assert_eq!(c.android().abis, vec![AndroidAbi::Arm64, AndroidAbi::X86_64, AndroidAbi::Armv7]);
+    assert!(c.cargo_apk_metadata().contains("\"x86_64-linux-android\""));
+
+    let e = erreurs(&app("[android]\narchitectures = [\"arm64\", \"mips\", \"arm64\"]"));
+    assert!(e.concerns("android.architectures"));
+    assert_eq!(e.0.len(), 2, "{e}");
+    assert!(erreurs(&app("[android]\narchitectures = []")).concerns("android.architectures"));
+}
+
+#[test]
+fn noms_des_architectures() {
+    for abi in AndroidAbi::ALL {
+        assert_eq!(AndroidAbi::from_name(abi.name()), Some(abi));
+        assert_eq!(AndroidAbi::from_name(abi.rust_target()), Some(abi));
+    }
+    assert_eq!(AndroidAbi::from_name(" ARM64 "), Some(AndroidAbi::Arm64));
+    assert_eq!(AndroidAbi::from_name("armeabi-v7a"), Some(AndroidAbi::Armv7));
+    assert_eq!(AndroidAbi::from_name("riscv64"), None);
+}
