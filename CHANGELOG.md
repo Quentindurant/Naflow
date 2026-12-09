@@ -82,6 +82,7 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- Qualité : tout le code est formaté (`rustfmt.toml`, 120 colonnes) et sans remarque de clippy ; un nouveau job CI « Qualité » vérifie `cargo fmt --check` et `cargo clippy -D warnings` (B-001).
 - La démo et `scripts/build-android.sh` passent par la CLI : le bloc Android de
   `examples/demo/Cargo.toml` est généré depuis son `naflow.toml`. La CI vérifie qu'il est à
   jour, lance `naflow doctor`, et construit l'APK d'un projet tout neuf créé par `naflow new`

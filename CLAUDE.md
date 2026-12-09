@@ -15,7 +15,7 @@ Tout en **français** : docs, commentaires, messages de commit, PR, CHANGELOG.
 
 ## Règles non négociables
 - **Le noyau reste en Rust** ([ADR 0010](docs/adr/0010-noyau-rust-langages-en-couches.md)). Rien de ce qui touche une frame ne dépend d'un langage invité.
-- `cargo test --workspace --release` doit passer, **sans aucun avertissement** du compilateur.
+- `cargo test --workspace --release` doit passer, **sans aucun avertissement** du compilateur ; `cargo fmt --all` et `cargo clippy --workspace --all-targets -- -D warnings` aussi (job CI « Qualité »).
 - Tout nouveau comportement a un test (headless pour l'interface : `naflow::headless::Headless`).
 - Toute affirmation de performance a une mesure (`cargo run -p naflow-demo --release --bin bench`).
 - Changement visuel : régénère les captures (`--bin screenshots -- screenshots`) et **regarde-les**.
@@ -28,6 +28,7 @@ Tout en **français** : docs, commentaires, messages de commit, PR, CHANGELOG.
 ```bash
 scripts/install-deps-linux.sh                                      # à lancer d'abord dans un conteneur neuf (≈ 30 s)
 cargo test --workspace --release                                   # tests (GPU logiciel : mesa-vulkan-drivers)
+cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings   # format et lint (vérifiés en CI)
 cargo run -p naflow-demo --release --bin bench                     # performances
 cargo run -p naflow-demo --release --bin screenshots -- screenshots
 scripts/build-android.sh                                           # APK de la démo, via la CLI naflow (SDK/NDK dans /opt/android-sdk)
