@@ -1,0 +1,11 @@
+[package]
+name = "naflow-web"
+description = "Coque web de Naflow : un site web dans une app mobile (politique de navigation, configuration)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+url = "2.5"

@@ -14,7 +14,10 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-001 | `cargo fmt --check` et `cargo clippy -D warnings` dans la CI, avec corrections | Qualité constante, aucune dérive au fil des passages | Job CI vert ; règles documentées dans CONTRIBUTING | S | — |
 | B-002 | Embarquer le hash git et la date de build (`naflow::BUILD_INFO`), afficher en logs | Traçabilité binaire ↔ commit | Visible dans les logs et la démo ; test | S | — |
 | B-003 | Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
-| B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | APK construit ; ADR sur le choix JNI vs `wry` ; [verification.md](../verification.md) à jour (non testé sur appareil) | L | — |
+| B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | B-004b, c, d terminés | L | — |
+| B-004b | WebView Android plein écran pilotée depuis la NativeActivity + **ADR** (JNI pur / petite classe Java compilée en dex sans Gradle / `wry`) ; `shouldOverrideUrlLoading` branché sur `WebShell::decide` | Cœur de la coque | APK construit ; ADR ; [verification.md](../verification.md) à jour (non testé sur appareil) | M | B-004a |
+| B-004c | Bouton retour (historique de la WebView, puis fermeture), ouverture des liens `External` par un Intent `ACTION_VIEW`, écran de lancement aux couleurs du site | Comportement attendu d'une app | APK construit ; logique de décision testée en Rust | M | B-004b |
+| B-004d | Exemple `examples/web-shell` + job CI qui construit son APK | Ne jamais casser la coque | Job CI vert, APK en artefact | S | B-004b |
 | B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
 
@@ -74,4 +77,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | PR |
 |---|---|---|
-| — | *(rien pour l'instant)* | |
+| B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | à venir |
