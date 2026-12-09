@@ -70,8 +70,9 @@ la version (ex. `0.2.0`). Ça marche aussi depuis l'app GitHub sur téléphone. 
    CHANGELOG, commit `chore(release): vX.Y.Z` poussé sur `main`, tag `vX.Y.Z` ;
 3. construit l'APK signé et crée la release GitHub.
 
-Si la version saisie est déjà celle de `Cargo.toml` et que son commit de release existe
-sans tag (cas de la v0.1.0), il pose seulement le tag manquant, puis publie.
+Si la version saisie est déjà celle de `Cargo.toml` (version restée sans tag), il pose
+seulement le tag, puis publie. Pour la **v0.1.0**, saisir la version `0.1.0` et le commit
+`14bf5a4` (champ facultatif « commit »).
 
 Seul un humain lance ce workflow : l'agent autonome ne publie jamais.
 
