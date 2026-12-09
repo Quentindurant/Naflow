@@ -196,6 +196,8 @@ struct RawAndroid {
     sdk_min: Option<u32>,
     #[serde(default, alias = "target_sdk")]
     sdk_cible: Option<u32>,
+    #[serde(default, alias = "abis")]
+    architectures: Option<Vec<String>>,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -285,13 +287,67 @@ pub struct Links {
     pub domains: Vec<String>,
 }
 
+/// Architecture de processeur Android pour laquelle l'app est compilée.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AndroidAbi {
+    /// ARM 64 bits (`arm64-v8a`) : la quasi-totalité des téléphones récents.
+    Arm64,
+    /// ARM 32 bits (`armeabi-v7a`) : anciens téléphones d'entrée de gamme.
+    Armv7,
+    /// x86 64 bits : émulateurs sur PC (Intel / AMD).
+    X86_64,
+    /// x86 32 bits : anciens émulateurs.
+    X86,
+}
+
+impl AndroidAbi {
+    /// Toutes les architectures, dans l'ordre d'importance.
+    pub const ALL: [AndroidAbi; 4] = [AndroidAbi::Arm64, AndroidAbi::Armv7, AndroidAbi::X86_64, AndroidAbi::X86];
+
+    /// Nom court utilisé dans `naflow.toml` : `"arm64"`, `"armv7"`, `"x86_64"`, `"x86"`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            AndroidAbi::Arm64 => "arm64",
+            AndroidAbi::Armv7 => "armv7",
+            AndroidAbi::X86_64 => "x86_64",
+            AndroidAbi::X86 => "x86",
+        }
+    }
+
+    /// Cible Rust correspondante.
+    pub const fn rust_target(self) -> &'static str {
+        match self {
+            AndroidAbi::Arm64 => "aarch64-linux-android",
+            AndroidAbi::Armv7 => "armv7-linux-androideabi",
+            AndroidAbi::X86_64 => "x86_64-linux-android",
+            AndroidAbi::X86 => "i686-linux-android",
+        }
+    }
+
+    /// Reconnaît le nom court, le nom Android (`arm64-v8a`) ou la cible Rust.
+    pub fn from_name(name: &str) -> Option<AndroidAbi> {
+        let name = name.trim().to_ascii_lowercase();
+        AndroidAbi::ALL.into_iter().find(|abi| {
+            let android = match abi {
+                AndroidAbi::Arm64 => "arm64-v8a",
+                AndroidAbi::Armv7 => "armeabi-v7a",
+                AndroidAbi::X86_64 => "x86_64",
+                AndroidAbi::X86 => "x86",
+            };
+            name == abi.name() || name == android || name == abi.rust_target()
+        })
+    }
+}
+
 /// Réglages propres à Android.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AndroidConfig {
     /// Version minimale d'Android (API). Par défaut 26 (Android 8).
     pub min_sdk: u32,
     /// Version cible (API). Par défaut 34.
     pub target_sdk: u32,
+    /// Architectures compilées. Par défaut ARM 64 bits seulement.
+    pub abis: Vec<AndroidAbi>,
 }
 
 impl Default for AndroidConfig {
@@ -299,6 +355,7 @@ impl Default for AndroidConfig {
         Self {
             min_sdk: 26,
             target_sdk: 34,
+            abis: vec![AndroidAbi::Arm64],
         }
     }
 }
@@ -431,8 +488,8 @@ impl AppConfig {
     }
 
     /// Réglages Android.
-    pub fn android(&self) -> AndroidConfig {
-        self.android
+    pub fn android(&self) -> &AndroidConfig {
+        &self.android
     }
 
     /// Permissions Android à déclarer : celles des modules actifs, plus `INTERNET` pour
@@ -535,6 +592,10 @@ impl AppConfig {
 
         let mut android = Table::new();
         android.insert("package".into(), s(&self.id));
+        android.insert(
+            "build_targets".into(),
+            Value::Array(self.android.abis.iter().map(|abi| s(abi.rust_target())).collect()),
+        );
         android.insert("sdk".into(), Value::Table(sdk));
         let perms: Vec<Value> = self
             .android_permissions()
@@ -778,6 +839,27 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         }
         if android.target_sdk < android.min_sdk {
             errors.push("android.sdk_cible", "doit être supérieur ou égal à sdk_min");
+        }
+        if let Some(names) = a.architectures {
+            let mut abis = Vec::new();
+            for name in &names {
+                match AndroidAbi::from_name(name) {
+                    Some(abi) if abis.contains(&abi) => {
+                        errors.push("android.architectures", format!("« {name} » apparaît deux fois"));
+                    }
+                    Some(abi) => abis.push(abi),
+                    None => errors.push(
+                        "android.architectures",
+                        format!("« {name} » inconnue : choisir parmi arm64, armv7, x86_64, x86"),
+                    ),
+                }
+            }
+            if names.is_empty() {
+                errors.push("android.architectures", "au moins une architecture (arm64 conseillé)");
+            }
+            if !abis.is_empty() {
+                android.abis = abis;
+            }
         }
     }
 
