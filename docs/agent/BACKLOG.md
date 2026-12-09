@@ -121,7 +121,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | PR |
 |---|---|---|
-| B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#5](https://github.com/Quentindurant/Naflow/pull/5) |
+| B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#6](https://github.com/Quentindurant/Naflow/pull/6) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
