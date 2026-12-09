@@ -20,6 +20,7 @@ naflow run android            # compile, installe et lance sur le téléphone br
 | Commande | Ce qu'elle fait |
 |---|---|
 | `naflow new <nom>` | Crée `<nom>/` : `naflow.toml`, `Cargo.toml` (bloc Android déjà généré), une app compteur, un test d'interface, un README. Options : `--id fr.monentreprise.monapp`, `--nom-affiche "Mon App"`, `--naflow-local <chemin de crates/naflow>` |
+| `naflow add <module>` | Active un module natif dans `naflow.toml` (l'équivalent de `npx expo install`), puis met `Cargo.toml` à jour : `naflow add haptics`, `naflow add camera --raison "Scanner les tickets"`. La raison est obligatoire pour les données sensibles (elle est montrée à l'utilisateur). Le reste du fichier et ses commentaires sont gardés, et le résultat est revalidé avant d'être écrit |
 | `naflow doctor` | Vérifie Rust (≥ 1.97), les cibles Rust Android, cargo-apk, Java, le SDK, le NDK, la plateforme Android de `sdk_cible`, les build-tools et `adb`. Chaque problème vient avec la commande qui le corrige. `--corriger` lance celles qui peuvent l'être sans risque (`rustup target add`, `cargo install cargo-apk`) |
 | `naflow check` | Valide `naflow.toml` (erreurs en français, avec la ligne et une suggestion), résume l'app (modules, permissions, architectures), signale un identifiant `com.example` (refusé par Google Play) et un `Cargo.toml` pas à jour |
 | `naflow sync` | Écrit dans `Cargo.toml` le bloc `[package.metadata.android]` généré depuis `naflow.toml`, et aligne la version du paquet. `--verifier` échoue sans rien écrire si ce n'est pas à jour (pour la CI) |
@@ -66,7 +67,6 @@ installations passent par `rustup` et `cargo install` (version épinglée de car
 | Commande | Backlog |
 |---|---|
 | `naflow doctor` qui installe aussi le SDK et le NDK | B-071 (suite) |
-| `naflow add <module>` (ajoute le module, sa raison, ses permissions) | B-071 (suite) |
 | `naflow new --modele web` (site web empaqueté) | B-004 |
 | `naflow dev` (rechargement à chaud, app Naflow Go) | B-089 |
 | `naflow build ios` (Mac ou CI macOS), AAB, `naflow submit` | B-014, B-088 |

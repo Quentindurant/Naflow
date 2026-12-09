@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- `naflow add <module> [--raison "…"]` : active un module natif dans `naflow.toml`
+  (l'équivalent de `npx expo install`). La raison est exigée pour les données sensibles ;
+  les commentaires du fichier sont gardés, le résultat est revalidé, et les permissions
+  Android sont mises à jour dans `Cargo.toml`.
 - **Action GitHub Naflow** (`action.yml`) : un APK signé à chaque push, dans la CI du dépôt
   de l'app, l'équivalent d'EAS Build sans service tiers (B-014). Elle installe la CLI et
   cargo-apk, lance `naflow doctor --corriger` puis `naflow build android`. La clé de

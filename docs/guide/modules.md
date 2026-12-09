@@ -32,6 +32,16 @@ permissions::request(Permission::Camera, |reponse| {
 Les autres modules (presse-papiers, haptique, stockage, position, caméra,
 notifications…) suivent : voir le [backlog](../agent/BACKLOG.md), section « Parité Expo ».
 
+## Activer un module
+
+```bash
+naflow add haptics
+naflow add camera --raison "Scanner les tickets de caisse"
+```
+
+La commande ajoute le module à `naflow.toml` et met à jour les permissions Android de
+`Cargo.toml`. Sur iOS, la raison est affichée avec la demande de permission.
+
 ## Permissions
 
 Une permission se demande **au moment où l'on en a besoin**, et la réponse est typée :
