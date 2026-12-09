@@ -78,7 +78,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-071b | CLI, suite : `naflow doctor --corriger` installe aussi le SDK, le NDK et la plateforme (cmdline-tools vérifiés par SHA-256) ; `naflow add <module>` (ajoute le module et sa raison dans `naflow.toml`) ; AAB | « Une commande pour tout », moins de 10 minutes de l'installation au téléphone | Tests sur machine simulée ; job CI sur machine vierge | M | B-071 |
+| B-071b | CLI, suite : `naflow doctor --corriger` installe aussi le SDK, le NDK et la plateforme (cmdline-tools vérifiés par SHA-256) ; `naflow remove <module>` ; AAB | « Une commande pour tout », moins de 10 minutes de l'installation au téléphone | Tests sur machine simulée ; job CI sur machine vierge | M | B-071 |
 | B-074 | `storage` (clé-valeur, remplace B-028) et `secure_store` (Android Keystore / iOS Keychain) | Préférences et secrets | Tests simulés ; chiffrement matériel documenté | M | B-072 |
 | B-075 | `file_system` (dossiers app/cache/documents, lecture/écriture, téléchargement) | Fichiers de l'app | Tests sur le backend bureau | S | B-072 |
 | B-076 | `naflow-router` : pile, onglets, modales, transitions, retour, liens profonds typés (remplace B-022) | Toute vraie app a plusieurs écrans | Tests headless de navigation ; démo | L | B-005 |
@@ -124,6 +124,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#6](https://github.com/Quentindurant/Naflow/pull/6) |
 | B-072 | Socle `naflow-modules` : trait `Backend`, backends Android (propriétés système), iOS (Foundation), bureau et simulé ; permissions typées ; modules `device` et `application` ; `naflow::modules` | [#7](https://github.com/Quentindurant/Naflow/pull/7) |
 | B-071 | CLI `naflow` : `new`, `doctor` (`--corriger`), `check`, `sync`, `build android`, `run android` ; architectures Android dans `naflow.toml` ; CI : projet neuf → tests → APK | [#8](https://github.com/Quentindurant/Naflow/pull/8) |
+| B-071a | `naflow add <module> [--raison]` : module activé dans `naflow.toml` (commentaires gardés, résultat revalidé), permissions Android mises à jour | [#11](https://github.com/Quentindurant/Naflow/pull/11) |
 | B-001 | `cargo fmt --check` et `cargo clippy -D warnings` dans la CI (job « Qualité »), `rustfmt.toml`, code reformaté, 3 remarques clippy corrigées | [#9](https://github.com/Quentindurant/Naflow/pull/9) |
 | B-014 | Action GitHub Naflow (`action.yml`) : APK signé à chaque push dans le dépôt de l'app ; `naflow new` génère le workflow ; la CI de Naflow l'utilise (`uses: ./`) | [#10](https://github.com/Quentindurant/Naflow/pull/10) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
