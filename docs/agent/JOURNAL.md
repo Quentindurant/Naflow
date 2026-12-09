@@ -29,7 +29,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   Rust ↔ Java ; APK construit par `naflow build android` (1 Mo) : `android_main` exporté,
   dex extrait du `.so` relu par `dexdump`, permission `INTERNET`. **Pas lancé sur appareil
   ni émulateur** (pas de KVM ici) : dit dans verification.md.
-- PR : #13 (fusion si la CI est verte).
+- PR : #13, fusionnée (11 jobs CI verts, dont Sécurité/cargo-deny et Qualité).
 - Découvert : B-004e (émulateur en CI) ; B-004c réduit (les liens externes sont faits).
 - Prochain passage : B-004d (APK de l'exemple en CI), puis B-004c (retour, écran de lancement).
 
