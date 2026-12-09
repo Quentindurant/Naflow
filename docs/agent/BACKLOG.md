@@ -12,10 +12,9 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
 | B-003 | Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
-| B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a, B-004b ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | B-004b, c, d terminés | L | — |
+| B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a, b, d ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | B-004b, c, d terminés | L | — |
 | B-004c | Bouton retour (historique de la WebView, puis fermeture), écran de lancement aux couleurs du site (`theme_color`, `background_color`), pause/reprise de la WebView avec l'activité | Comportement attendu d'une app | APK construit ; logique testée en Rust | M | B-004b |
-| B-004d | Job CI qui construit l'APK de `examples/web-shell` (l'exemple existe) et vérifie que le dex est embarqué | Ne jamais casser la coque | Job CI vert, APK en artefact | S | B-004b |
-| B-004e | Lancer la coque sur un émulateur Android en CI (runner avec KVM, `reactivecircus/android-emulator-runner` épinglé par SHA) : la page s'affiche, un lien externe sort de l'app | Rien n'est encore vérifié sur appareil | Capture d'écran en artefact ; verification.md | M | B-004d |
+| B-004e | Lancer la coque sur un émulateur Android en CI (runner avec KVM, `reactivecircus/android-emulator-runner` épinglé par SHA) : la page s'affiche, un lien externe sort de l'app | Rien n'est encore vérifié sur appareil | Capture d'écran en artefact ; verification.md | M | — |
 | B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
 | B-073 | Modules `clipboard`, `haptics` (remplace B-032), `linking` (ouvrir une URL, lire le lien profond de lancement), `keep_awake` | Les plus demandés, faciles | API + backend simulé testé ; compile Android/iOS | M | B-072 |
@@ -131,3 +130,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
 | B-004b | WebView Android plein écran (crate `naflow-web-android`, ADR 0011), liens externes par Intent, exemple `examples/web-shell` | [#13](https://github.com/Quentindurant/Naflow/pull/13) |
+| B-004d | APK de `examples/web-shell` construit en CI, publié en artefact, dex vérifié (`scripts/verifier-apk-coque-web.sh`) | à venir |

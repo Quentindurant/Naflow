@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- CI : le job « APK Android » construit aussi l'APK de la coque web (`examples/web-shell`),
+  le publie en artefact et vérifie avec `scripts/verifier-apk-coque-web.sh` que la classe
+  Java y est embarquée et intègre (taille et somme Adler-32 du dex, classe `WebShell`,
+  permission `INTERNET`). Un APK construit sans `javac` ni `d8` n'aurait pas de coque :
+  la CI le refuse désormais (B-004d).
 - **Coque web Android** (B-004b, RFC 0002, [ADR 0011](docs/adr/0011-coque-web-android-dex-embarque.md)) :
   crate `naflow-web-android`. `naflow_web_android::run(app, coque)` affiche le site dans une
   WebView plein écran ; chaque navigation est décidée en Rust par `WebShell::decide` : les
