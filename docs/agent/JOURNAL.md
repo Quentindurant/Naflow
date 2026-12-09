@@ -12,6 +12,19 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-09 (3) — Coque web en CI : APK de l'exemple et dex vérifié (B-004d)
+- Élément : priorité n° 1 → B-004d (le plus petit élément débloqué de la coque).
+- Départ : CI de `main` verte, aucune PR ouverte, aucune modification depuis le passage précédent.
+- Fait : `scripts/verifier-apk-coque-web.sh` (bibliothèque native présente, dex embarqué,
+  taille et Adler-32 de l'en-tête corrects, classe `WebShell` et `decide` présentes,
+  permission `INTERNET`) ; job CI « APK Android » : `naflow sync --verifier` et
+  `naflow build android` sur `examples/web-shell`, vérification, APK en artefact.
+- Vérifié : le script accepte l'APK réel (dex de 3 388 octets) et refuse deux APK
+  fabriqués : sans dex, et avec un dex corrompu (1 octet modifié) ; YAML valide ;
+  `sync --verifier` vert. CI : voir la PR.
+- PR : voir ci-dessous.
+- Prochain passage : B-004c (bouton retour, écran de lancement, pause/reprise de la WebView).
+
 ## 2026-12-09 (2) — Coque web, étape 2 : WebView Android (`naflow-web-android`)
 - Élément : priorité n° 1 (web → mobile) → B-004b.
 - Départ : CI de `main` verte (11 jobs), aucune PR ouverte. Beaucoup de travail fusionné

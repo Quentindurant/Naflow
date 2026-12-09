@@ -154,7 +154,18 @@ jobs:
           cp Cargo.lock "$RUNNER_TEMP/essai/"
           CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" naflow -C "$RUNNER_TEMP/essai" build android
           test -f target/release/apk/essai.apk
+      # Coque web (ADR 0011) : la classe Java est compilée en dex au build (javac + d8) ;
+      # sans eux l'APK se construirait quand même, mais sans coque. On vérifie le résultat.
+      - name: "Coque web (examples/web-shell) : APK construit, dex embarqué et intègre"
+        run: |
+          naflow -C examples/web-shell sync --verifier
+          naflow -C examples/web-shell build android
+          scripts/verifier-apk-coque-web.sh target/release/apk/naflow-web-shell.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: naflow-demo-apk-${{ github.sha }}
           path: ${{ steps.naflow.outputs.apk }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: naflow-web-shell-apk-${{ github.sha }}
+          path: target/release/apk/naflow-web-shell.apk
