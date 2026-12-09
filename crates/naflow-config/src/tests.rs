@@ -1,0 +1,346 @@
+use super::*;
+
+const COMPLET: &str = r##"
+[app]
+nom = "Mon App"
+identifiant = "fr.exemple.monapp"
+version = "1.2.3"
+icone = "assets/icone.png"
+couleur = "#4F46E5"
+orientation = "portrait"
+
+[ecran_de_lancement]
+image = "assets/logo.png"
+fond = "#FFFFFF"
+
+[modules]
+camera = { raison = "Scanner les tickets de caisse" }
+location = { raison = "Trouver le magasin le plus proche" }
+haptics = true
+secure_store = true
+contacts = false
+
+[liens]
+schema = "monapp"
+domaines = ["monapp.exemple.fr", "*.exemple.fr"]
+
+[android]
+sdk_min = 28
+"##;
+
+fn erreurs(toml: &str) -> Errors {
+    AppConfig::from_toml(toml).expect_err("la configuration aurait dû être refusée")
+}
+
+fn app(extra: &str) -> String {
+    format!("[app]\nnom = \"App\"\nidentifiant = \"fr.exemple.app\"\nversion = \"1.0.0\"\n{extra}")
+}
+
+#[test]
+fn configuration_complete_lue_et_validee() {
+    let c = AppConfig::from_toml(COMPLET).unwrap();
+    assert_eq!(c.name(), "Mon App");
+    assert_eq!(c.id(), "fr.exemple.monapp");
+    assert_eq!(c.version().to_string(), "1.2.3");
+    assert_eq!(c.version().android_version_code(), 1 << 24 | 1 << 16 | 2 << 8 | 3);
+    assert_eq!(c.icon(), Some("assets/icone.png"));
+    assert_eq!(c.color().unwrap().to_hex(), "#4F46E5FF");
+    assert_eq!(c.orientation(), Orientation::Portrait);
+    assert_eq!(c.splash().unwrap().background.unwrap().to_hex(), "#FFFFFFFF");
+    assert!(c.has_module(Module::Camera));
+    assert!(c.has_module(Module::Haptics));
+    assert!(!c.has_module(Module::Contacts), "contacts = false désactive le module");
+    assert_eq!(c.links().scheme.as_deref(), Some("monapp"));
+    assert_eq!(c.android().min_sdk, 28);
+    assert_eq!(c.android().target_sdk, 34);
+    assert!(c.web().is_none());
+}
+
+#[test]
+fn noms_de_champs_en_anglais_acceptes() {
+    let c = AppConfig::from_toml(
+        r##"
+        [app]
+        name = "My App"
+        id = "com.example.myapp"
+        version = "0.1.0"
+        color = "#000000"
+        orientation = "landscape"
+        [splash]
+        background = "#112233"
+        [modules]
+        microphone = { reason = "Record voice notes" }
+        [links]
+        scheme = "myapp"
+        domains = ["myapp.example.com"]
+        "##,
+    )
+    .unwrap();
+    assert_eq!(c.name(), "My App");
+    assert_eq!(c.orientation(), Orientation::Landscape);
+    assert_eq!(c.modules()[&Module::Microphone].reason.as_deref(), Some("Record voice notes"));
+}
+
+#[test]
+fn permissions_android_minimales() {
+    let c = AppConfig::from_toml(COMPLET).unwrap();
+    let perms: Vec<_> = c.android_permissions().into_iter().collect();
+    assert_eq!(
+        perms,
+        [
+            "android.permission.ACCESS_COARSE_LOCATION",
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.CAMERA",
+            "android.permission.VIBRATE",
+        ]
+    );
+    // Sans module, aucune permission.
+    let vide = AppConfig::from_toml(&app("")).unwrap();
+    assert!(vide.android_permissions().is_empty());
+}
+
+#[test]
+fn metadonnees_cargo_apk() {
+    let c = AppConfig::from_toml(COMPLET).unwrap();
+    let meta = c.cargo_apk_metadata();
+    let parsed: toml::Table = toml::from_str(&meta).expect("TOML généré invalide");
+    let android = &parsed["package"]["metadata"]["android"];
+    assert_eq!(android["package"].as_str(), Some("fr.exemple.monapp"));
+    assert_eq!(android["sdk"]["min_sdk_version"].as_integer(), Some(28));
+    assert_eq!(android["sdk"]["target_sdk_version"].as_integer(), Some(34));
+    assert_eq!(android["uses_permission"].as_array().unwrap().len(), 4);
+    // cargo-apk refuse version_code / version_name dans le TOML.
+    assert!(android.get("version_code").is_none() && android.get("version_name").is_none());
+    let application = &android["application"];
+    assert_eq!(application["label"].as_str(), Some("Mon App"));
+    assert_eq!(application["uses_cleartext_traffic"].as_bool(), Some(false));
+    let activity = &application["activity"];
+    assert_eq!(activity["orientation"].as_str(), Some("portrait"));
+    let filters = activity["intent_filter"].as_array().unwrap();
+    assert_eq!(filters.len(), 2, "un filtre pour le schéma, un pour les domaines");
+    assert_eq!(filters[0]["data"][0]["scheme"].as_str(), Some("monapp"));
+    assert_eq!(filters[1]["data"][1]["host"].as_str(), Some("*.exemple.fr"));
+}
+
+#[test]
+fn info_plist_ios() {
+    let c = AppConfig::from_toml(COMPLET).unwrap();
+    let plist = c.ios_info_plist();
+    assert!(plist.starts_with("<?xml"));
+    assert!(plist.contains("<key>CFBundleIdentifier</key><string>fr.exemple.monapp</string>"));
+    assert!(plist.contains("<key>CFBundleShortVersionString</key><string>1.2.3</string>"));
+    assert!(plist.contains("<key>NSCameraUsageDescription</key><string>Scanner les tickets de caisse</string>"));
+    assert!(plist.contains("NSLocationWhenInUseUsageDescription"));
+    assert!(plist.contains("<string>monapp</string>"));
+    assert!(plist.contains("<array><string>UIInterfaceOrientationPortrait</string></array>"));
+    assert!(!plist.contains("NSContactsUsageDescription"));
+}
+
+#[test]
+fn texte_echappe_dans_le_plist() {
+    let c = AppConfig::from_toml(&app(
+        "[modules]\ncamera = { raison = \"Photos <b>&</b> \\\"scans\\\"\" }\n",
+    ))
+    .unwrap();
+    let plist = c.ios_info_plist();
+    assert!(plist.contains("Photos &lt;b&gt;&amp;&lt;/b&gt; &quot;scans&quot;"));
+}
+
+#[test]
+fn identifiants_invalides() {
+    for id in [
+        "monapp",
+        "fr.exemple.mon-app",
+        "fr.exemple.mon_app",
+        "fr.exemple.1app",
+        "fr..app",
+        "fr.exemple.class",
+        "fr.exemple.mon app",
+        "fr.exemple.appé",
+    ] {
+        let e = erreurs(&format!("[app]\nnom = \"A\"\nidentifiant = \"{id}\"\nversion = \"1.0.0\"\n"));
+        assert!(e.concerns("app.identifiant"), "{id} aurait dû être refusé : {e}");
+    }
+}
+
+#[test]
+fn versions_invalides() {
+    for v in ["1.0", "1.0.0.0", "v1.0.0", "1.0.0-beta", "256.0.0", "1..0", ""] {
+        let e = erreurs(&format!("[app]\nnom = \"A\"\nidentifiant = \"fr.a.b\"\nversion = \"{v}\"\n"));
+        assert!(e.concerns("app.version"), "{v} aurait dû être refusée");
+    }
+}
+
+#[test]
+fn toutes_les_erreurs_signalees_en_une_fois() {
+    let e = erreurs(
+        r##"
+        [app]
+        nom = ""
+        identifiant = "monapp"
+        version = "1"
+        couleur = "bleu"
+        orientation = "diagonale"
+        "##,
+    );
+    for champ in ["app.nom", "app.identifiant", "app.version", "app.couleur", "app.orientation"] {
+        assert!(e.concerns(champ), "erreur manquante sur {champ} : {e}");
+    }
+    let texte = e.to_string();
+    assert!(texte.starts_with("naflow.toml contient 5 erreurs :"), "{texte}");
+}
+
+#[test]
+fn modules_inconnus_avec_suggestion() {
+    let e = erreurs(&app("[modules]\ncamra = { raison = \"x\" }\n"));
+    let msg = &e.0[0].message;
+    assert_eq!(e.0[0].field, "modules.camra");
+    assert!(msg.contains("« camera »"), "{msg}");
+}
+
+#[test]
+fn raison_obligatoire_pour_les_modules_sensibles() {
+    for module in ["camera", "location", "microphone", "contacts", "calendar", "media_library"] {
+        let e = erreurs(&app(&format!("[modules]\n{module} = true\n")));
+        assert!(e.concerns(&format!("modules.{module}")), "{module} sans raison accepté");
+    }
+    let e = erreurs(&app("[modules]\ncamera = { raison = \"  \" }\n"));
+    assert!(e.0[0].message.contains("vide"));
+    assert!(AppConfig::from_toml(&app("[modules]\nclipboard = true\nnotifications = true\n")).is_ok());
+}
+
+#[test]
+fn champs_inconnus_refuses() {
+    let e = erreurs(&app("icon_typo = \"x.png\"\n"));
+    assert_eq!(e.0[0].field, "naflow.toml, ligne 5");
+    assert!(
+        e.0[0].message.starts_with("champ inconnu « icon_typo » (champs possibles : name, nom"),
+        "{}",
+        e.0[0].message
+    );
+    let manquant = erreurs("[app]\nnom = \"A\"\n");
+    assert_eq!(manquant.0[0].message, "champ obligatoire manquant : « identifiant »");
+    let syntaxe = erreurs("[app\nnom = 1");
+    assert!(syntaxe.0[0].field.starts_with("naflow.toml"));
+}
+
+#[test]
+fn chemins_hors_du_projet_refuses() {
+    for p in ["/etc/passwd.png", "../icone.png", "assets/../../icone.png", "C:\\icone.png", "assets/icone.jpg", "https://cdn/icone.png"] {
+        let e = erreurs(&app(&format!("icone = '{p}'\n")));
+        assert!(e.concerns("app.icone"), "{p} aurait dû être refusé");
+    }
+}
+
+#[test]
+fn schemas_et_domaines() {
+    for s in ["https", "javascript", "Mon-App", "1app", "mon app"] {
+        assert!(erreurs(&app(&format!("[liens]\nschema = \"{s}\"\n"))).concerns("liens.schema"), "{s}");
+    }
+    for d in ["https://exemple.fr", "exemple", "-x.fr", "EXEMPLE.FR", "a..fr"] {
+        assert!(erreurs(&app(&format!("[liens]\ndomaines = [\"{d}\"]\n"))).concerns("liens.domaines"), "{d}");
+    }
+    assert!(erreurs(&app("[liens]\ndomaines = [\"a.fr\", \"a.fr\"]\n")).concerns("liens.domaines"));
+}
+
+#[test]
+fn secrets_refuses_ou_qu_ils_soient() {
+    // Champ dont le nom annonce un secret (même inconnu par ailleurs).
+    let e = erreurs(&app("api_key = \"abc\"\n"));
+    assert_eq!(e.0[0].field, "app.api_key");
+    assert!(e.0[0].message.contains("secure_store"));
+    // Valeurs qui ressemblent à des secrets connus, dans n'importe quel champ.
+    for secret in [
+        "ghp_0123456789abcdefghijABCDEFGHIJ012345",
+        "github_pat_11AAAAAAA0123456789_abcdefghijklmnop",
+        "sk_live_0123456789abcdef",
+        "AKIAIOSFODNN7EXAMPLE",
+        "AIzaSyA-0123456789abcdefghijklmnopqrstu",
+        "-----BEGIN RSA PRIVATE KEY-----\nMIIE...",
+    ] {
+        let toml = app(&format!("[modules]\ncamera = {{ raison = '''{secret}''' }}\n"));
+        let e = erreurs(&toml);
+        assert!(e.concerns("modules.camera.raison"), "{secret} non détecté : {e}");
+    }
+}
+
+#[test]
+fn coque_web() {
+    let c = AppConfig::from_toml(&app("[web]\nurl = \"https://monsite.fr/app/\"\nperimetre = \"/\"\n")).unwrap();
+    assert_eq!(c.web().unwrap().scope().as_str(), "https://monsite.fr/");
+    assert!(c.android_permissions().contains("android.permission.INTERNET"));
+    assert!(!c.uses_cleartext_traffic());
+
+    // http:// public : refusé (règle de naflow-web).
+    let e = erreurs(&app("[web]\nurl = \"http://monsite.fr/\"\n"));
+    assert!(e.concerns("web"), "{e}");
+    // http:// local (développement) : accepté, et seul cas où le trafic clair est permis.
+    let dev = AppConfig::from_toml(&app("[web]\nurl = \"http://10.0.2.2:3000/\"\n")).unwrap();
+    assert!(dev.uses_cleartext_traffic());
+    let meta: toml::Table = toml::from_str(&dev.cargo_apk_metadata()).unwrap();
+    assert_eq!(
+        meta["package"]["metadata"]["android"]["application"]["uses_cleartext_traffic"].as_bool(),
+        Some(true)
+    );
+}
+
+#[test]
+fn reglages_android_bornes() {
+    assert!(erreurs(&app("[android]\nsdk_min = 19\n")).concerns("android.sdk_min"));
+    assert!(erreurs(&app("[android]\nsdk_cible = 20\n")).concerns("android.sdk_cible"));
+    assert!(erreurs(&app("[android]\nsdk_min = 30\nsdk_cible = 29\n")).concerns("android.sdk_cible"));
+}
+
+#[test]
+fn fichier_illisible_ou_trop_gros() {
+    let e = AppConfig::load("/chemin/qui/n/existe/pas/naflow.toml").unwrap_err();
+    assert!(e.0[0].message.contains("illisible"));
+    let dir = std::env::temp_dir().join(format!("naflow-config-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let gros = dir.join("naflow.toml");
+    std::fs::write(&gros, "#".repeat(MAX_FILE_SIZE as usize + 1)).unwrap();
+    assert!(AppConfig::load(&gros).unwrap_err().0[0].message.contains("trop gros"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// La démo a son `naflow.toml` : sa configuration Android générée doit correspondre à
+/// ce que son `Cargo.toml` déclare (pas de dérive entre les deux).
+#[test]
+fn naflow_toml_de_la_demo_coherent_avec_son_cargo_toml() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo");
+    let config = AppConfig::load(root.join("naflow.toml")).unwrap_or_else(|e| panic!("{e}"));
+    let cargo: toml::Table =
+        toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
+    let generated: toml::Table = toml::from_str(&config.cargo_apk_metadata()).unwrap();
+    assert_eq!(
+        cargo["package"]["version"].as_table().and_then(|t| t.get("workspace")).and_then(|v| v.as_bool()),
+        Some(true)
+    );
+    // Toutes les valeurs générées doivent figurer à l'identique dans Cargo.toml.
+    fn subset(path: &str, generated: &toml::Value, actual: Option<&toml::Value>) {
+        let actual = actual.unwrap_or_else(|| panic!("{path} manque dans examples/demo/Cargo.toml"));
+        match generated {
+            toml::Value::Table(t) => {
+                for (k, v) in t {
+                    subset(&format!("{path}.{k}"), v, actual.get(k));
+                }
+            }
+            other => assert_eq!(other, actual, "{path} diffère entre naflow.toml et Cargo.toml"),
+        }
+    }
+    subset(
+        "package.metadata.android",
+        &generated["package"]["metadata"]["android"],
+        cargo["package"].get("metadata").and_then(|m| m.get("android")),
+    );
+    // Et la version de naflow.toml est celle du workspace.
+    let workspace: toml::Table = toml::from_str(
+        &std::fs::read_to_string(root.join("../../Cargo.toml")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        workspace["workspace"]["package"]["version"].as_str(),
+        Some(config.version().to_string().as_str()),
+        "la version de examples/demo/naflow.toml doit suivre celle du workspace"
+    );
+}

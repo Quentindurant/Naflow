@@ -1,0 +1,13 @@
+# Configuration de l'app de démonstration (voir la RFC 0005 et la crate naflow-config).
+# La section [package.metadata.android] de Cargo.toml doit lui correspondre : un test le
+# vérifie (naflow-config, naflow_toml_de_la_demo_coherent_avec_son_cargo_toml).
+
+[app]
+nom = "Naflow Démo"
+identifiant = "dev.naflow.demo"
+version = "0.1.0"          # suit la version du workspace (scripts/release.sh la met à jour)
+orientation = "auto"
+
+[android]
+sdk_min = 26
+sdk_cible = 34
