@@ -1129,6 +1129,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "naflow-core",
+ "naflow-modules",
  "naflow-reactive",
  "naflow-render",
  "naflow-shell",
@@ -1161,6 +1162,16 @@ name = "naflow-demo"
 version = "0.1.0"
 dependencies = [
  "naflow",
+]
+
+[[package]]
+name = "naflow-modules"
+version = "0.1.0"
+dependencies = [
+ "android_system_properties",
+ "naflow-config",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]

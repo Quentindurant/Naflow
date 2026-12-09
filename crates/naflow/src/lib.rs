@@ -34,6 +34,8 @@ pub mod headless;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub use naflow_core as core;
+/// Fonctionnalités natives (équivalents des `expo-*`) : `device`, `application`, `permissions`…
+pub use naflow_modules as modules;
 pub use naflow_reactive as reactive;
 pub use naflow_render as render;
 pub use naflow_shell as shell;
@@ -99,6 +101,7 @@ macro_rules! main {
         /// Point d'entrée desktop / iOS.
         #[cfg(not(target_os = "android"))]
         pub fn start() {
+            $crate::register_build_info!();
             $crate::run($crate::Config { title: $title.into(), ..Default::default() }, $app);
         }
 
@@ -110,7 +113,19 @@ macro_rules! main {
         #[cfg(target_os = "android")]
         #[no_mangle]
         fn android_main(app: $crate::AndroidApp) {
+            $crate::register_build_info!();
             $crate::run_android(app, $crate::Config { title: $title.into(), ..Default::default() }, $app);
         }
+    };
+}
+
+/// Enregistre la version du `Cargo.toml` de l'app pour `naflow::modules::application::info()`
+/// (appelé par [`main!`] ; utile seulement si tu écris tes propres points d'entrée).
+#[macro_export]
+macro_rules! register_build_info {
+    () => {
+        $crate::modules::application::register_build_info(
+            $crate::modules::application::AppInfo::new().with_version(env!("CARGO_PKG_VERSION")),
+        )
     };
 }

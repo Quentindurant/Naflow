@@ -1,0 +1,137 @@
+//! Backend simulé : des tests déterministes, sans téléphone.
+//!
+//! ```
+//! use naflow_modules::{mock::MockBackend, permissions, Permission, PermissionStatus};
+//!
+//! let simule = MockBackend::new();
+//! simule.answer_requests_with(Permission::Camera, PermissionStatus::Denied);
+//! let _garde = simule.install();
+//!
+//! permissions::request(Permission::Camera, |r| assert_eq!(r, Ok(PermissionStatus::Denied)));
+//! assert_eq!(simule.requests(), vec![Permission::Camera]); // la fenêtre a été « affichée »
+//! ```
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use crate::permissions::Callback;
+use crate::{AppInfo, Backend, BackendGuard, DeviceInfo, Permission, PermissionStatus, Platform, Result};
+
+/// Un téléphone simulé, entièrement réglable. Les clones partagent le même état : garde
+/// un clone pour inspecter ce que le code testé a fait.
+#[derive(Clone)]
+pub struct MockBackend {
+    state: Arc<Mutex<State>>,
+}
+
+struct State {
+    device: DeviceInfo,
+    app: AppInfo,
+    permissions: HashMap<Permission, PermissionStatus>,
+    answers: HashMap<Permission, PermissionStatus>,
+    requests: Vec<Permission>,
+}
+
+impl Default for MockBackend {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl MockBackend {
+    /// Un émulateur Android 14 (API 34) avec une app `dev.naflow.test` 1.0.0 ; toutes les
+    /// permissions sont « jamais demandées » et l'utilisateur simulé les accorde.
+    pub fn new() -> Self {
+        let mut device = DeviceInfo::new(Platform::Android);
+        device.os_version = Some("14".into());
+        device.android_api_level = Some(34);
+        device.manufacturer = Some("Naflow".into());
+        device.model = Some("Téléphone simulé".into());
+        device.arch = "aarch64";
+        device.is_emulator = Some(true);
+        let app = AppInfo::new().with_id("dev.naflow.test").with_name("Test").with_version("1.0.0").with_build("1");
+        MockBackend {
+            state: Arc::new(Mutex::new(State {
+                device,
+                app,
+                permissions: HashMap::new(),
+                answers: HashMap::new(),
+                requests: Vec::new(),
+            })),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Remplace la fiche de l'appareil.
+    pub fn with_device(self, device: DeviceInfo) -> Self {
+        self.state().device = device;
+        self
+    }
+
+    /// Remplace la fiche de l'application.
+    pub fn with_app(self, app: AppInfo) -> Self {
+        self.state().app = app;
+        self
+    }
+
+    /// Fixe l'état actuel d'une permission.
+    pub fn set_permission(&self, permission: Permission, status: PermissionStatus) {
+        self.state().permissions.insert(permission, status);
+    }
+
+    /// Ce que l'utilisateur simulé répond quand la fenêtre de demande s'affiche
+    /// (par défaut : [`PermissionStatus::Granted`]).
+    pub fn answer_requests_with(&self, permission: Permission, answer: PermissionStatus) {
+        self.state().answers.insert(permission, answer);
+    }
+
+    /// Les permissions pour lesquelles une fenêtre de demande s'est affichée, dans l'ordre.
+    pub fn requests(&self) -> Vec<Permission> {
+        self.state().requests.clone()
+    }
+
+    /// Installe ce téléphone simulé pour le thread courant, jusqu'à la destruction du garde.
+    #[must_use = "le backend simulé est retiré dès que le garde est détruit"]
+    pub fn install(&self) -> BackendGuard {
+        crate::set_thread_backend(Arc::new(self.clone()))
+    }
+}
+
+impl Backend for MockBackend {
+    fn name(&self) -> &str {
+        "simulé"
+    }
+
+    fn device(&self) -> DeviceInfo {
+        self.state().device.clone()
+    }
+
+    fn application(&self) -> AppInfo {
+        self.state().app.clone()
+    }
+
+    fn permission_status(&self, permission: Permission) -> Result<PermissionStatus> {
+        Ok(self.state().permissions.get(&permission).copied().unwrap_or(PermissionStatus::Undetermined))
+    }
+
+    fn request_permission(&self, permission: Permission, done: Callback) {
+        let status = {
+            let mut state = self.state();
+            let current = state.permissions.get(&permission).copied().unwrap_or(PermissionStatus::Undetermined);
+            if current.can_ask_again() {
+                // Comme sur un vrai téléphone : la fenêtre s'affiche, l'utilisateur répond.
+                state.requests.push(permission);
+                let answer = state.answers.get(&permission).copied().unwrap_or(PermissionStatus::Granted);
+                state.permissions.insert(permission, answer);
+                answer
+            } else {
+                current
+            }
+        };
+        // Verrou relâché : le rappel peut rappeler le backend sans interblocage.
+        done(Ok(status));
+    }
+}
