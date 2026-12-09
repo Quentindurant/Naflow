@@ -33,6 +33,7 @@
 //! chemin **commence par** celui du périmètre. Comme dans le standard, c'est une
 //! comparaison de chaînes : le périmètre `/app` contient aussi `/application` ; terminez-le
 //! par `/` pour l'éviter. Par défaut, le périmètre est le « dossier » de l'URL de départ.
+#![forbid(unsafe_code)]
 
 use std::fmt;
 
@@ -65,6 +66,13 @@ pub enum ConfigError {
         /// L'URL fournie.
         url: String,
     },
+    /// `http://` (non chiffré) n'est accepté que pour le développement local : `localhost`,
+    /// `*.localhost`, `*.local`, adresses de bouclage ou de réseau privé (dont `10.0.2.2`,
+    /// l'ordinateur vu depuis l'émulateur Android). En production, utilisez `https://`.
+    InsecureUrl {
+        /// L'URL fournie.
+        url: String,
+    },
     /// L'URL de départ doit être dans le périmètre, sinon l'app s'ouvrirait sur une page
     /// qu'elle enverrait aussitôt au navigateur.
     StartUrlOutOfScope {
@@ -84,6 +92,10 @@ impl fmt::Display for ConfigError {
             ConfigError::UnsupportedScheme { url } => {
                 write!(f, "« {url} » doit commencer par http:// ou https://")
             }
+            ConfigError::InsecureUrl { url } => write!(
+                f,
+                "« {url} » n'est pas chiffrée : utilisez https:// (http:// est réservé au développement local)"
+            ),
             ConfigError::StartUrlOutOfScope { start_url, scope } => write!(
                 f,
                 "l'URL de départ « {start_url} » n'est pas dans le périmètre « {scope} »"
@@ -208,7 +220,26 @@ fn parse_http(input: &str, base: Option<&Url>) -> Result<Url, ConfigError> {
             url: input.to_string(),
         });
     }
+    if url.scheme() == "http" && !is_local_dev_host(&url) {
+        return Err(ConfigError::InsecureUrl {
+            url: input.to_string(),
+        });
+    }
     Ok(url)
+}
+
+/// `true` pour un hôte de développement local, le seul cas où `http://` est accepté.
+fn is_local_dev_host(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(d)) => {
+            let d = d.trim_end_matches('.');
+            d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local")
+        }
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        // Bouclage (::1) ou adresse locale unique (fc00::/7).
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || (ip.segments()[0] & 0xfe00) == 0xfc00,
+        None => false,
+    }
 }
 
 /// Périmètre par défaut du Web App Manifest : l'URL de départ privée de son dernier
@@ -347,6 +378,37 @@ mod tests {
             sans_barre.decide("https://monsite.fr/blog"),
             Navigation::External
         );
+    }
+
+    #[test]
+    fn http_reserve_au_developpement_local() {
+        for url in [
+            "http://monsite.fr/",
+            "http://8.8.8.8/",
+            "http://monsite.fr.localhost.evil.com/",
+            "http://[2001:db8::1]/",
+        ] {
+            assert!(
+                matches!(WebShell::new(url), Err(ConfigError::InsecureUrl { .. })),
+                "{url} devrait être refusée"
+            );
+        }
+        for url in [
+            "http://localhost:3000/",
+            "http://app.localhost/",
+            "http://mon-mac.local:8080/",
+            "http://127.0.0.1:5173/",
+            "http://10.0.2.2:3000/",
+            "http://192.168.1.20:3000/",
+            "http://[::1]:3000/",
+        ] {
+            assert!(WebShell::new(url).is_ok(), "{url} devrait être acceptée");
+        }
+        // Un périmètre en http:// sur un site public est refusé lui aussi.
+        assert!(matches!(
+            WebShell::new("http://localhost/").unwrap().with_scope("http://monsite.fr/"),
+            Err(ConfigError::InsecureUrl { .. })
+        ));
     }
 
     #[test]

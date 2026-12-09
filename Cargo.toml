@@ -10,11 +10,11 @@ repository = "https://github.com/Quentindurant/Naflow"
 rust-version = "1.97"
 
 [workspace.dependencies]
-naflow-reactive = { path = "crates/naflow-reactive" }
-naflow-core = { path = "crates/naflow-core" }
-naflow-render = { path = "crates/naflow-render" }
-naflow-shell = { path = "crates/naflow-shell" }
-naflow = { path = "crates/naflow" }
+naflow-reactive = { path = "crates/naflow-reactive", version = "0.1.0" }
+naflow-core = { path = "crates/naflow-core", version = "0.1.0" }
+naflow-render = { path = "crates/naflow-render", version = "0.1.0" }
+naflow-shell = { path = "crates/naflow-shell", version = "0.1.0" }
+naflow = { path = "crates/naflow", version = "0.1.0" }
 wgpu = "31"
 winit = "0.30"
 taffy = "0.16"

@@ -1,0 +1,44 @@
+# Règles de sécurité et de licences des dépendances, vérifiées en CI par cargo-deny
+# (job « Sécurité ») et en local par :  cargo deny check
+# Voir SECURITY.md.
+
+[graph]
+all-features = true
+
+[advisories]
+# Base RustSec : toute faille connue fait échouer la CI.
+# Exception documentée (pas de faille, mais une dépendance qui n'est plus maintenue) :
+ignore = [
+  # ttf-parser n'est plus maintenu ; il arrive par cosmic-text/fontdb (texte). Pas de
+  # remplaçant publié à ce jour : à retirer dès que cosmic-text en change (backlog B-060).
+  { id = "RUSTSEC-2026-0192", reason = "dépendance transitive de cosmic-text, sans remplaçant publié" },
+]
+
+[licenses]
+# Licences compatibles avec la double licence MIT OR Apache-2.0 de Naflow.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "0BSD",
+  "Unicode-3.0",
+  "Unlicense",
+  "BSL-1.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Plusieurs versions d'une même crate : signalé, pas bloquant (fréquent avec wgpu/winit).
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# Uniquement crates.io : pas de dépendance tirée d'un dépôt git ou d'un registre inconnu.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

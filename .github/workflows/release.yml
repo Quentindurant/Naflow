@@ -1,73 +1,116 @@
-# Release : un tag vX.Y.Z poussé => tests, APK, release GitHub avec les notes du CHANGELOG.
+# Release : construit et publie une version vX.Y.Z (tests, APK signé, release GitHub avec
+# les notes du CHANGELOG).
+#
+# Déclenchée par :
+# - le bouton « Publier une version » (workflow publier.yml), le plus simple ;
+# - ou un tag vX.Y.Z poussé à la main.
+#
+# Sécurité : la compilation (qui exécute le code des dépendances) tourne avec un jeton en
+# lecture seule et sans cache partagé ; seul le petit job final, qui ne compile rien,
+# a le droit d'écrire (créer la release). Les secrets de signature ne sont visibles que de
+# l'étape qui signe.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag à publier (vX.Y.Z), déjà poussé"
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  release:
+  construire:
+    name: Construire ${{ inputs.tag || github.ref_name }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
           targets: aarch64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      # Pas de rust-cache ici : une release ne doit pas dépendre d'un cache partagé.
 
       - name: Le tag correspond à la version de Cargo.toml
         run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Tag invalide : $TAG"; exit 1; }
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          test "v$V" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} ≠ version v$V"; exit 1; }
+          test "v$V" = "$TAG" || { echo "::error::Tag $TAG ≠ version v$V de Cargo.toml"; exit 1; }
 
       - name: Tests
         run: |
           sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
           cargo test --workspace --release
 
-      - name: Clé de signature Android
+      - name: APK (signé)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          cargo install cargo-apk --version 0.10.0 --locked
           if [ -n "$KEYSTORE_B64" ]; then
+            umask 077
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "CARGO_APK_RELEASE_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-            echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "SIGNATURE_NOTE=Signé avec la clé de publication." >> "$GITHUB_ENV"
+            export CARGO_APK_RELEASE_KEYSTORE="$RUNNER_TEMP/release.keystore"
+            export CARGO_APK_RELEASE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+            echo "Signé avec la clé de publication." > signature.txt
           else
-            echo "SIGNATURE_NOTE=⚠️ Signé avec une clé de développement jetable (secrets ANDROID_KEYSTORE_* absents)." >> "$GITHUB_ENV"
+            echo "⚠️ Signé avec une clé de développement jetable (secrets ANDROID_KEYSTORE_* absents) : ne pas publier sur un store." > signature.txt
           fi
-
-      - name: APK
-        run: |
-          cargo install cargo-apk --locked
           scripts/build-android.sh
-          cp target/release/apk/naflow-demo.apk "naflow-demo-${GITHUB_REF_NAME}.apk"
-          sha256sum "naflow-demo-${GITHUB_REF_NAME}.apk" > "naflow-demo-${GITHUB_REF_NAME}.apk.sha256"
+          rm -f "$RUNNER_TEMP/release.keystore"
+          mkdir -p dist
+          cp target/release/apk/naflow-demo.apk "dist/naflow-demo-$TAG.apk"
+          (cd dist && sha256sum "naflow-demo-$TAG.apk" > "naflow-demo-$TAG.apk.sha256")
 
       - name: Notes de version (extraites du CHANGELOG)
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           awk -v v="$V" '
             $0 ~ "^## \\[" v "\\]" {on=1; next}
             on && /^## \[/ {exit}
             on {print}
-          ' CHANGELOG.md > notes.md
-          printf '\n---\n%s\n\nCommit : %s\n' "$SIGNATURE_NOTE" "$GITHUB_SHA" >> notes.md
-          cat notes.md
+          ' CHANGELOG.md > dist/notes.md
+          printf '\n---\n%s\n\nCommit : %s\n' "$(cat signature.txt)" "$(git rev-parse HEAD)" >> dist/notes.md
+          cat dist/notes.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Naflow ${{ github.ref_name }}
-          body_path: notes.md
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  publier:
+    name: Publier la release GitHub
+    needs: construire
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: dist
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Naflow ${{ env.TAG }}
+          body_path: dist/notes.md
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: |
-            naflow-demo-${{ github.ref_name }}.apk
-            naflow-demo-${{ github.ref_name }}.apk.sha256
+            dist/*.apk
+            dist/*.apk.sha256

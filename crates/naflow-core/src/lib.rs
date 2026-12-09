@@ -2,6 +2,7 @@
 //!
 //! Le cœur indépendant de la plateforme : arbre de widgets retenu, layout flexbox
 //! (taffy), texte (cosmic-text), gestes, animations et production de la scène GPU.
+#![forbid(unsafe_code)]
 
 pub mod anim;
 pub mod app;

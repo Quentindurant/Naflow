@@ -1,0 +1,107 @@
+# Publier une version en un clic, depuis GitHub (onglet Actions → « Publier une version »
+# → Run workflow), y compris depuis l'app GitHub sur téléphone.
+#
+# 1. vérifie : tests de main ;
+# 2. prépare : version dans Cargo.toml, section datée du CHANGELOG, commit
+#    « chore(release): vX.Y.Z » sur main et tag vX.Y.Z (scripts/release.sh) ;
+#    si la version demandée est déjà celle de Cargo.toml et que son commit de release
+#    existe sans tag (cas de v0.1.0), il pose seulement le tag manquant ;
+# 3. publie : APK signé et release GitHub (workflow release.yml).
+#
+# Réservé au propriétaire : seul un humain avec le droit d'écriture lance ce workflow.
+# L'agent autonome ne le déclenche jamais (voir docs/agent/README.md).
+name: Publier une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier, SemVer sans « v » (ex. 0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verifier:
+    name: Vérifier main (tests)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          persist-credentials: false
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - name: Tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          cargo test --workspace --release
+
+  preparer:
+    name: Préparer v${{ inputs.version }} (commit + tag)
+    needs: verifier
+    runs-on: ubuntu-24.04
+    # Ce job écrit dans le dépôt : il ne compile rien (les tests ont tourné en lecture seule).
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.verifier.outputs.sha }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - id: tag
+        name: Version, CHANGELOG, commit et tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+            || { echo "::error::« $VERSION » n'est pas une version SemVer (ex. 0.2.0)"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Le tag v$VERSION existe déjà"; exit 1
+          fi
+          CUR=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$VERSION" = "$CUR" ]; then
+            SHA=$(git log --format=%H -n 1 --fixed-strings --grep="chore(release): v$VERSION" HEAD)
+            [ -n "$SHA" ] || { echo "::error::v$VERSION est la version actuelle mais son commit de release est introuvable"; exit 1; }
+            git tag -a "v$VERSION" -m "Naflow v$VERSION" "$SHA"
+          else
+            NAFLOW_SKIP_TESTS=1 scripts/release.sh "$VERSION"
+            git push origin HEAD:refs/heads/main
+          fi
+          git push origin "refs/tags/v$VERSION"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "### ✅ v$VERSION taguée, construction de la release…" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Construire et publier
+    needs: preparer
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.preparer.outputs.tag }}
+    secrets: inherit

@@ -6,6 +6,7 @@
 //!
 //! La boucle est **pilotée par les événements** : sans animation ni interaction,
 //! l'application ne dessine rien et ne consomme pas de batterie.
+#![forbid(unsafe_code)]
 
 use naflow_core::app::App;
 use naflow_core::event::{Event, Key, PointerKind};

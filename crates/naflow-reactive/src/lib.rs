@@ -14,6 +14,7 @@
 //! pas de ramasse-miettes.
 //!
 //! Le runtime est mono-thread (thread UI), comme sur iOS et Android.
+#![forbid(unsafe_code)]
 
 use slotmap::{new_key_type, SlotMap};
 use std::any::Any;

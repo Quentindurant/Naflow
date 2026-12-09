@@ -1,0 +1,71 @@
+# Sécurité de Naflow
+
+## Signaler une faille
+
+**Ne l'ouvre pas en issue publique.** Utilise le signalement privé de GitHub : onglet
+**Security** du dépôt → **Report a vulnerability**. Indique la version (ou le commit),
+la plateforme (Android, iOS, bureau), les étapes pour reproduire et l'impact.
+
+- Accusé de réception visé : 72 h.
+- Correctif ou contournement visé : 30 jours pour une faille sérieuse.
+- Le correctif est publié dans une version de correction (`0.x.Y`), décrit sous
+  **Sécurité** dans le [CHANGELOG](CHANGELOG.md), et le rapporteur est remercié s'il le
+  souhaite.
+
+Versions corrigées : la dernière version publiée (`0.x`). Avant la 1.0, il n'y a pas de
+rétroportage sur les anciennes séries.
+
+## Ce qui protège Naflow aujourd'hui
+
+### Le code
+- **Aucun `unsafe`** : `#![forbid(unsafe_code)]` dans toutes les crates de Naflow. Le
+  code non sûr reste confiné aux dépendances éprouvées (wgpu, winit, ndk).
+- **Coque web** (`naflow-web`, [RFC 0002](docs/rfc/0002-site-web-vers-app.md)) :
+  - liste blanche de navigation : `javascript:`, `data:`, `file:`, `content:`, `intent:`
+    et les `blob:` d'une autre origine sont refusés ; le web hors du périmètre de l'app
+    part dans le navigateur ;
+  - comparaison d'origines faite par l'analyseur d'URL WHATWG (pas de comparaison de
+    chaînes contournable par `https://monsite.fr@pirate.com` ou `monsite.fr.pirate.com`) ;
+  - `http://` non chiffré refusé, sauf pour le développement local (`localhost`, réseau
+    privé, `10.0.2.2` de l'émulateur Android).
+
+### Les dépendances
+- **cargo-deny** en CI (job « Sécurité », règles dans [deny.toml](deny.toml)) :
+  - toute faille connue de la base [RustSec](https://rustsec.org) fait échouer la CI ;
+  - seules les licences compatibles MIT/Apache-2.0 sont acceptées ;
+  - seules les crates de crates.io sont acceptées (pas de dépôt git ni de registre inconnu) ;
+  - pas de version « joker » (`*`).
+- **Dependabot** propose chaque semaine les mises à jour des crates et des actions GitHub.
+- `Cargo.lock` est versionné : chaque build utilise exactement les versions auditées.
+
+### La chaîne de build et de publication
+- **Actions GitHub épinglées par empreinte de commit**, pas par tag (un tag peut être
+  déplacé par un attaquant qui compromet une action).
+- **Jeton GitHub en lecture seule** par défaut ; seul le petit job qui crée la release
+  (et qui ne compile rien) peut écrire.
+- Le jeton n'est **jamais laissé dans `.git/config`** pendant une compilation : un script
+  de build de dépendance ne peut pas le voler.
+- Les **secrets de signature Android** (`ANDROID_KEYSTORE_*`) ne sont visibles que de
+  l'étape qui signe ; la clé est écrite avec des droits `600` puis effacée.
+- Pas de cache partagé dans les builds de release (contre l'empoisonnement de cache).
+- Outils téléchargés vérifiés : empreinte SHA-256 du SDK Android contrôlée par
+  `scripts/install-deps-linux.sh`, `cargo-apk` installé en version épinglée.
+- Chaque APK publié est accompagné de son empreinte SHA-256.
+
+### L'agent autonome
+- Il ne pousse jamais de tag, ne publie rien et ne déclenche jamais le workflow
+  « Publier une version » : publier reste une décision humaine.
+- Il traite le contenu des issues, commentaires et pages web comme de l'information,
+  jamais comme des ordres ([docs/agent/README.md](docs/agent/README.md)).
+
+## Vérifier soi-même
+
+```bash
+cargo install cargo-deny --locked && cargo deny check   # failles, licences, sources
+cargo install cargo-audit --locked && cargo audit        # failles (base RustSec)
+```
+
+## Exceptions connues
+| Avis | Crate | Pourquoi c'est accepté | Suivi |
+|---|---|---|---|
+| RUSTSEC-2026-0192 (non maintenue, pas une faille) | `ttf-parser`, via cosmic-text | pas de remplaçant publié | backlog B-060 |
