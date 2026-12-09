@@ -51,6 +51,17 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Coque web : politique de navigation (périmètre, liens externes, schémas refusés) | ✅ | 7 tests unitaires + doctest `naflow-web` (logique seule : la WebView Android/iOS n'existe pas encore) |
 | Accessibilité, multi-touch, safe area | ❌ | [roadmap.md](roadmap.md) |
 
+## Depuis v0.1.0 (non publié)
+
+| Fonctionnalité | État | Preuve |
+|---|---|---|
+| `naflow.toml` : lecture, validation, erreurs en français, métadonnées Android et `Info.plist` | ✅ | 22 tests `naflow-config` (dont la cohérence avec `examples/demo`) |
+| Modules natifs : socle, backend simulé, permissions typées | ✅ | 18 tests + 6 doctests `naflow-modules`, 2 tests `naflow` |
+| Modules `device` et `application` sur le bureau (Linux) | ✅ | `backend_natif_du_bureau`, `version_enregistree_a_la_compilation` |
+| Modules `device` et `application` sur Android (propriétés système, nom du processus) | 🟡 | `cargo check` ARM64 et ARMv7 ; non testé sur appareil |
+| Modules `device` et `application` sur iOS (Foundation) | 🟡 | `cargo check` appareil et simulateur ; non testé sur appareil |
+| Demande de permissions sur Android / iOS | ❌ | B-098 (Android), avec chaque module (iOS) |
+
 ## Comment mettre à jour ce document
 
 À chaque release : relancer `cargo test --workspace --release`, le bench et les

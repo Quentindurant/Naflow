@@ -68,7 +68,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 ## 0.8.0 — Expérience de développement
 - [ ] Hot reload, inspecteur d'interface
 - [ ] Peinture incrémentale (performance)
-- [ ] Modules natifs : caméra, fichiers, pont Kotlin/Swift pour les modules tiers
+- [ ] Modules natifs : caméra, fichiers, pont Kotlin/Swift pour les modules tiers (socle `naflow-modules`, `device`, `application` et permissions typées : fait)
 - [ ] `naflow-ffi` : API C stable + liaisons Kotlin, Swift, Python générées (RFC 0004 P4, RFC 0005 P3)
 
 ## 0.9.0 — Tout le reste d'Expo, tous les langages

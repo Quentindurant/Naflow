@@ -32,6 +32,8 @@ Chaque crate ne dépend que des couches situées en dessous d'elle.
 | `naflow-shell` | Relie l'app au système (fenêtre, surface GPU, entrées) | `lib.rs` |
 | `naflow` | API publique et outils de test | `lib.rs`, `headless.rs` |
 | `naflow-web` | Coque web ([RFC 0002](rfc/0002-site-web-vers-app.md)) : configuration et politique de navigation (dans l'app, navigateur ou refus), indépendantes de la plateforme | `lib.rs` |
+| `naflow-config` | Lecture et validation de `naflow.toml` ([guide](guide/naflow-toml.md)) ; génère les métadonnées Android et le `Info.plist` | `lib.rs`, `module.rs` |
+| `naflow-modules` | Fonctionnalités natives façon `expo-*` ([guide](guide/modules.md)) : un trait `Backend`, des backends Android, iOS, bureau et simulé | `lib.rs`, `platform/`, `mock.rs` |
 
 ## Le cycle de vie d'une mise à jour
 

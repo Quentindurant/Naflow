@@ -1,0 +1,84 @@
+# Les modules natifs (`naflow::modules`)
+
+Les fonctionnalités du téléphone, l'équivalent des paquets `expo-*` d'Expo
+([RFC 0005](../rfc/0005-parite-expo-et-au-dela.md)) : une API Rust par fonctionnalité,
+la même sur Android, iOS et le bureau, avec un **téléphone simulé** pour les tests.
+
+```rust
+use naflow::modules::{application, device, permissions, Permission};
+
+let appareil = device::info();
+println!("{} sous {} {}", appareil.display_name(), appareil.platform.name(),
+         appareil.os_version.as_deref().unwrap_or("?"));
+
+let app = application::info();
+println!("{} version {}", app.id.as_deref().unwrap_or("?"), app.version.as_deref().unwrap_or("?"));
+
+permissions::request(Permission::Camera, |reponse| {
+    if matches!(reponse, Ok(statut) if statut.is_granted()) {
+        // ouvrir la caméra
+    }
+});
+```
+
+## Disponibles
+
+| Module | Équivalent Expo | Ce qu'il donne | Android | iOS | Bureau |
+|---|---|---|---|---|---|
+| `device` | `expo-device` | système, version, niveau d'API Android, fabricant, modèle, architecture, émulateur ou non | ✅ propriétés système | ✅ version, fabricant, simulateur ; modèle : simulateur seulement pour l'instant | ✅ (Linux : distribution, machine) |
+| `application` | `expo-application` | identifiant, nom affiché, version, build | identifiant (nom du processus) + version du `Cargo.toml` | ✅ `Info.plist` | version du `Cargo.toml` |
+| `permissions` | `expo-*` (`requestPermissionsAsync`) | état et demande, résultat typé | ⏳ (B-098) | ⏳ avec chaque module | accordées (Linux, Windows) |
+
+Les autres modules (presse-papiers, haptique, stockage, position, caméra,
+notifications…) suivent : voir le [backlog](../agent/BACKLOG.md), section « Parité Expo ».
+
+## Permissions
+
+Une permission se demande **au moment où l'on en a besoin**, et la réponse est typée :
+
+| `PermissionStatus` | Signification | `can_ask_again()` |
+|---|---|---|
+| `Undetermined` | jamais demandée : la demande affichera la fenêtre du système | oui |
+| `Granted` | accordée | non (inutile) |
+| `Denied` | refusée, on peut redemander | oui |
+| `DeniedForever` | refusée définitivement : seul l'utilisateur peut la réactiver dans les réglages | non |
+
+La réponse arrive dans une fonction de rappel, **sur le thread de l'interface** : on peut y
+modifier des signaux directement. Pour qu'une permission puisse être demandée, le module
+correspondant doit être listé dans [`naflow.toml`](naflow-toml.md) : c'est ce qui l'ajoute
+au manifeste Android et au `Info.plist` (avec la phrase d'explication obligatoire sur iOS).
+
+## Tester sans téléphone
+
+Chaque test installe son propre téléphone simulé ; il n'agit que sur le thread du test et
+disparaît à la fin du bloc :
+
+```rust
+use naflow::modules::{device, mock::MockBackend, permissions, Permission, PermissionStatus, Platform};
+
+#[test]
+fn ecran_camera_refusee() {
+    let telephone = MockBackend::new();               // Android 14, émulateur
+    telephone.answer_requests_with(Permission::Camera, PermissionStatus::DeniedForever);
+    let _garde = telephone.install();
+
+    assert_eq!(device::platform(), Platform::Android);
+    permissions::request(Permission::Camera, |r| assert_eq!(r, Ok(PermissionStatus::DeniedForever)));
+    assert_eq!(telephone.requests(), vec![Permission::Camera]); // la fenêtre s'est affichée une fois
+}
+```
+
+`MockBackend::with_device(...)` et `with_app(...)` simulent un autre appareil (un iPhone,
+une vieille version d'Android…).
+
+## Écrire un module
+
+1. Ajoute les méthodes du module au trait `Backend` (crate `naflow-modules`), avec une
+   implémentation par défaut qui renvoie `Error::Unsupported` : aucun backend existant ne casse.
+2. Implémente-les dans le backend simulé (`mock.rs`) et teste le module avec lui.
+3. Implémente-les pour Android, iOS et le bureau (`src/platform/`). Le socle ne contient
+   **aucun code `unsafe`** ; si un module en a besoin (JNI), il reste isolé, commenté
+   (`// SAFETY:`) et revu.
+4. Déclare ses permissions dans `naflow-config` (`module.rs`) : un test vérifie que les
+   deux listes concordent.
+5. Mets à jour ce guide et [verification.md](../verification.md) (compile seulement ≠ testé sur appareil).

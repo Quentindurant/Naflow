@@ -18,9 +18,9 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004b | WebView Android plein écran pilotée depuis la NativeActivity + **ADR** (JNI pur / petite classe Java compilée en dex sans Gradle / `wry`) ; `shouldOverrideUrlLoading` branché sur `WebShell::decide` | Cœur de la coque | APK construit ; ADR ; [verification.md](../verification.md) à jour (non testé sur appareil) | M | B-004a |
 | B-004c | Bouton retour (historique de la WebView, puis fermeture), ouverture des liens `External` par un Intent `ACTION_VIEW`, écran de lancement aux couleurs du site | Comportement attendu d'une app | APK construit ; logique de décision testée en Rust | M | B-004b |
 | B-004d | Exemple `examples/web-shell` + job CI qui construit son APK | Ne jamais casser la coque | Job CI vert, APK en artefact | S | B-004b |
-| B-072 | Socle `naflow-modules` (RFC 0005) : forme commune des modules (backend Android JNI / iOS objc2 / bureau / simulé pour les tests), permissions typées ; premiers modules `device` et `application` | Toutes les fonctionnalités natives d'Expo reposent dessus | API + tests avec le backend simulé ; compile pour Android et iOS ; verification.md | M | — |
 | B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
+| B-073 | Modules `clipboard`, `haptics` (remplace B-032), `linking` (ouvrir une URL, lire le lien profond de lancement), `keep_awake` | Les plus demandés, faciles | API + backend simulé testé ; compile Android/iOS | M | B-072 |
 
 ## ⏭️ Ensuite : web / TypeScript → mobile (RFC 0002, 0003, 0004)
 
@@ -80,7 +80,6 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
 | B-071 | CLI `naflow` (RFC 0001 + 0005) : `new` (modèles Rust / web), `doctor` (vérifie et installe), `build android`, `run android` (adb) | « Une commande pour tout » | Chaque sous-commande testée (sorties, erreurs) ; doc | L | B-070 |
-| B-073 | Modules `clipboard`, `haptics` (remplace B-032), `linking` (ouvrir une URL, lire le lien profond de lancement), `keep_awake` | Les plus demandés, faciles | API + backend simulé testé ; compile Android/iOS | M | B-072 |
 | B-074 | `storage` (clé-valeur, remplace B-028) et `secure_store` (Android Keystore / iOS Keychain) | Préférences et secrets | Tests simulés ; chiffrement matériel documenté | M | B-072 |
 | B-075 | `file_system` (dossiers app/cache/documents, lecture/écriture, téléchargement) | Fichiers de l'app | Tests sur le backend bureau | S | B-072 |
 | B-076 | `naflow-router` : pile, onglets, modales, transitions, retour, liens profonds typés (remplace B-022) | Toute vraie app a plusieurs écrans | Tests headless de navigation ; démo | L | B-005 |
@@ -100,6 +99,8 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-090 | Inspecteur : arbre de widgets, superposition FPS, journaux de l'appareil dans le terminal | Déboguer vite | Démo + tests | M | B-071 |
 | B-091 | Polices personnalisées et pipeline de ressources (déclarées dans `naflow.toml`) | Identité visuelle | Capture avec police custom | M | B-070 |
 | B-092 | `sharing`, `contacts`, `calendar`, `network` (état de connexion), `battery`, `localization` | Compléter le SDK | API + tests simulés | M | B-072 |
+| B-098 | Permissions Android à l'exécution : `NativeActivity` ne reçoit pas `onRequestPermissionsResult` → petite activité Java/Kotlin ou passage à `GameActivity` (**ADR**), puis `request_permission` du backend Android | Caméra, position, notifications en dépendent | Demande testée sur émulateur ; verification.md | M | B-072, B-004b (même mécanisme Java/dex) |
+| B-099 | `device` complet : modèle exact sur iPhone (`sysctl hw.machine`), taille d'écran, mémoire, année ; `application` : version Android lue par JNI (`PackageManager`) plutôt qu'à la compilation | Parité `expo-device` / `expo-application` | Compile ; code `unsafe` isolé et commenté | S | B-072 |
 
 ## 🌍 N'importe quel langage ([RFC 0004](../rfc/0004-couche-typescript-multi-langage.md), [RFC 0005](../rfc/0005-parite-expo-et-au-dela.md))
 
@@ -122,6 +123,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | ID | Élément | PR |
 |---|---|---|
 | B-070 | `naflow.toml` : crate `naflow-config` (lecture, validation, erreurs en français, métadonnées cargo-apk, Info.plist), `examples/demo/naflow.toml` | [#6](https://github.com/Quentindurant/Naflow/pull/6) |
+| B-072 | Socle `naflow-modules` : trait `Backend`, backends Android (propriétés système), iOS (Foundation), bureau et simulé ; permissions typées ; modules `device` et `application` ; `naflow::modules` | [#7](https://github.com/Quentindurant/Naflow/pull/7) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
