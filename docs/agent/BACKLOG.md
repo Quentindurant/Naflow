@@ -77,4 +77,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | PR |
 |---|---|---|
-| B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | à venir |
+| B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |

@@ -25,7 +25,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   en majuscules) ; `cargo check` Android ARM64 et iOS.
 - CI de `main` verte au départ. PR #2 (`claude/doc-session-agent`, ouverte par le
   propriétaire, pas une branche `auto/*`) laissée telle quelle.
-- PR : voir ci-dessous.
+- PR : #3 (fusionnée si la CI est verte).
 - Prochain passage : B-004b (WebView Android depuis la NativeActivity, ADR sur l'approche).
   B-001 (fmt/clippy en CI) reste en tête des éléments « qualité » non liés aux priorités.
 
