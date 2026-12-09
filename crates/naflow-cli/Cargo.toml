@@ -1,0 +1,18 @@
+[package]
+name = "naflow-cli"
+description = "La commande `naflow` : créer, vérifier, construire et lancer une app Naflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "naflow"
+path = "src/main.rs"
+
+# Volontairement peu de dépendances (chaîne d'approvisionnement minimale, voir SECURITY.md) :
+# pas d'analyseur d'arguments externe, pas de client HTTP.
+[dependencies]
+naflow-config.workspace = true
+toml = "1"

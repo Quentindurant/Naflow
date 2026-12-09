@@ -1,0 +1,247 @@
+//! Tests de bout en bout de la CLI, sur une machine simulée et de vrais dossiers temporaires.
+
+use std::path::{Path, PathBuf};
+
+use crate::host::fake::FakeHost;
+use crate::*;
+
+fn args(line: &str) -> Vec<String> {
+    line.split_whitespace().map(str::to_string).collect()
+}
+
+/// Lance `naflow <line>` ; renvoie (code, sortie, erreurs).
+fn naflow(line: &str, host: &FakeHost, cwd: &Path) -> (i32, String, String) {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = run(args(line), host, cwd, &mut out, &mut err);
+    (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+}
+
+/// Dossier temporaire propre à un test.
+fn temp(test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("naflow-cli-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn machine_android() -> FakeHost {
+    FakeHost::new()
+        .dir("/opt/android-sdk/ndk/27.2.12479018")
+        .dir("/opt/android-sdk/build-tools/34.0.0")
+        .dir("/opt/android-sdk/platforms/android-34")
+        .file("/opt/android-sdk/platform-tools/adb")
+        .file("/home/dev/.android/naflow-dev.keystore")
+        .env("CARGO_TARGET_DIR", "/cible")
+}
+
+#[test]
+fn analyse_des_commandes() {
+    assert_eq!(parse(args("")).unwrap().command, Command::Help);
+    assert_eq!(parse(args("--version")).unwrap().command, Command::Version);
+    assert_eq!(parse(args("doctor --corriger")).unwrap().command, Command::Doctor { fix: true });
+    assert_eq!(parse(args("sync --check")).unwrap().command, Command::Sync { check_only: true });
+    let i = parse(args("-C apps/caisse build android --debug --architecture x86_64")).unwrap();
+    assert_eq!(i.dir, Some(PathBuf::from("apps/caisse")));
+    assert_eq!(
+        i.command,
+        Command::BuildAndroid(android::BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) })
+    );
+    assert_eq!(
+        parse(args("run android --appareil emulator-5554 --journaux")).unwrap().command,
+        Command::RunAndroid { build: Default::default(), device: Some("emulator-5554".into()), logs: true }
+    );
+    let Command::New(o) = parse(args("new caisse --id fr.boulangerie.caisse")).unwrap().command else { panic!() };
+    assert_eq!((o.name.as_str(), o.id.as_deref()), ("caisse", Some("fr.boulangerie.caisse")));
+}
+
+#[test]
+fn commandes_mal_ecrites() {
+    for (line, attendu) in [
+        ("lancement", "inconnue"),
+        ("new", "donne un nom"),
+        ("new a b", "en trop"),
+        ("build", "précise la plateforme"),
+        ("build windows", "inconnue"),
+        ("build android --architecture mips", "mips"),
+        ("build android --journaux", "option inconnue"),
+        ("new app --id", "attend une valeur"),
+    ] {
+        let e = parse(args(line)).unwrap_err();
+        assert_eq!(e.code, 2, "{line}");
+        assert!(e.to_string().contains(attendu), "{line} : {e}");
+    }
+    // iOS : expliqué, pas une faute de frappe.
+    let e = parse(args("build ios")).unwrap_err();
+    assert_eq!(e.code, 1);
+    assert!(e.to_string().contains("Mac"));
+}
+
+#[test]
+fn aide_version_et_erreurs() {
+    let host = FakeHost::new();
+    let (code, out, _) = naflow("aide", &host, Path::new("/"));
+    assert_eq!(code, 0);
+    assert!(out.contains("new <nom>") && out.contains("run android"));
+    assert_eq!(naflow("version", &host, Path::new("/")).1, format!("naflow {VERSION}\n"));
+    let (code, _, err) = naflow("voler", &host, Path::new("/"));
+    assert_eq!(code, 2);
+    assert!(err.contains("erreur : commande « voler » inconnue") && err.contains("naflow aide"), "{err}");
+}
+
+#[test]
+fn new_puis_check_puis_sync() {
+    let dir = temp("new-check");
+    let host = FakeHost::new();
+    let (code, out, err) = naflow("new mon-app", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("cd mon-app") && out.contains("com.example"), "{out}");
+
+    let app = dir.join("mon-app");
+    let (code, out, err) = naflow("check", &host, &app.join("src"));
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("« Mon App » (com.example.monapp) version 0.1.0"), "{out}");
+    assert!(out.contains("refusé par Google Play"), "{out}");
+    assert!(out.contains("✅ Cargo.toml à jour"), "{out}");
+
+    // On ajoute un module : Cargo.toml n'est plus à jour, puis sync le corrige.
+    let toml = std::fs::read_to_string(app.join("naflow.toml")).unwrap();
+    let toml = toml.replace("# [modules]\n# camera", "[modules]\ncamera").replace("[android]", "[android]\n").replace("version = \"0.1.0\"", "version = \"0.2.0\"");
+    std::fs::write(app.join("naflow.toml"), toml).unwrap();
+    assert!(naflow("check", &host, &app).1.contains("n'est pas à jour"));
+    let (code, _, err) = naflow("sync --verifier", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("lance `naflow sync`"), "{err}");
+    let (code, out, err) = naflow("-C mon-app sync", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("0.1.0 → 0.2.0") && out.contains("mis à jour"), "{out}");
+    let cargo = std::fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    assert!(cargo.contains("android.permission.CAMERA"));
+    assert_eq!(naflow("sync --verifier", &host, &app).0, 0);
+
+    // Un projet ne s'écrase pas.
+    let (code, _, err) = naflow("new mon-app", &host, &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("existe déjà"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn erreurs_de_naflow_toml_listees() {
+    let dir = temp("erreurs");
+    std::fs::write(dir.join("naflow.toml"), "[app]\nnom = \"\"\nidentifiant = \"x\"\nversion = \"1\"\n").unwrap();
+    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"a\"\nversion = \"0.1.0\"\n").unwrap();
+    let (code, _, err) = naflow("check", &FakeHost::new(), &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("naflow.toml contient 3 erreur(s)") && err.contains("✗ app.identifiant"), "{err}");
+    let (code, _, err) = naflow("check", &FakeHost::new(), Path::new("/"));
+    assert_eq!(code, 1);
+    assert!(err.contains("naflow new"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn build_android_de_bout_en_bout() {
+    let dir = temp("build");
+    assert_eq!(naflow("new appli --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let host = machine_android();
+    let (code, out, err) = naflow("build android", &host, &app);
+    assert_eq!(code, 0, "{err}");
+    let ran = host.ran.borrow();
+    assert_eq!(ran.len(), 1, "clé déjà présente : seule la compilation est lancée");
+    assert_eq!(ran[0].display(), "cargo apk build -p appli --lib --release");
+    assert_eq!(ran[0].cwd.as_deref(), Some(app.as_path()));
+    assert!(ran[0].env.contains(&("CARGO_APK_RELEASE_KEYSTORE".into(), "/home/dev/.android/naflow-dev.keystore".into())));
+    assert!(out.contains("clé de développement") && out.contains("✅ APK : /cible/release/apk/appli.apk"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn build_android_sans_sdk_ou_qui_echoue() {
+    let dir = temp("build-echec");
+    assert_eq!(naflow("new appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let (code, _, err) = naflow("build android", &FakeHost::new(), &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("SDK Android introuvable") && err.contains("naflow doctor"), "{err}");
+
+    let mut host = machine_android();
+    host.fail.insert("cargo".into());
+    let (code, _, err) = naflow("build android --debug", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("compilation Android a échoué"), "{err}");
+    assert_eq!(host.ran.borrow()[0].display(), "cargo apk build -p appli --lib");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn premiere_cle_de_developpement_creee() {
+    let dir = temp("cle");
+    assert_eq!(naflow("new appli", &FakeHost::new(), &dir).0, 0);
+    let mut host = machine_android();
+    host.files.retain(|f| !f.ends_with("naflow-dev.keystore"));
+    host.home = Some(dir.join("maison"));
+    let (code, out, err) = naflow("build android", &host, &dir.join("appli"));
+    assert_eq!(code, 0, "{err}");
+    let ran = host.ran.borrow();
+    assert_eq!(ran[0].program, "keytool");
+    assert!(dir.join("maison/.android").is_dir(), "dossier de la clé créé");
+    assert!(out.contains("Création d'une clé de signature de développement"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn run_android_installe_et_lance() {
+    let dir = temp("run");
+    assert_eq!(naflow("new appli --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let adb = "/opt/android-sdk/platform-tools/adb";
+
+    // Aucun téléphone.
+    let host = machine_android().output(&format!("{adb} devices"), "List of devices attached\n\n");
+    let (code, _, err) = naflow("run android", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("débogage USB"), "{err}");
+
+    // Deux appareils : le premier est choisi, puis journaux.
+    let host = machine_android()
+        .output(&format!("{adb} devices"), "List of devices attached\nemulator-5554\tdevice\nR58M\tdevice\n")
+        .output(&format!("{adb} -s emulator-5554 shell pidof -s fr.exemple.appli"), "4242\n");
+    let (code, out, err) = naflow("run android --journaux", &host, &app);
+    assert_eq!(code, 0, "{err}");
+    let ran: Vec<String> = host.ran.borrow().iter().map(|c| c.display()).collect();
+    assert_eq!(
+        ran[1..],
+        [
+            format!("{adb} -s emulator-5554 install -r /cible/release/apk/appli.apk"),
+            format!("{adb} -s emulator-5554 shell am start -n fr.exemple.appli/android.app.NativeActivity"),
+            format!("{adb} -s emulator-5554 logcat --pid=4242"),
+        ]
+    );
+    assert!(out.contains("Plusieurs appareils") && out.contains("est lancée sur emulator-5554"), "{out}");
+
+    // Appareil choisi mais absent.
+    let (code, _, err) = naflow("run android --appareil ABC", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("« ABC » non connecté"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn doctor_corrige_ce_qu_il_peut() {
+    let host = FakeHost::new().output("rustc --version", "rustc 1.97.0 (x)\n").output("rustup target list --installed", "");
+    let (code, out, err) = naflow("doctor --corriger", &host, Path::new("/"));
+    assert_eq!(code, 1, "il manque encore le SDK");
+    assert!(err.contains("installation incomplète"));
+    let ran: Vec<String> = host.ran.borrow().iter().map(|c| c.display()).collect();
+    assert_eq!(ran, ["rustup target add aarch64-linux-android", "cargo install cargo-apk --version 0.10.0 --locked"]);
+    assert!(out.contains("▶ rustup target add aarch64-linux-android"), "{out}");
+}
+
+#[test]
+fn la_demo_du_depot_est_synchronisee() {
+    // Le Cargo.toml de la démo est généré par `naflow sync` : il doit le rester.
+    let demo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo");
+    let (code, out, err) = naflow("sync --verifier", &FakeHost::new(), &demo);
+    assert_eq!(code, 0, "{out}{err}");
+}
