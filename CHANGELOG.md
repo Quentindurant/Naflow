@@ -16,6 +16,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (`tel:`, `mailto:`…), ou est refusé (`javascript:`, `data:`, `file:`, `intent:`…).
 - RFC 0003 : du dépôt GitHub (Next.js, NestJS, TypeScript) à l'app mobile en un clic.
 - RFC 0004 : écrire une app Naflow en TypeScript (et d'autres langages), noyau en Rust.
+- RFC 0005 : parité Expo et au-delà (`naflow.toml`, modules natifs, routeur, CLI,
+  rechargement à chaud, OTA signées, publication sur les stores) dans n'importe quel
+  langage (Rust, TypeScript, puis Kotlin, Swift, Python… via `naflow-ffi`).
 - ADR 0010 : le noyau reste en Rust ; les autres langages s'y branchent par des couches.
 - Agent d'amélioration continue : `CLAUDE.md` (consignes des agents), `docs/agent/`
   (fonctionnement, priorités du propriétaire, backlog priorisé, journal).
@@ -42,6 +45,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Publication en un clic : workflow « Publier une version » (onglet Actions de GitHub) qui
   vérifie, versionne, tague, construit l'APK et crée la release ; `release.yml` devient
   réutilisable. `scripts/release.sh` met aussi à jour la version des dépendances internes.
+- Priorités du propriétaire (sécurité, parité Expo, multi-langage, simplicité, agent
+  autonome), backlog (sécurité B-060…B-065, Expo B-070…B-092, langages B-095…B-097) et
+  feuille de route mis à jour (nouvelle étape 0.9).
 - Feuille de route : priorité au passage web/TypeScript → mobile (coque WebView en 0.2,
   dépôt Next.js → APK en 0.3).
 - CI : la compilation iOS est vérifiée sur Linux (les runners macOS de GitHub étaient

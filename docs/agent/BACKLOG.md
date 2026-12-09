@@ -18,6 +18,8 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004b | WebView Android plein écran pilotée depuis la NativeActivity + **ADR** (JNI pur / petite classe Java compilée en dex sans Gradle / `wry`) ; `shouldOverrideUrlLoading` branché sur `WebShell::decide` | Cœur de la coque | APK construit ; ADR ; [verification.md](../verification.md) à jour (non testé sur appareil) | M | B-004a |
 | B-004c | Bouton retour (historique de la WebView, puis fermeture), ouverture des liens `External` par un Intent `ACTION_VIEW`, écran de lancement aux couleurs du site | Comportement attendu d'une app | APK construit ; logique de décision testée en Rust | M | B-004b |
 | B-004d | Exemple `examples/web-shell` + job CI qui construit son APK | Ne jamais casser la coque | Job CI vert, APK en artefact | S | B-004b |
+| B-070 | `naflow.toml` (RFC 0005 P0) : crate `naflow-config`, lecture + validation (identifiant, version, couleurs, modules, liens), erreurs en français, génération de la section `[package.metadata.android]` / du manifeste | Un seul fichier de configuration, comme `app.json` d'Expo ; base de la CLI | Tests sur fixtures valides/invalides ; doc avec exemple | M | — |
+| B-072 | Socle `naflow-modules` (RFC 0005) : forme commune des modules (backend Android JNI / iOS objc2 / bureau / simulé pour les tests), permissions typées ; premiers modules `device` et `application` | Toutes les fonctionnalités natives d'Expo reposent dessus | API + tests avec le backend simulé ; compile pour Android et iOS ; verification.md | M | — |
 | B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
 
@@ -40,30 +42,73 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 |---|---|---|---|---|---|
 | B-020 | Peinture incrémentale / pas de repeinture si rien n'a changé dans la zone | Frame à vide à 0,48 ms pour 5 000 nœuds | Bench : frame après signal −50 % sur la démo 5 000 nœuds | M | B-003 |
 | B-021 | Multi-touch (plusieurs pointeurs) + geste pinch | Gestes modernes | Tests headless à deux doigts | M | — |
-| B-022 | Navigation : pile d'écrans, transition glissée, retour | Toute app réelle en a besoin | API `stack_navigator` + tests | L | B-005 |
+| B-022 | ~~Navigation~~ → remplacé par B-076 | Toute app réelle en a besoin | API `stack_navigator` + tests | L | B-005 |
 | B-023 | Dégradés linéaires et radiaux (nouvelle primitive du shader) | Design moderne | Capture + test pixel | S | — |
 | B-024 | Icônes et images vectorielles SVG (`resvg` → atlas) | Icônes nettes à toutes les densités | Widget `svg()` + capture | M | — |
 | B-025 | Images : JPEG/WebP, chargement asynchrone, atlas dédié, plus de limite à 1024 px | Apps réelles | Tests de chargement ; mémoire mesurée | M | B-027 |
 | B-026 | Saisie : sélection, copier-coller, types de clavier (numérique, e-mail), mot de passe | Formulaires | Tests headless | L | — |
 | B-027 | Tâches asynchrones intégrées à la boucle d'événements (`resource()`, `spawn`) + `fetch` | Données réseau | Test avec serveur local | M | — |
-| B-028 | Stockage clé-valeur persistant (fichier dans le répertoire de l'app) | Préférences, cache | Test ; Android/iOS : chemin documenté | S | — |
+| B-028 | ~~Stockage clé-valeur~~ → remplacé par B-074 | Préférences, cache | Test ; Android/iOS : chemin documenté | S | — |
 | B-029 | Thème sombre (suivi du système) et thème réactif | Attendu par les utilisateurs | Captures clair/sombre | S | — |
 | B-030 | Accessibilité via AccessKit (rôles, libellés, actions) | Obligatoire pour 1.0 | Arbre AccessKit testé en headless | L | — |
 | B-031 | Taille de police système (Dynamic Type / échelle Android) | Accessibilité | Test avec facteur simulé | S | — |
-| B-032 | Haptique (Android Vibrator via JNI, iOS UIFeedbackGenerator) | Ressenti natif | API + compile sur les deux | S | — |
+| B-032 | ~~Haptique~~ → remplacé par B-073 | Ressenti natif | API + compile sur les deux | S | — |
 | B-033 | Composition IME (pré-édition) pour les langues asiatiques | Marchés asiatiques | Test avec événements `Ime::Preedit` simulés | M | — |
 
 ## 🛠️ Outillage, qualité, traçabilité
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-040 | `cargo-deny` (licences, vulnérabilités, doublons) en CI | Sécurité de la chaîne d'approvisionnement | Job CI vert | S | — |
-| B-041 | Dependabot (Cargo + GitHub Actions) | Dépendances à jour | Config présente | S | — |
-| B-042 | Attestation de provenance des APK dans `release.yml` (`actions/attest-build-provenance`) | Traçabilité vérifiable | Attestation visible sur la release | S | — |
 | B-043 | Production d'AAB (Google Play) | Publication Play | AAB construit en CI | M | — |
 | B-044 | Tests unitaires de `naflow-core` (layout, mesure du texte, hit-test, édition) | Aujourd'hui surtout des tests de bout en bout | Couverture des modules principaux | M | — |
 | B-045 | Tests de propriétés (proptest) sur l'édition de texte UTF-8 et le diff de `for_each` | Robustesse | Tests verts | S | — |
 | B-046 | Documentation Rust (`cargo doc`) sans avertissement, exemples dans la doc | Adoption | `cargo doc` en CI | S | — |
+
+## 🔐 Sécurité (voir [SECURITY.md](../../SECURITY.md))
+
+| ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
+|---|---|---|---|---|---|
+| B-060 | Suivre `ttf-parser` (non maintenu, RUSTSEC-2026-0192, via cosmic-text) : mettre à jour dès qu'un remplaçant existe, retirer l'exception de `deny.toml` | Pas de dépendance abandonnée | Exception retirée, `cargo deny check` vert | S | — |
+| B-061 | Fuzzing (`cargo-fuzz`) de `WebShell::decide` et de l'édition de texte UTF-8, job CI court (60 s) | Trouver les cas limites avant un attaquant | Cibles de fuzz + job CI | M | — |
+| B-062 | `cargo clippy` avec lints de robustesse (`unwrap_used` hors tests, `indexing_slicing` dans les parseurs) | Pas de panique sur une entrée externe | Job CI vert | S | B-001 |
+| B-063 | Configuration réseau Android sûre par défaut (`usesCleartextTraffic=false`, `network_security_config`, `allowBackup` réglable) dans le manifeste généré | Sécurité par défaut des apps produites | Manifeste vérifié dans un test | S | B-070 |
+| B-064 | Pont web ↔ natif sécurisé (`window.naflow`) : origine vérifiée par `WebShell`, méthodes en liste blanche, messages JSON validés, taille bornée | Une page tierce ne doit pas piloter le téléphone | Tests du protocole en Rust | M | B-004b |
+| B-065 | Analyse statique des workflows GitHub (`zizmor`) en CI | Garder la CI durcie dans le temps | Job CI vert | S | — |
+| B-042 | Attestation de provenance des APK dans `release.yml` (`actions/attest-build-provenance`) | Traçabilité vérifiable | Attestation visible sur la release | S | — |
+
+## 🧩 Parité Expo et au-delà ([RFC 0005](../rfc/0005-parite-expo-et-au-dela.md))
+
+| ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
+|---|---|---|---|---|---|
+| B-071 | CLI `naflow` (RFC 0001 + 0005) : `new` (modèles Rust / web), `doctor` (vérifie et installe), `build android`, `run android` (adb) | « Une commande pour tout » | Chaque sous-commande testée (sorties, erreurs) ; doc | L | B-070 |
+| B-073 | Modules `clipboard`, `haptics` (remplace B-032), `linking` (ouvrir une URL, lire le lien profond de lancement), `keep_awake` | Les plus demandés, faciles | API + backend simulé testé ; compile Android/iOS | M | B-072 |
+| B-074 | `storage` (clé-valeur, remplace B-028) et `secure_store` (Android Keystore / iOS Keychain) | Préférences et secrets | Tests simulés ; chiffrement matériel documenté | M | B-072 |
+| B-075 | `file_system` (dossiers app/cache/documents, lecture/écriture, téléchargement) | Fichiers de l'app | Tests sur le backend bureau | S | B-072 |
+| B-076 | `naflow-router` : pile, onglets, modales, transitions, retour, liens profonds typés (remplace B-022) | Toute vraie app a plusieurs écrans | Tests headless de navigation ; démo | L | B-005 |
+| B-077 | `status_bar`, `splash_screen`, `screen_orientation`, `system_ui` | Finition native | API + compile Android/iOS | M | B-072 |
+| B-078 | Notifications locales (planifiées, actions) | Rappels, alarmes | Tests simulés ; compile | M | B-072 |
+| B-079 | `location` (position, suivi, permission) | Apps de livraison, cartes | Tests simulés ; compile | M | B-072 |
+| B-080 | Capteurs : accéléromètre, gyroscope, magnétomètre, baromètre, podomètre | Jeux, santé | Tests simulés ; compile | M | B-072 |
+| B-081 | `camera` + `image_picker` + `media_library` | Photos, scan | Compile ; verification.md | L | B-072 |
+| B-082 | `audio` et `video` (lecture, enregistrement audio) | Médias | Compile ; verification.md | L | B-072 |
+| B-083 | `sqlite` (rusqlite intégré) avec migrations | Données locales structurées | Tests | S | B-075 |
+| B-084 | `auth_session` (OAuth 2 + PKCE, navigateur système) et `web_browser` (Custom Tabs / SFSafariViewController) | Connexion Google, GitHub… | Tests du flux PKCE ; compile | M | B-073 |
+| B-085 | `local_authentication` (empreinte, Face ID) | Sécuriser l'accès | Compile ; verification.md | M | B-072 |
+| B-086 | Notifications push (FCM / APNs) de bout en bout | Engagement | Démo avec serveur de test | L | B-078 |
+| B-087 | Mises à jour OTA signées (Ed25519) des bundles TypeScript/ressources, canaux, retour arrière | Comme EAS Update, sans service payant | Tests : bundle signé accepté, altéré refusé | L | B-016 |
+| B-088 | `naflow submit android\|ios` (API Google Play, App Store Connect) | Publication en une commande | Testé sur une piste interne | L | B-071, B-043 |
+| B-089 | Naflow Go : app de développement + `naflow dev` (QR code, rechargement à chaud TypeScript) | Boucle de dev d'Expo Go | Démo de rechargement | L | B-016, B-071 |
+| B-090 | Inspecteur : arbre de widgets, superposition FPS, journaux de l'appareil dans le terminal | Déboguer vite | Démo + tests | M | B-071 |
+| B-091 | Polices personnalisées et pipeline de ressources (déclarées dans `naflow.toml`) | Identité visuelle | Capture avec police custom | M | B-070 |
+| B-092 | `sharing`, `contacts`, `calendar`, `network` (état de connexion), `battery`, `localization` | Compléter le SDK | API + tests simulés | M | B-072 |
+
+## 🌍 N'importe quel langage ([RFC 0004](../rfc/0004-couche-typescript-multi-langage.md), [RFC 0005](../rfc/0005-parite-expo-et-au-dela.md))
+
+| ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
+|---|---|---|---|---|---|
+| B-095 | `naflow-ffi` : ABI C stable (signaux, widgets, modules) + **ADR** UniFFI vs ABI écrite à la main ; liaisons Kotlin, Swift, Python générées | « Peu importe le langage » | Compteur fonctionnel dans les 3 langages (bureau) | L | B-072 |
+| B-096 | Liaisons C#, Go, Dart (générateurs UniFFI tiers ou en-tête C) | Toucher plus de développeurs | Compteur dans chaque langage | M | B-095 |
+| B-097 | Guides « Naflow en X » (Rust, TypeScript, Kotlin, Swift, Python) avec le même exemple | Adoption | Guides publiés | M | B-095 |
 
 ## 📚 Documentation et adoption
 
@@ -77,4 +122,6 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | PR |
 |---|---|---|
+| B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
+| B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
