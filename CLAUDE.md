@@ -26,6 +26,7 @@ Tout en **français** : docs, commentaires, messages de commit, PR, CHANGELOG.
 
 ## Commandes
 ```bash
+scripts/install-deps-linux.sh                                      # à lancer d'abord dans un conteneur neuf (≈ 30 s)
 cargo test --workspace --release                                   # tests (GPU logiciel : mesa-vulkan-drivers)
 cargo run -p naflow-demo --release --bin bench                     # performances
 cargo run -p naflow-demo --release --bin screenshots -- screenshots

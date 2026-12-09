@@ -15,6 +15,8 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - ADR 0010 : le noyau reste en Rust ; les autres langages s'y branchent par des couches.
 - Agent d'amélioration continue : `CLAUDE.md` (consignes des agents), `docs/agent/`
   (fonctionnement, priorités du propriétaire, backlog priorisé, journal).
+- `scripts/install-deps-linux.sh` : installe en une commande les outils de développement
+  (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Modifié
 - Feuille de route : priorité au passage web/TypeScript → mobile (coque WebView en 0.2,

@@ -16,7 +16,8 @@ docs), puis la propose et la fusionne dans `main` si la CI est verte. Tout est t
 
 ## Ce qu'il fait à chaque passage
 
-1. **Lit** : `CLAUDE.md`, `PRIORITES.md`, `BACKLOG.md`, la fin de `JOURNAL.md`, le CHANGELOG.
+1. **S'installe** : `scripts/install-deps-linux.sh` (SDK/NDK Android, cargo-apk, Vulkan logiciel), puis
+   **lit** : `CLAUDE.md`, `PRIORITES.md`, `BACKLOG.md`, la fin de `JOURNAL.md`, le CHANGELOG.
 2. **Répare d'abord** : si la CI de `main` est rouge, ou si une de ses PR précédentes est
    en échec, il corrige ça avant toute nouveauté.
 3. **Choisit** une seule amélioration : la plus prioritaire de `PRIORITES.md`, sinon
