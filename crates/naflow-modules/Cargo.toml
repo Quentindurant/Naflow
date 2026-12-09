@@ -1,0 +1,23 @@
+[package]
+name = "naflow-modules"
+description = "Modules natifs de Naflow (équivalents des expo-*) : appareil, application, permissions…, avec un backend simulé pour les tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+# Android : propriétés système (déjà présentes via wgpu), sans JNI ni code `unsafe` ici.
+[target.'cfg(target_os = "android")'.dependencies]
+android_system_properties = "0.1.7"
+
+# iOS : Foundation (NSBundle, NSProcessInfo), déjà présent via wgpu/winit.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSProcessInfo", "NSString", "NSDictionary"] }
+
+[dev-dependencies]
+# Vérifie que les permissions demandées à l'exécution sont celles déclarées dans le manifeste.
+naflow-config.workspace = true

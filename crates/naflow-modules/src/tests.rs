@@ -1,0 +1,220 @@
+use std::sync::mpsc;
+use std::sync::Arc;
+
+use crate::mock::MockBackend;
+use crate::{
+    application, backend, device, permissions, set_thread_backend, AppInfo, DeviceInfo, Error, Permission,
+    PermissionStatus, Platform,
+};
+
+/// Réponse d'une demande de permission (le backend simulé répond tout de suite).
+fn demander(permission: Permission) -> crate::Result<PermissionStatus> {
+    let (tx, rx) = mpsc::channel();
+    permissions::request(permission, move |r| tx.send(r).unwrap());
+    rx.try_recv().expect("le backend simulé répond immédiatement")
+}
+
+#[test]
+fn le_backend_simule_fournit_appareil_et_application() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    assert_eq!(backend().name(), "simulé");
+
+    let appareil = device::info();
+    assert_eq!(appareil.platform, Platform::Android);
+    assert_eq!(appareil.os_version.as_deref(), Some("14"));
+    assert_eq!(appareil.android_api_level, Some(34));
+    assert_eq!(appareil.is_emulator, Some(true));
+    assert_eq!(appareil.display_name(), "Naflow Téléphone simulé");
+    assert_eq!(device::platform(), Platform::Android);
+
+    let app = application::info();
+    assert_eq!(app.id.as_deref(), Some("dev.naflow.test"));
+    assert_eq!(app.version.as_deref(), Some("1.0.0"));
+}
+
+#[test]
+fn un_iphone_simule() {
+    let mut iphone = DeviceInfo::new(Platform::Ios);
+    iphone.os_version = Some("17.2".into());
+    iphone.manufacturer = Some("Apple".into());
+    iphone.model = Some("iPhone16,1".into());
+    let simule = MockBackend::new()
+        .with_device(iphone.clone())
+        .with_app(AppInfo::new().with_id("com.exemple.app").with_version("2.3.0").with_build("42"));
+    let _garde = simule.install();
+
+    assert_eq!(device::info(), iphone);
+    assert!(device::platform().is_mobile());
+    assert_eq!(device::info().display_name(), "Apple iPhone16,1");
+    assert_eq!(application::info().build.as_deref(), Some("42"));
+    assert_eq!(application::info().name, None);
+}
+
+#[test]
+fn nom_lisible_de_l_appareil() {
+    let mut d = DeviceInfo::new(Platform::Android);
+    assert_eq!(d.display_name(), "appareil Android");
+    d.manufacturer = Some("Google".into());
+    assert_eq!(d.display_name(), "appareil Google");
+    d.model = Some("Pixel 8".into());
+    assert_eq!(d.display_name(), "Google Pixel 8");
+    // Le modèle répète déjà le fabricant : pas de doublon.
+    d.model = Some("google Pixel 8".into());
+    assert_eq!(d.display_name(), "google Pixel 8");
+}
+
+#[test]
+fn demande_de_permission_accordee() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+
+    assert_eq!(permissions::status(Permission::Camera), Ok(PermissionStatus::Undetermined));
+    assert_eq!(demander(Permission::Camera), Ok(PermissionStatus::Granted));
+    assert_eq!(permissions::status(Permission::Camera), Ok(PermissionStatus::Granted));
+
+    // Déjà accordée : pas de nouvelle fenêtre.
+    assert_eq!(demander(Permission::Camera), Ok(PermissionStatus::Granted));
+    assert_eq!(simule.requests(), vec![Permission::Camera]);
+}
+
+#[test]
+fn refus_puis_refus_definitif() {
+    let simule = MockBackend::new();
+    simule.answer_requests_with(Permission::Location, PermissionStatus::Denied);
+    let _garde = simule.install();
+
+    assert_eq!(demander(Permission::Location), Ok(PermissionStatus::Denied));
+    assert!(PermissionStatus::Denied.can_ask_again());
+
+    // Second refus : définitif, comme sur Android 11+.
+    simule.answer_requests_with(Permission::Location, PermissionStatus::DeniedForever);
+    assert_eq!(demander(Permission::Location), Ok(PermissionStatus::DeniedForever));
+
+    // Plus aucune fenêtre ne s'affiche ensuite.
+    assert_eq!(demander(Permission::Location), Ok(PermissionStatus::DeniedForever));
+    assert_eq!(simule.requests(), vec![Permission::Location, Permission::Location]);
+    assert!(!PermissionStatus::DeniedForever.can_ask_again());
+}
+
+#[test]
+fn le_rappel_peut_rappeler_le_backend() {
+    // Le verrou du backend simulé est relâché avant le rappel : pas d'interblocage.
+    let simule = MockBackend::new();
+    simule.set_permission(Permission::Microphone, PermissionStatus::Granted);
+    let _garde = simule.install();
+    let (tx, rx) = mpsc::channel();
+    permissions::request(Permission::Microphone, move |r| {
+        assert_eq!(r, Ok(PermissionStatus::Granted));
+        tx.send(device::info().platform).unwrap();
+    });
+    assert_eq!(rx.try_recv(), Ok(Platform::Android));
+    assert!(simule.requests().is_empty());
+}
+
+#[test]
+fn chaque_thread_a_son_backend() {
+    let android = MockBackend::new();
+    let _garde = android.install();
+
+    let autre = std::thread::spawn(|| {
+        let mut d = DeviceInfo::new(Platform::Ios);
+        d.model = Some("iPhone".into());
+        let ios = MockBackend::new().with_device(d);
+        let _garde = ios.install();
+        device::platform()
+    })
+    .join()
+    .unwrap();
+
+    assert_eq!(autre, Platform::Ios);
+    assert_eq!(device::platform(), Platform::Android);
+}
+
+#[test]
+fn le_garde_remet_le_backend_precedent() {
+    let natif = backend().name().to_string();
+    {
+        let _premier = MockBackend::new().install();
+        assert_eq!(backend().name(), "simulé");
+        {
+            let ios = MockBackend::new().with_device(DeviceInfo::new(Platform::Ios));
+            let _second = set_thread_backend(Arc::new(ios));
+            assert_eq!(device::platform(), Platform::Ios);
+        }
+        assert_eq!(device::platform(), Platform::Android);
+    }
+    assert_eq!(backend().name(), natif);
+}
+
+#[test]
+fn backend_natif_du_bureau() {
+    // Ce test tourne sur la machine de développement ou en CI : jamais sur un téléphone.
+    let natif = crate::native_backend();
+    assert_eq!(natif.name(), "bureau");
+    let appareil = natif.device();
+    assert_eq!(appareil.platform, Platform::current());
+    assert!(!appareil.platform.is_mobile());
+    assert_eq!(appareil.arch, std::env::consts::ARCH);
+    assert_eq!(appareil.is_emulator, None);
+    if cfg!(any(target_os = "linux", target_os = "windows")) {
+        assert_eq!(natif.permission_status(Permission::Camera), Ok(PermissionStatus::Granted));
+    }
+}
+
+#[test]
+fn version_enregistree_a_la_compilation() {
+    // Seul test qui écrit les informations de compilation (état global du processus).
+    application::register_build_info(AppInfo::new().with_version("3.1.4"));
+    let app = crate::native_backend().application();
+    assert_eq!(app.version.as_deref(), Some("3.1.4"));
+    assert_eq!(app.id, None);
+    // Le backend simulé n'en tient pas compte.
+    let _garde = MockBackend::new().install();
+    assert_eq!(application::info().version.as_deref(), Some("1.0.0"));
+}
+
+#[test]
+fn completer_une_fiche_d_application() {
+    let systeme = AppInfo::new().with_id("dev.naflow.demo");
+    let compilation = AppInfo::new().with_id("ignoré").with_version("0.1.0").with_build("7");
+    let fiche = systeme.or(compilation);
+    assert_eq!(fiche, AppInfo::new().with_id("dev.naflow.demo").with_version("0.1.0").with_build("7"));
+}
+
+#[test]
+fn messages_d_erreur_en_francais() {
+    let e = Error::Unsupported { feature: "permissions", platform: Platform::Ios };
+    assert_eq!(e.to_string(), "« permissions » n'est pas disponible sur iOS");
+    assert_eq!(Error::PermissionDenied(Permission::Camera).to_string(), "permission refusée : la caméra");
+    assert_eq!(Error::Platform("délai dépassé".into()).to_string(), "erreur du système : délai dépassé");
+}
+
+#[test]
+fn permissions_android_coherentes() {
+    for p in Permission::ALL {
+        assert!(!p.android_permissions().is_empty(), "{p:?}");
+        for nom in p.android_permissions() {
+            assert!(nom.starts_with("android.permission."), "{nom}");
+        }
+        assert!(!p.label().is_empty());
+    }
+}
+
+#[test]
+fn memes_permissions_que_le_manifeste_de_naflow_config() {
+    use naflow_config::Module;
+    let modules = [
+        (Permission::Camera, "camera"),
+        (Permission::Microphone, "microphone"),
+        (Permission::Location, "location"),
+        (Permission::Notifications, "notifications"),
+        (Permission::Contacts, "contacts"),
+        (Permission::Calendar, "calendar"),
+        (Permission::MediaLibrary, "media_library"),
+    ];
+    for (permission, nom) in modules {
+        let module = Module::from_name(nom).unwrap_or_else(|| panic!("module « {nom} » inconnu de naflow-config"));
+        assert_eq!(permission.android_permissions(), module.android_permissions(), "{nom}");
+    }
+}
