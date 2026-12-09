@@ -26,7 +26,7 @@ permissions::request(Permission::Camera, |reponse| {
 | Module | Équivalent Expo | Ce qu'il donne | Android | iOS | Bureau |
 |---|---|---|---|---|---|
 | `device` | `expo-device` | système, version, niveau d'API Android, fabricant, modèle, architecture, émulateur ou non | ✅ propriétés système | ✅ version, fabricant, simulateur ; modèle : simulateur seulement pour l'instant | ✅ (Linux : distribution, machine) |
-| `application` | `expo-application` | identifiant, nom affiché, version, build | identifiant (nom du processus) + version du `Cargo.toml` | ✅ `Info.plist` | version du `Cargo.toml` |
+| `application` | `expo-application` | identifiant, nom affiché, version, build, **commit git et date du build** (gravés par `naflow build`) | identifiant (nom du processus) + version du `Cargo.toml` | ✅ `Info.plist` | version du `Cargo.toml` |
 | `permissions` | `expo-*` (`requestPermissionsAsync`) | état et demande, résultat typé | ⏳ (B-098) | ⏳ avec chaque module | accordées (Linux, Windows) |
 
 Les autres modules (presse-papiers, haptique, stockage, position, caméra,

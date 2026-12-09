@@ -24,7 +24,7 @@ naflow run android            # compile, installe et lance sur le téléphone br
 | `naflow doctor` | Vérifie Rust (≥ 1.97), les cibles Rust Android, cargo-apk, Java, le SDK, le NDK, la plateforme Android de `sdk_cible`, les build-tools et `adb`. Chaque problème vient avec la commande qui le corrige. `--corriger` lance celles qui peuvent l'être sans risque (`rustup target add`, `cargo install cargo-apk`) |
 | `naflow check` | Valide `naflow.toml` (erreurs en français, avec la ligne et une suggestion), résume l'app (modules, permissions, architectures), signale un identifiant `com.example` (refusé par Google Play) et un `Cargo.toml` pas à jour |
 | `naflow sync` | Écrit dans `Cargo.toml` le bloc `[package.metadata.android]` généré depuis `naflow.toml`, et aligne la version du paquet. `--verifier` échoue sans rien écrire si ce n'est pas à jour (pour la CI) |
-| `naflow build android` | `sync`, puis `cargo apk build` avec le bon SDK et le bon NDK : APK **release** signé dans `target/release/apk/<nom>.apk`. `--debug` pour un build de débogage, `--architecture x86_64` pour une seule architecture |
+| `naflow build android` | `sync`, puis `cargo apk build` avec le bon SDK et le bon NDK : APK **release** signé dans `target/release/apk/<nom>.apk`, qui porte le commit git et la date du build ([traçabilité](../../VERSIONING.md)). `--debug` pour un build de débogage, `--architecture x86_64` pour une seule architecture |
 | `naflow run android` | `build`, puis installe et lance l'app sur le téléphone branché (`adb`). `--appareil <série>` si plusieurs sont branchés, `--journaux` pour suivre les journaux de l'app |
 
 `-C <dossier>` fait travailler la commande dans un autre dossier. Sans lui, `naflow` cherche
