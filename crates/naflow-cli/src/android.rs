@@ -150,6 +150,48 @@ pub fn release_signing(host: &dyn Host) -> Result<Signing, CliError> {
     Ok(Signing::Dev { path, create })
 }
 
+/// `(année, mois, jour)` du calendrier civil pour un nombre de jours depuis le 1970-01-01
+/// (algorithme de Howard Hinnant, sans dépendance).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let year = yoe as i64 + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
+/// Date `AAAA-MM-JJ` (UTC) d'un instant en secondes depuis 1970.
+pub fn utc_date(secs: u64) -> String {
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Traçabilité gravée dans l'app à la compilation : commit git du projet (suivi de `-dirty`
+/// s'il y a des modifications non commitées) et date du build (`SOURCE_DATE_EPOCH` si
+/// défini, pour des builds reproductibles). Lu par `naflow::main!`.
+pub fn build_stamp(host: &dyn Host, project_dir: &Path, now_secs: u64) -> Vec<(String, String)> {
+    let dir = project_dir.to_string_lossy();
+    let mut env = Vec::new();
+    let commit = host
+        .capture("git", &["-C", &dir, "rev-parse", "--short=12", "HEAD"])
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_hexdigit()));
+    if let Some(commit) = commit {
+        let dirty = host
+            .capture("git", &["-C", &dir, "status", "--porcelain", "--untracked-files=no"])
+            .is_some_and(|status| !status.trim().is_empty());
+        env.push(("NAFLOW_GIT_COMMIT".to_string(), if dirty { format!("{commit}-dirty") } else { commit }));
+    }
+    let secs = host.env("SOURCE_DATE_EPOCH").and_then(|s| s.trim().parse().ok()).unwrap_or(now_secs);
+    env.push(("NAFLOW_BUILD_DATE".to_string(), utc_date(secs)));
+    env
+}
+
 /// Options de `naflow build android`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BuildOptions {
@@ -166,6 +208,7 @@ pub fn build_command(
     sdk: &Sdk,
     options: &BuildOptions,
     signing: Option<&Signing>,
+    stamp: &[(String, String)],
 ) -> CommandSpec {
     let mut cmd = CommandSpec::new("cargo", &["apk", "build", "-p", package, "--lib"]).in_dir(project_dir);
     if !options.debug {
@@ -175,7 +218,7 @@ pub fn build_command(
         cmd.args.push("--target".into());
         cmd.args.push(abi.rust_target().into());
     }
-    for (k, v) in sdk.env() {
+    for (k, v) in sdk.env().into_iter().chain(stamp.iter().cloned()) {
         cmd = cmd.with_env(k, v);
     }
     if let Some(Signing::Dev { path, .. }) = signing {
@@ -282,14 +325,15 @@ mod tests {
     fn commande_de_build() {
         let sdk = find_sdk(&sdk_complet()).unwrap();
         let signing = Signing::Dev { path: "/home/dev/.android/naflow-dev.keystore".into(), create: None };
-        let cmd = build_command(Path::new("/projets/app"), "mon-app", &sdk, &BuildOptions::default(), Some(&signing));
+        let cmd =
+            build_command(Path::new("/projets/app"), "mon-app", &sdk, &BuildOptions::default(), Some(&signing), &[]);
         assert_eq!(cmd.display(), "cargo apk build -p mon-app --lib --release");
         assert_eq!(cmd.cwd, Some(PathBuf::from("/projets/app")));
         assert!(cmd.env.contains(&("ANDROID_NDK_ROOT".into(), "/opt/android-sdk/ndk/27.2.12479018".into())));
         assert!(cmd.env.contains(&("CARGO_APK_RELEASE_KEYSTORE_PASSWORD".into(), "android".into())));
 
         let debug = BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) };
-        let cmd = build_command(Path::new("/p"), "a", &sdk, &debug, None);
+        let cmd = build_command(Path::new("/p"), "a", &sdk, &debug, None, &[]);
         assert_eq!(cmd.display(), "cargo apk build -p a --lib --target x86_64-linux-android");
         assert!(!cmd.env.iter().any(|(k, _)| k.starts_with("CARGO_APK")));
     }
@@ -331,5 +375,36 @@ mod tests {
         let [install, start] = install_and_start("adb", "emulator-5554", Path::new("/t/a.apk"), "fr.exemple.app");
         assert_eq!(install.display(), "adb -s emulator-5554 install -r /t/a.apk");
         assert_eq!(start.display(), "adb -s emulator-5554 shell am start -n fr.exemple.app/android.app.NativeActivity");
+    }
+
+    #[test]
+    fn dates_du_calendrier() {
+        assert_eq!(utc_date(0), "1970-01-01");
+        assert_eq!(utc_date(951_782_400), "2000-02-29");
+        assert_eq!(utc_date(1_796_802_901), "2026-12-09");
+        assert_eq!(utc_date(4_107_542_399), "2100-02-28");
+    }
+
+    #[test]
+    fn commit_et_date_graves_dans_l_app() {
+        let host = FakeHost::new()
+            .output("git -C /p rev-parse --short=12 HEAD", "3f2a9c1b7d04\n")
+            .output("git -C /p status --porcelain --untracked-files=no", "");
+        assert_eq!(
+            build_stamp(&host, Path::new("/p"), 1_796_802_901),
+            [
+                ("NAFLOW_GIT_COMMIT".to_string(), "3f2a9c1b7d04".to_string()),
+                ("NAFLOW_BUILD_DATE".to_string(), "2026-12-09".to_string())
+            ]
+        );
+        // Modifications non commitées, et date reproductible.
+        let host = host
+            .output("git -C /p status --porcelain --untracked-files=no", " M src/lib.rs\n")
+            .env("SOURCE_DATE_EPOCH", "0");
+        let stamp = build_stamp(&host, Path::new("/p"), 1_796_802_901);
+        assert_eq!(stamp[0].1, "3f2a9c1b7d04-dirty");
+        assert_eq!(stamp[1].1, "1970-01-01");
+        // Hors dépôt git : seulement la date.
+        assert_eq!(build_stamp(&FakeHost::new(), Path::new("/p"), 0).len(), 1);
     }
 }

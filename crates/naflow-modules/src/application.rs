@@ -29,6 +29,11 @@ pub struct AppInfo {
     pub version: Option<String>,
     /// Numéro de build (`versionCode` Android, `CFBundleVersion` iOS).
     pub build: Option<String>,
+    /// Commit git du code de l'app au moment du build (`3f2a9c1b7d04`, suivi de `-dirty` s'il
+    /// y avait des modifications non commitées). Fourni par `naflow build`.
+    pub commit: Option<String>,
+    /// Date du build (`AAAA-MM-JJ`, UTC). Fournie par `naflow build`.
+    pub build_date: Option<String>,
 }
 
 impl AppInfo {
@@ -61,6 +66,44 @@ impl AppInfo {
         self
     }
 
+    /// Avec un commit git.
+    pub fn with_commit(mut self, commit: impl Into<String>) -> Self {
+        self.commit = Some(commit.into());
+        self
+    }
+
+    /// Avec une date de build.
+    pub fn with_build_date(mut self, date: impl Into<String>) -> Self {
+        self.build_date = Some(date.into());
+        self
+    }
+
+    /// Une ligne lisible pour les journaux et les rapports de bug :
+    /// `dev.naflow.demo 1.2.0 (build 7, commit 3f2a9c1b7d04, 2026-12-09)`.
+    pub fn summary(&self) -> String {
+        let mut details: Vec<String> = Vec::new();
+        if let Some(b) = &self.build {
+            details.push(format!("build {b}"));
+        }
+        if let Some(c) = &self.commit {
+            details.push(format!("commit {c}"));
+        }
+        if let Some(d) = &self.build_date {
+            details.push(d.clone());
+        }
+        let head = [self.id.as_deref().or(self.name.as_deref()), self.version.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let head = if head.is_empty() { "app".to_string() } else { head };
+        if details.is_empty() {
+            head
+        } else {
+            format!("{head} ({})", details.join(", "))
+        }
+    }
+
     /// Complète les champs inconnus avec ceux de `fallback`.
     pub fn or(self, fallback: AppInfo) -> AppInfo {
         AppInfo {
@@ -68,11 +111,14 @@ impl AppInfo {
             name: self.name.or(fallback.name),
             version: self.version.or(fallback.version),
             build: self.build.or(fallback.build),
+            commit: self.commit.or(fallback.commit),
+            build_date: self.build_date.or(fallback.build_date),
         }
     }
 }
 
-static BUILD_INFO: RwLock<AppInfo> = RwLock::new(AppInfo { id: None, name: None, version: None, build: None });
+static BUILD_INFO: RwLock<AppInfo> =
+    RwLock::new(AppInfo { id: None, name: None, version: None, build: None, commit: None, build_date: None });
 
 /// Enregistre ce que la compilation sait de l'application. `naflow::main!` le fait pour
 /// toi avec la version de ton `Cargo.toml`. Les backends natifs s'en servent pour

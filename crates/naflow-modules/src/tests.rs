@@ -218,3 +218,20 @@ fn memes_permissions_que_le_manifeste_de_naflow_config() {
         assert_eq!(permission.android_permissions(), module.android_permissions(), "{nom}");
     }
 }
+
+#[test]
+fn resume_lisible_d_une_fiche() {
+    let fiche = AppInfo::new()
+        .with_id("dev.naflow.demo")
+        .with_version("1.2.0")
+        .with_build("7")
+        .with_commit("3f2a9c1b7d04-dirty")
+        .with_build_date("2026-12-09");
+    assert_eq!(fiche.summary(), "dev.naflow.demo 1.2.0 (build 7, commit 3f2a9c1b7d04-dirty, 2026-12-09)");
+    assert_eq!(AppInfo::new().with_version("0.1.0").summary(), "0.1.0");
+    assert_eq!(AppInfo::new().summary(), "app");
+    // Le commit et la date de compilation complètent ce que le système fournit.
+    let complete = AppInfo::new().with_id("x.y").or(AppInfo::new().with_commit("abc").with_build_date("2026-01-01"));
+    assert_eq!(complete.commit.as_deref(), Some("abc"));
+    assert_eq!(complete.build_date.as_deref(), Some("2026-01-01"));
+}

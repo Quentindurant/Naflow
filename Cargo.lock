@@ -1128,6 +1128,7 @@ name = "naflow"
 version = "0.1.0"
 dependencies = [
  "image",
+ "log",
  "naflow-core",
  "naflow-modules",
  "naflow-reactive",

@@ -119,13 +119,34 @@ macro_rules! main {
     };
 }
 
-/// Enregistre la version du `Cargo.toml` de l'app pour `naflow::modules::application::info()`
-/// (appelé par [`main!`] ; utile seulement si tu écris tes propres points d'entrée).
+/// Enregistre ce que la compilation sait de l'app pour `naflow::modules::application::info()` :
+/// la version du `Cargo.toml`, et, si l'app est construite par `naflow build`, le **commit
+/// git** et la **date du build** (traçabilité binaire ↔ code). Écrit aussi une ligne dans
+/// les journaux. Appelé par [`main!`] ; utile seulement si tu écris tes propres points
+/// d'entrée.
 #[macro_export]
 macro_rules! register_build_info {
     () => {
-        $crate::modules::application::register_build_info(
+        $crate::register_build(
             $crate::modules::application::AppInfo::new().with_version(env!("CARGO_PKG_VERSION")),
+            option_env!("NAFLOW_GIT_COMMIT"),
+            option_env!("NAFLOW_BUILD_DATE"),
         )
     };
+}
+
+/// Utilisé par [`register_build_info!`].
+#[doc(hidden)]
+pub fn register_build(
+    info: naflow_modules::application::AppInfo,
+    commit: Option<&str>,
+    date: Option<&str>,
+) -> naflow_modules::application::AppInfo {
+    let mut info = info;
+    info.commit = commit.filter(|c| !c.is_empty()).map(str::to_string);
+    info.build_date = date.filter(|d| !d.is_empty()).map(str::to_string);
+    naflow_modules::application::register_build_info(info.clone());
+    let complete = naflow_modules::application::info();
+    log::info!("app {} — Naflow {VERSION}", complete.summary());
+    info
 }
