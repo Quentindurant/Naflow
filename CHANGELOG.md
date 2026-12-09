@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Action GitHub Naflow** (`action.yml`) : un APK signé à chaque push, dans la CI du dépôt
+  de l'app, l'équivalent d'EAS Build sans service tiers (B-014). Elle installe la CLI et
+  cargo-apk, lance `naflow doctor --corriger` puis `naflow build android`. La clé de
+  publication est fournie en secret et supprimée après le build. Sorties : `apk` et
+  `signature`. `naflow new` génère le workflow `.github/workflows/android.yml`. Guide :
+  [docs/deploiement/github-actions.md](docs/deploiement/github-actions.md).
 - **CLI `naflow`** (crate `naflow-cli`, RFC 0001 et 0005, B-071), l'équivalent d'Expo CLI :
   - `new` : un projet prêt à lancer et à tester (app, test d'interface, `naflow.toml`) ;
   - `doctor` : vérifie Rust, les cibles, cargo-apk, Java, le SDK, le NDK, la plateforme et
@@ -82,6 +88,7 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- Le job CI « APK Android » utilise l'action Naflow (`uses: ./`) sur la démo, comme le ferait le dépôt d'une app.
 - Qualité : tout le code est formaté (`rustfmt.toml`, 120 colonnes) et sans remarque de clippy ; un nouveau job CI « Qualité » vérifie `cargo fmt --check` et `cargo clippy -D warnings` (B-001).
 - La démo et `scripts/build-android.sh` passent par la CLI : le bloc Android de
   `examples/demo/Cargo.toml` est généré depuis son `naflow.toml`. La CI vérifie qu'il est à

@@ -17,6 +17,7 @@
 ## Déployer
 - [Android](deploiement/android.md)
 - [iOS](deploiement/ios.md)
+- [GitHub Actions](deploiement/github-actions.md) : un APK à chaque push, sans service tiers
 
 ## Décider et planifier
 - [Feuille de route](roadmap.md)
