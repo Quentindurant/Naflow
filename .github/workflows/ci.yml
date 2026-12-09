@@ -42,6 +42,13 @@ jobs:
         run: cargo test --workspace --release
       - name: Captures d'écran de la démo
         run: cargo run -p naflow-demo --release --bin screenshots -- target/screenshots
+      - name: Un projet créé par `naflow new` passe ses tests
+        run: |
+          cargo build -p naflow-cli --release
+          target/release/naflow -C "$RUNNER_TEMP" new essai --naflow-local "$GITHUB_WORKSPACE/crates/naflow"
+          # Mêmes versions de dépendances que le dépôt : rien n'est recompilé inutilement.
+          cp Cargo.lock "$RUNNER_TEMP/essai/"
+          cd "$RUNNER_TEMP/essai" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo test --release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-${{ github.sha }}
@@ -115,8 +122,21 @@ jobs:
           key: apk
       - name: cargo-apk (version épinglée)
         run: cargo install cargo-apk --version 0.10.0 --locked
-      - name: Build
-        run: scripts/build-android.sh
+      - name: CLI naflow
+        run: cargo build -p naflow-cli --release
+      - name: Environnement Android (naflow doctor)
+        run: target/release/naflow doctor
+      - name: Cargo.toml de la démo à jour (naflow sync --verifier)
+        run: target/release/naflow -C examples/demo sync --verifier
+      - name: APK de la démo (naflow build android)
+        run: target/release/naflow -C examples/demo build android
+      - name: Un projet créé par `naflow new` va jusqu'à l'APK
+        run: |
+          target/release/naflow -C "$RUNNER_TEMP" new essai --id dev.naflow.essai --naflow-local "$GITHUB_WORKSPACE/crates/naflow"
+          # Mêmes versions de dépendances que le dépôt : rien n'est recompilé inutilement.
+          cp Cargo.lock "$RUNNER_TEMP/essai/"
+          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" target/release/naflow -C "$RUNNER_TEMP/essai" build android
+          test -f target/release/apk/essai.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: naflow-demo-apk-${{ github.sha }}
