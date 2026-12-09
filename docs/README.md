@@ -10,6 +10,7 @@
 - [Démarrage](guide/demarrage.md) : lancer la démo, créer son app
 - [Guide de l'API](guide/api.md) : widgets, modificateurs, réactivité, animations
 - [Tests](guide/tests.md) : tester son interface sans téléphone
+- [`naflow.toml`](guide/naflow-toml.md) : configurer son app en un seul fichier (modules, permissions, liens profonds)
 
 ## Déployer
 - [Android](deploiement/android.md)
