@@ -1,0 +1,75 @@
+# Un APK à chaque push (GitHub Actions)
+
+L'action **Naflow — APK Android** construit l'APK signé de ton app dans ta propre CI
+GitHub : c'est l'équivalent d'EAS Build, sans service tiers ni abonnement
+([RFC 0003](../rfc/0003-depot-github-vers-app.md), [RFC 0005](../rfc/0005-parite-expo-et-au-dela.md)).
+
+Un projet créé par `naflow new` a déjà son workflow : `.github/workflows/android.yml`.
+Pousse-le sur GitHub, et l'APK apparaît dans l'onglet **Actions**, artefact `apk-…`.
+
+## Le workflow
+
+```yaml
+name: Android
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: naflow
+        uses: Quentindurant/Naflow@main          # ou une version publiée : @v0.2.0
+        with:
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-${{ github.sha }}
+          path: ${{ steps.naflow.outputs.apk }}
+```
+
+## Entrées et sorties
+
+| Entrée | Par défaut | Rôle |
+|---|---|---|
+| `project` | `.` | Dossier qui contient `naflow.toml` (pour un dépôt avec plusieurs apps) |
+| `debug` | `false` | `true` : build de débogage |
+| `keystore-base64` | (vide) | Clé de publication `.jks` en base64 (`base64 -w0 cle.jks`), **en secret** |
+| `keystore-password` | (vide) | Son mot de passe, **en secret** |
+
+| Sortie | Valeur |
+|---|---|
+| `apk` | Chemin de l'APK construit |
+| `signature` | `publication`, ou `développement` (clé jetable : ne pas publier sur un store) |
+
+## Ce que fait l'action
+
+1. Installe Rust stable et la cible Android, puis **cargo-apk 0.10.0** et la **CLI `naflow`**
+   de la version de Naflow choisie (`@main`, `@v0.2.0`…), en versions verrouillées
+   (`--locked`).
+2. Lance `naflow doctor --corriger` : vérifie le SDK et le NDK du runner et ajoute les cibles
+   Rust des `architectures` de `naflow.toml`.
+3. Lance `naflow build android` : `sync`, puis compilation, signature et APK. Un résumé
+   (nom, taille) s'affiche dans la page du job.
+
+## Sécurité
+
+- Les entrées passent par des variables d'environnement et ne sont jamais interpolées dans
+  un script, ce qui exclut l'injection de commande par un nom de dossier.
+- La clé de publication n'existe sur le disque que le temps du build : fichier lisible par
+  le seul propriétaire, supprimé ensuite, même en cas d'échec.
+- Les actions utilisées sont épinglées par empreinte de commit. Dans ton dépôt, active
+  Dependabot pour `github-actions` afin de les garder à jour.
+- `@main` suit la dernière version de Naflow. Pour un build reproductible, épingle une
+  version publiée (`@v0.2.0`) ou une empreinte de commit.
+
+## Vérifié
+
+La CI de Naflow utilise cette action sur la démo du dépôt (`uses: ./`), à chaque push
+(voir [verification.md](../verification.md)).

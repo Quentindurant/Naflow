@@ -25,11 +25,11 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-010 | Crate `naflow-cli` minimale : `naflow web <url>` génère et construit l'APK de la coque | « Une commande » | APK produit depuis une URL en une commande | M | B-004 |
+| B-010 | `naflow web <url>` / `naflow new --modele web` : génère la coque d'un site et construit l'APK (la CLI existe : B-071) | « Une commande » | APK produit depuis une URL en une commande | S | B-004 |
 | B-011 | Lecture du `manifest.json` / favicon / `apple-touch-icon` + génération des icônes Android (adaptatives) et iOS | Zéro configuration | Icônes générées depuis un site de test (fixture locale) | M | B-010 |
 | B-012 | Projet de référence `examples/next-nest` (Next.js + NestJS minimal) | Base de test de la RFC 0003 | Le projet build en CI (Node) | M | — |
 | B-013 | Analyseur de compatibilité Next.js (routes embarquables ou connectées, avec raison) en Rust (parseur `oxc` ou `swc`) | Cœur de la RFC 0003 | Rapport correct sur `examples/next-nest` ; tests sur fixtures | L | B-012 |
-| B-014 | GitHub Action `naflow/build-action` + `npx naflow init` | « push → APK » | Un dépôt de test obtient son APK en Release | L | B-010, B-012 |
+| B-014b | Suite de l'action : `npx naflow init` (ajoute naflow.toml et le workflow à un projet web existant) ; APK et AAB attachés à la release GitHub sur tag ; version épinglée dans le workflow généré dès la première release | « push → APK » pour les projets web | Un dépôt de test obtient son APK en Release | M | B-014, B-012 |
 | B-015 | Paquet npm `@naflow/bridge` (types + repli sans effet dans le navigateur) | Réutiliser le code TS existant | Publié en local (pack), testé dans `examples/next-nest` | M | B-004 |
 | B-016 | Prototype QuickJS (`rquickjs`) : `col`/`text`/`button`/signaux pilotés depuis du JS, benchmark vs Rust | RFC 0004 P0 | Démo compteur en JS ; mesure publiée | L | — |
 | B-017 | Coque WKWebView iOS | Parité iOS (RFC 0002 P1) | Compile pour iOS ; non testé sans Mac (dit clairement) | M | B-004 |
@@ -125,6 +125,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-072 | Socle `naflow-modules` : trait `Backend`, backends Android (propriétés système), iOS (Foundation), bureau et simulé ; permissions typées ; modules `device` et `application` ; `naflow::modules` | [#7](https://github.com/Quentindurant/Naflow/pull/7) |
 | B-071 | CLI `naflow` : `new`, `doctor` (`--corriger`), `check`, `sync`, `build android`, `run android` ; architectures Android dans `naflow.toml` ; CI : projet neuf → tests → APK | [#8](https://github.com/Quentindurant/Naflow/pull/8) |
 | B-001 | `cargo fmt --check` et `cargo clippy -D warnings` dans la CI (job « Qualité »), `rustfmt.toml`, code reformaté, 3 remarques clippy corrigées | [#9](https://github.com/Quentindurant/Naflow/pull/9) |
+| B-014 | Action GitHub Naflow (`action.yml`) : APK signé à chaque push dans le dépôt de l'app ; `naflow new` génère le workflow ; la CI de Naflow l'utilise (`uses: ./`) | [#10](https://github.com/Quentindurant/Naflow/pull/10) |
 | B-040 | `cargo-deny` en CI (failles, licences, sources) + durcissement CI/release, `SECURITY.md` | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-041 | Dependabot (Cargo + GitHub Actions) | [#4](https://github.com/Quentindurant/Naflow/pull/4) |
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |

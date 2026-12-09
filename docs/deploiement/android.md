@@ -73,11 +73,17 @@ apps).
 2. En attendant, l'APK convient aux tests internes, à la distribution directe et à
    Firebase App Distribution.
 
-## CI
+## CI : un APK à chaque push
 
-Le workflow GitHub Actions `release.yml` construit l'APK à chaque tag `vX.Y.Z` et l'attache
-à la release GitHub. Pour signer avec ta vraie clé, ajoute les secrets du dépôt :
+Dans le dépôt de ton app, l'**action Naflow** construit l'APK à chaque push (l'équivalent
+d'EAS Build). Un projet créé par `naflow new` a déjà ce workflow :
+voir [github-actions.md](github-actions.md).
+
+Pour signer avec ta vraie clé, ajoute ces secrets au dépôt :
 - `ANDROID_KEYSTORE_BASE64` : `base64 -w0 cle.jks` ;
 - `ANDROID_KEYSTORE_PASSWORD`.
 
-Sans ces secrets, une clé de développement jetable est utilisée et la release l'indique.
+Sans ces secrets, une clé de développement jetable est utilisée, et l'action le signale.
+
+Dans le dépôt de Naflow, `release.yml` fait de même pour la démo à chaque version
+`vX.Y.Z`, et attache l'APK à la release GitHub.

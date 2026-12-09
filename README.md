@@ -71,6 +71,7 @@ cargo install --git https://github.com/Quentindurant/Naflow naflow-cli
 naflow new mon-app && cd mon-app            # une app prête à lancer et à tester
 naflow doctor                               # ce qui manque pour Android, et comment le corriger
 naflow run android                          # compile, installe et lance sur le téléphone branché
+git push                                    # sur GitHub : un APK à chaque push (action Naflow)
 ```
 
 Dans ce dépôt :
@@ -107,7 +108,7 @@ Mesuré sur un CPU serveur à 2,3 GHz sans GPU. Le budget d'une frame est de 16,
 | [CLI `naflow`](docs/guide/cli.md) | `new`, `doctor`, `check`, `sync`, `build android`, `run android` |
 | [`naflow.toml`](docs/guide/naflow-toml.md) | Configurer son app en un seul fichier (modules, permissions, liens profonds) |
 | [Modules natifs](docs/guide/modules.md) | Appareil, application, permissions… (équivalents des `expo-*`), testables sans téléphone |
-| [Android](docs/deploiement/android.md) · [iOS](docs/deploiement/ios.md) | Déploiement |
+| [Android](docs/deploiement/android.md) · [iOS](docs/deploiement/ios.md) · [GitHub Actions](docs/deploiement/github-actions.md) | Déploiement ; un APK à chaque push |
 | [Feuille de route](docs/roadmap.md) | De 0.1 à 1.0 |
 | [ADR](docs/adr/README.md) · [RFC](docs/rfc/README.md) | Décisions et propositions (dont [Next.js/NestJS → app](docs/rfc/0003-depot-github-vers-app.md) et [parité Expo](docs/rfc/0005-parite-expo-et-au-dela.md)) |
 | [Sécurité](SECURITY.md) | Signaler une faille, ce qui protège Naflow |
