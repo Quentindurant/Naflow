@@ -29,16 +29,23 @@ docs), puis la propose et la fusionne dans `main` si la CI est verte. Tout est t
 ## Ce qu'il fait à chaque passage
 
 1. **S'installe** : `scripts/install-deps-linux.sh` (SDK/NDK Android, cargo-apk, Vulkan logiciel), puis
-   **lit** : `CLAUDE.md`, `PRIORITES.md`, `BACKLOG.md`, la fin de `JOURNAL.md`, le CHANGELOG.
+   **lit** : `CLAUDE.md`, `PRIORITES.md`, `BACKLOG.md`, la fin de `JOURNAL.md`, le CHANGELOG,
+   [SECURITY.md](../../SECURITY.md) et la RFC qui encadre le sujet choisi (par exemple
+   [RFC 0005](../rfc/0005-parite-expo-et-au-dela.md) pour les modules façon Expo).
 2. **Répare d'abord** : si la CI de `main` est rouge, ou si une de ses PR précédentes est
    en échec, il corrige ça avant toute nouveauté.
+   **Traite ensuite les PR de Dependabot** (mises à jour de dépendances et d'actions) : il lit
+   les notes de version à la recherche de changements cassants, en particulier pour les actions
+   utilisées seulement par `release.yml` et `publier.yml` (la CI des PR ne les exécute pas), adapte
+   les workflows si besoin, puis fusionne si la CI est verte. Un doute sérieux : il laisse la PR
+   ouverte et l'explique dans le journal.
 3. **Choisit** une seule amélioration : la plus prioritaire de `PRIORITES.md`, sinon
    l'élément le plus haut et débloqué du backlog. Une tâche trop grosse est découpée en
    étapes livrables, et il livre la première.
 4. **Réalise** sur une branche `auto/AAAA-MM-JJ-sujet` : code, tests, mesures si c'est de la
    performance, captures si c'est visuel, docs, CHANGELOG.
-5. **Vérifie** : `cargo test --workspace --release` sans avertissement, et la compilation des
-   cibles concernées (Android, iOS).
+5. **Vérifie** : `cargo test --workspace --release` sans avertissement, la compilation des
+   cibles concernées (Android, iOS) et, s'il a touché aux dépendances, `cargo deny check`.
 6. **Propose** : il ouvre une pull request (quoi, pourquoi, comment c'est vérifié, élément du
    backlog), attend la CI et **fusionne si elle est verte**. Sinon il corrige ; s'il
    n'y arrive pas, il laisse la PR ouverte et l'explique dans le journal.
@@ -46,8 +53,12 @@ docs), puis la propose et la fusionne dans `main` si la CI est verte. Tout est t
    découvertes en chemin ajoutées et priorisées).
 
 ## Ses limites (volontaires)
-- Il ne pousse pas de tag de version et ne publie rien sur les stores : c'est toi qui
-  décides des versions (`scripts/release.sh`, voir [VERSIONING.md](../../VERSIONING.md)).
+- Il ne pousse pas de tag de version, ne lance **jamais** le workflow « Publier une version »
+  et ne publie rien sur les stores : c'est toi qui décides des versions (un clic, voir
+  [VERSIONING.md](../../VERSIONING.md)).
+- Il n'affaiblit pas la sécurité : pas d'action GitHub non épinglée par SHA, pas de permission
+  de jeton élargie sans raison écrite, pas d'exception ajoutée à `deny.toml` sans entrée au
+  backlog qui la justifie et prévoit sa levée (voir [SECURITY.md](../../SECURITY.md)).
 - Il ne change ni la licence, ni les décisions acceptées (ADR) sans en écrire un nouveau.
 - Il ne supprime pas de tests et ne désactive pas de vérification de la CI.
 - Il ne peut pas tester sur un vrai téléphone : il le signale dans

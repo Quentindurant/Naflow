@@ -58,6 +58,7 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- Consignes de l'agent : il traite les PR Dependabot (notes de version lues, fusion si CI verte), ne lance jamais « Publier une version » et n'affaiblit jamais la sécurité.
 - Publication en un clic : workflow « Publier une version » (onglet Actions de GitHub) qui
   vérifie, versionne, tague, construit l'APK et crée la release ; `release.yml` devient
   réutilisable. `scripts/release.sh` met aussi à jour la version des dépendances internes.
