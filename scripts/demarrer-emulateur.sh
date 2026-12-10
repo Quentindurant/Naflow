@@ -9,7 +9,9 @@ API="${1:-34}"
 JOURNAL="${2:-emulateur.log}"
 SDK="${ANDROID_HOME:?ANDROID_HOME doit pointer vers le SDK Android}"
 OUTILS="$SDK/cmdline-tools/latest/bin"
-IMAGE="system-images;android-$API;google_apis;x86_64"
+# Image AOSP « default » : pas de services Google. L'image google_apis saturait l'émulateur
+# de la CI après le démarrage (ANR en série) et Android finissait par tuer l'app testée.
+IMAGE="system-images;android-$API;default;x86_64"
 EMULATEUR="$SDK/emulator/emulator"
 ADB="$SDK/platform-tools/adb"
 
@@ -53,6 +55,9 @@ for _ in $(seq 1 120); do
 done
 [ "$demarre" = 1 ] || echec "l'émulateur n'a pas fini de démarrer en 10 minutes"
 echo "✅ émulateur Android $API démarré"
+# Juste après le démarrage, le système finit d'optimiser ses applications : on lui laisse
+# le temps de se calmer pour que l'essai mesure l'app, pas la machine.
+sleep 30
 
 "$ADB" shell wm dismiss-keyguard > /dev/null 2>&1 || true
 for reglage in window_animation_scale transition_animation_scale animator_duration_scale; do
