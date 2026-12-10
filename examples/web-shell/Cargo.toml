@@ -24,7 +24,7 @@ log.workspace = true
 # --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
 [package.metadata.android]
 apk_name = "naflow-web-shell"
-build_targets = ["aarch64-linux-android"]
+build_targets = ["aarch64-linux-android", "x86_64-linux-android"]
 package = "dev.naflow.webshell"
 
 [package.metadata.android.application]

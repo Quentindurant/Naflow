@@ -14,3 +14,5 @@ perimetre = "/"
 [android]
 sdk_min = 26
 sdk_cible = 34
+# x86_64 : l'émulateur Android de la CI (job « Coque web sur émulateur ») lance cet APK.
+architectures = ["arm64", "x86_64"]

@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- CI : nouveau job **« Coque web sur émulateur (Android 14) »** (B-004e). Un émulateur
+  x86_64 accéléré par KVM, piloté par les seuls outils officiels du SDK (aucune action
+  tierce), lance l'APK de `examples/web-shell`. `scripts/essai-emulateur-coque-web.sh`
+  vérifie que l'app démarre sans plantage ni ANR, que la WebView affiche la page (texte lu
+  par uiautomator), que la coque ne journalise aucune erreur et que le bouton retour ferme
+  l'app ; capture d'écran, arbre d'interface et journaux publiés en artefact.
+- `examples/web-shell` est construit pour `arm64` et `x86_64` (émulateurs).
 - Coque web Android (B-004c) : le **bouton retour** remonte l'historique du site, puis
   ferme l'app ; la WebView est mise en **pause** quand l'app passe en arrière-plan
   (JavaScript, minuteries, médias), reprise au retour, et libérée à la destruction.
