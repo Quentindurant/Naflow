@@ -1,15 +1,25 @@
 // Coque web Android de Naflow : la seule partie écrite en Java.
 //
 // Compilée en dex par build.rs (javac + d8 du SDK Android, sans Gradle) et chargée en
-// mémoire par la bibliothèque Rust (voir ADR 0011). Elle ne prend AUCUNE décision : chaque
-// navigation est confiée à `decide`, implémentée en Rust (naflow_web::WebShell::decide).
+// mémoire par la bibliothèque Rust (voir ADR 0011). Elle ne prend AUCUNE décision de
+// navigation : chaque URL est confiée à `decide`, implémentée en Rust
+// (naflow_web::WebShell::decide).
+//
+// La WebView vit dans SA PROPRE FENÊTRE (un Dialog plein écran) : la fenêtre de la
+// NativeActivity appartient au code natif (Window.takeSurface et takeInputQueue), une vue
+// posée dedans ne serait ni dessinée ni touchable.
 package dev.naflow.web;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -23,23 +33,78 @@ public final class WebShell {
     static final int IN_APP = 1;
     static final int EXTERNAL = 2;
 
+    // Accédés uniquement sur le thread UI.
+    private static Activity activity;
+    private static Dialog dialog;
+    private static WebView webView;
+
     private WebShell() {}
 
     /** Décision de navigation, implémentée en Rust et enregistrée par RegisterNatives. */
     private static native int decide(String url);
 
     /** Affiche `startUrl` dans une WebView plein écran (appelable depuis n'importe quel thread). */
-    public static void start(final Activity activity, final String startUrl) {
-        activity.runOnUiThread(new Runnable() {
+    public static void start(final Activity owner, final String startUrl) {
+        owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                show(activity, startUrl);
+                show(owner, startUrl);
             }
         });
     }
 
-    private static void show(Activity activity, String startUrl) {
-        WebView view = new WebView(activity);
+    /** Cycle de vie de l'activité, transmis par Rust (appelables depuis n'importe quel thread). */
+    public static void pause() {
+        onUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    webView.onPause();
+                }
+            }
+        });
+    }
+
+    public static void resume() {
+        onUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    webView.onResume();
+                }
+            }
+        });
+    }
+
+    public static void destroy() {
+        onUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (dialog != null) {
+                    dialog.dismiss();
+                    dialog = null;
+                }
+                if (webView != null) {
+                    webView.destroy();
+                    webView = null;
+                }
+                activity = null;
+            }
+        });
+    }
+
+    private static void onUiThread(Runnable action) {
+        Activity owner = activity;
+        if (owner != null) {
+            owner.runOnUiThread(action);
+        }
+    }
+
+    private static void show(final Activity owner, String startUrl) {
+        if (webView != null) {
+            return;
+        }
+        WebView view = new WebView(owner);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -54,8 +119,44 @@ public final class WebShell {
                 return intercept(v.getContext(), request.getUrl().toString(), request.isForMainFrame());
             }
         });
-        activity.setContentView(view);
+
+        // Thème plein écran (non flottant) : la fenêtre couvre tout l'écran, barre d'état gardée.
+        Dialog window = new Dialog(owner, android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+        window.setCancelable(false);
+        window.setOnKeyListener(new DialogInterface.OnKeyListener() {
+            @Override
+            public boolean onKey(DialogInterface d, int keyCode, KeyEvent event) {
+                if (keyCode != KeyEvent.KEYCODE_BACK) {
+                    return false;
+                }
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                    back();
+                }
+                return true;
+            }
+        });
+        window.setContentView(view, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        window.show();
+        Window w = window.getWindow();
+        if (w != null) {
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+
+        activity = owner;
+        dialog = window;
+        webView = view;
+        view.requestFocus();
         view.loadUrl(startUrl);
+    }
+
+    /** Bouton retour : page précédente du site, sinon fermeture de l'app. */
+    static void back() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else if (activity != null) {
+            activity.finish();
+        }
     }
 
     /** `true` : la WebView ne charge pas l'URL. */

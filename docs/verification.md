@@ -49,7 +49,7 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Clavier virtuel Android / iOS | ⏳ | Code présent, non testé sur appareil |
 | Cycle de vie (arrière-plan / retour) | ⏳ | Code présent, non testé sur appareil |
 | Coque web : politique de navigation (périmètre, liens externes, schémas refusés) | ✅ | 7 tests unitaires + doctest `naflow-web` |
-| Coque web Android : WebView plein écran, liens externes par Intent (`naflow-web-android`, `examples/web-shell`) | 🟡 | APK construit (`naflow build android`, 1 Mo) ; `android_main` exporté ; dex extrait de la bibliothèque et relu par `dexdump` (3 classes) ; permission `INTERNET` dans le manifeste ; codes Rust ↔ Java testés. **à chaque push, la CI construit l'APK de l'exemple et vérifie que le dex est embarqué et intègre** (`scripts/verifier-apk-coque-web.sh`). **Jamais lancé sur un appareil ni un émulateur** (pas de KVM dans le conteneur) |
+| Coque web Android : WebView plein écran dans sa propre fenêtre, liens externes par Intent, bouton retour (historique puis fermeture), pause/reprise (`naflow-web-android`, `examples/web-shell`) | 🟡 | APK construit (`naflow build android`) ; `android_main` exporté ; dex (5,9 Ko) relu par `dexdump` : méthodes `start`, `pause`, `resume`, `destroy`, `back`, `decide` ; permission `INTERNET` ; codes et signatures Rust ↔ Java testés ; à chaque push, la CI construit l'APK de l'exemple et vérifie le dex (`scripts/verifier-apk-coque-web.sh`). **Jamais lancé sur un appareil ni un émulateur** (pas de KVM dans le conteneur) |
 | Accessibilité, multi-touch, safe area | ❌ | [roadmap.md](roadmap.md) |
 
 ## Depuis v0.1.0 (non publié)

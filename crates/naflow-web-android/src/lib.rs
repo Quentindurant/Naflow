@@ -56,6 +56,28 @@ pub fn navigation_code(navigation: Navigation) -> i32 {
     }
 }
 
+/// Évènement du cycle de vie Android transmis à la WebView.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lifecycle {
+    /// L'app passe en arrière-plan : la WebView suspend JavaScript, minuteries et médias.
+    Pause,
+    /// L'app revient au premier plan.
+    Resume,
+    /// L'activité est détruite : fenêtre fermée, WebView libérée.
+    Destroy,
+}
+
+impl Lifecycle {
+    /// Méthode statique Java (`()V`) appelée pour cet évènement.
+    pub fn java_method(self) -> &'static str {
+        match self {
+            Lifecycle::Pause => "pause",
+            Lifecycle::Resume => "resume",
+            Lifecycle::Destroy => "destroy",
+        }
+    }
+}
+
 /// Source Java de la coque, embarquée pour les tests de cohérence avec ce fichier.
 #[cfg(test)]
 const JAVA_SOURCE: &str = include_str!("../java/dev/naflow/web/WebShell.java");
@@ -104,6 +126,21 @@ mod tests {
         assert!(JAVA_SOURCE.contains("package dev.naflow.web;"));
         assert!(JAVA_SOURCE.contains("public final class WebShell"));
         assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
-        assert!(JAVA_SOURCE.contains("public static void start(final Activity activity, final String startUrl)"));
+        assert!(JAVA_SOURCE.contains("public static void start(final Activity owner, final String startUrl)"));
+        for event in [Lifecycle::Pause, Lifecycle::Resume, Lifecycle::Destroy] {
+            let signature = format!("public static void {}()", event.java_method());
+            assert!(JAVA_SOURCE.contains(&signature), "méthode Java absente : {signature}");
+        }
+    }
+
+    #[test]
+    fn webview_dans_sa_propre_fenetre() {
+        // La fenêtre de la NativeActivity appartient au code natif (takeSurface,
+        // takeInputQueue) : la WebView ne doit jamais y être posée.
+        assert!(!JAVA_SOURCE.contains("activity.setContentView") && !JAVA_SOURCE.contains("owner.setContentView"));
+        assert!(JAVA_SOURCE.contains("new Dialog(owner"));
+        // Le bouton retour remonte l'historique avant de fermer l'app.
+        assert!(JAVA_SOURCE.contains("webView.canGoBack()"));
+        assert!(JAVA_SOURCE.contains("KeyEvent.KEYCODE_BACK"));
     }
 }

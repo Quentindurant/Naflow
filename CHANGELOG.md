@@ -10,6 +10,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Coque web Android (B-004c) : le **bouton retour** remonte l'historique du site, puis
+  ferme l'app ; la WebView est mise en **pause** quand l'app passe en arrière-plan
+  (JavaScript, minuteries, médias), reprise au retour, et libérée à la destruction.
 - CI : le job « APK Android » construit aussi l'APK de la coque web (`examples/web-shell`),
   le publie en artefact et vérifie avec `scripts/verifier-apk-coque-web.sh` que la classe
   Java y est embarquée et intègre (taille et somme Adler-32 du dex, classe `WebShell`,
@@ -90,6 +93,14 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (fonctionnement, priorités du propriétaire, backlog priorisé, journal).
 - `scripts/install-deps-linux.sh` : installe en une commande les outils de développement
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
+
+### Corrigé
+- Coque web Android : la WebView s'affiche dans **sa propre fenêtre** (Dialog plein
+  écran). Posée dans la fenêtre de la `NativeActivity`, qui appartient au code natif
+  (`takeSurface`, `takeInputQueue`), elle n'aurait été ni dessinée ni touchable. Les
+  entrées qui arrivent à la fenêtre native sont rendues au système comme non traitées
+  (sinon l'app se bloque). Défaut déduit de la documentation Android, non observé faute
+  d'appareil.
 
 ### Sécurité
 - WebView de la coque : pas d'accès aux fichiers ni aux content providers, pas de contenu
