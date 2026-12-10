@@ -141,6 +141,8 @@ mod tests {
         assert!(JAVA_SOURCE.contains("if (activity == owner && webView != null) {\n            return;"));
         assert!(JAVA_SOURCE.contains("if (activity == owner) {\n                    close();"));
         assert_eq!(JAVA_SOURCE.matches("activity == owner").count(), 4, "start, pause, resume, destroy");
+        // Une instance revenue au premier plan sans WebView la retrouve (pas d'écran noir).
+        assert!(JAVA_SOURCE.contains("show(owner, currentStartUrl);"));
     }
 
     #[test]

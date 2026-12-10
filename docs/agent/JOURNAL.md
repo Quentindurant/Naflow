@@ -33,6 +33,11 @@ Une entrée par passage, **la plus récente en haut**. Format :
   `pause`/`resume`/`destroy` rattachés à leur activité, ancienne WebView fermée ; toujours
   deux blocs `unsafe` (activité factorisée dans `with_activity`). Scénario ajouté à
   l'essai : fermer par retour puis rouvrir → la page doit réapparaître.
+- 2e passage CI : relance OK ; nouveau cas, avec deux instances empilées le retour ferme
+  la plus récente et réaffiche l'ancienne… sans WebView (écran noir). Correction
+  (tentative 2/2) : une instance revenue au premier plan sans WebView la retrouve
+  (`resume` → `show` avec l'URL de départ) ; l'essai accepte plusieurs retours pour
+  fermer une pile d'instances, en exigeant la page à chaque étape.
 - PR : #17 (fusion si la CI est verte).
 - Prochain passage : B-004f (écran de lancement aux couleurs du site).
 
