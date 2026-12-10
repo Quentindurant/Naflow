@@ -22,8 +22,19 @@ echec() {
 
 yes 2>/dev/null | "$OUTILS/sdkmanager" --licenses > /dev/null || true
 "$OUTILS/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+# avdmanager et l'émulateur doivent lire le même dossier d'appareils virtuels : on le
+# fixe, puis on vérifie où avdmanager a réellement écrit (sa règle varie selon les versions
+# et les variables ANDROID_USER_HOME / ANDROID_SDK_HOME du système).
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$OUTILS/avdmanager" create avd -n naflow -k "$IMAGE" -d pixel_6 --force > /dev/null
-echo "✅ image $IMAGE installée, appareil virtuel « naflow » créé"
+if [ ! -f "$ANDROID_AVD_HOME/naflow.ini" ]; then
+  ini="$(find "$HOME" "${ANDROID_USER_HOME:-/nonexistent}" "${ANDROID_SDK_HOME:-/nonexistent}" -name naflow.ini 2>/dev/null | head -n 1)"
+  [ -n "$ini" ] || echec "appareil virtuel « naflow » introuvable après sa création"
+  ANDROID_AVD_HOME="$(dirname "$ini")"
+  export ANDROID_AVD_HOME
+fi
+echo "✅ image $IMAGE installée, appareil virtuel « naflow » créé dans $ANDROID_AVD_HOME"
 "$EMULATEUR" -accel-check || echec "accélération matérielle (KVM) indisponible"
 "$EMULATEUR" -list-avds
 
