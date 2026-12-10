@@ -40,6 +40,8 @@ public final class WebShell {
     private static Activity activity;
     private static Dialog dialog;
     private static WebView webView;
+    // URL de départ, pour réafficher la coque dans une instance revenue au premier plan.
+    private static String currentStartUrl;
 
     private WebShell() {}
 
@@ -51,6 +53,7 @@ public final class WebShell {
         owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                currentStartUrl = startUrl;
                 show(owner, startUrl);
             }
         });
@@ -78,6 +81,10 @@ public final class WebShell {
             public void run() {
                 if (activity == owner && webView != null) {
                     webView.onResume();
+                } else if (currentStartUrl != null) {
+                    // Instance revenue au premier plan sans WebView (une instance plus récente
+                    // la lui avait prise, puis a été fermée) : on la lui rend.
+                    show(owner, currentStartUrl);
                 }
             }
         });

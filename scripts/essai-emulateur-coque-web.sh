@@ -123,11 +123,18 @@ if grep -F "coque web :" "$SORTIE/logcat.txt"; then
 fi
 echo "✅ ni plantage, ni ANR, ni erreur de la coque"
 
+# Appuie sur retour jusqu'à fermer l'app. Si plusieurs instances de l'activité sont
+# empilées (lancement par `am start` puis par le lanceur), chaque retour ferme la plus
+# récente et l'instance qui réapparaît doit de nouveau afficher la page (pas d'écran noir).
 fermer_par_retour() {
-  adb shell input keyevent KEYCODE_BACK
-  for _ in $(seq 1 10); do
-    sleep 1
-    au_premier_plan || return 0
+  for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK
+    for _ in $(seq 1 10); do
+      sleep 1
+      au_premier_plan || return 0
+    done
+    attendre "$ACCUEIL" 30
+    echo "   une instance précédente de l'activité réapparaît avec la page"
   done
   echec "le bouton retour n'a pas fermé l'app"
 }
