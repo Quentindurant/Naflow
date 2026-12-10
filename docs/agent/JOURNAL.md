@@ -17,7 +17,14 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Départ : CI de `main` verte ; #16 sans commentaire du propriétaire.
 - Fait : image `default` (AOSP, sans services Google) au lieu de `google_apis`, qui saturait
   l'émulateur ; 30 s de pause après le démarrage pour que le système se calme.
-- PR : #16, voir son état ci-dessous.
+- Vérifié : **12 jobs CI verts, dont « Coque web sur émulateur »** : sur Android 14,
+  l'APK s'installe, la WebView affiche la page (« Example Domain » lu par uiautomator),
+  aucun plantage/ANR/erreur de la coque, le bouton retour ferme l'app. Capture regardée :
+  page en plein écran sous la barre d'état. Première preuve que la coque marche sur Android.
+- Découvert : B-004g (page de test du projet au lieu d'`example.com`, qui demande à ne pas
+  servir aux tests ; vérifier aussi lien externe, retour dans l'historique, pause/reprise).
+- PR : #16, fusionnée.
+- Prochain passage : B-004f (écran de lancement aux couleurs du site) ou B-004g.
 
 ## 2026-12-10 (2) — Coque web lancée sur un émulateur Android en CI (B-004e)
 - Élément : priorité n° 1 → B-004e (aucune preuve n'existait encore que la coque fonctionne).
