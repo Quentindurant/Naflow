@@ -12,6 +12,13 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-10 (3) — Reprise de #16 : émulateur sur l'image AOSP
+- Élément : réparer d'abord → PR #16 (B-004e), laissée ouverte au passage précédent.
+- Départ : CI de `main` verte ; #16 sans commentaire du propriétaire.
+- Fait : image `default` (AOSP, sans services Google) au lieu de `google_apis`, qui saturait
+  l'émulateur ; 30 s de pause après le démarrage pour que le système se calme.
+- PR : #16, voir son état ci-dessous.
+
 ## 2026-12-10 (2) — Coque web lancée sur un émulateur Android en CI (B-004e)
 - Élément : priorité n° 1 → B-004e (aucune preuve n'existait encore que la coque fonctionne).
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé depuis le passage précédent.
