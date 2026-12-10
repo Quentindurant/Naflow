@@ -28,7 +28,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : tests du workspace, fmt, clippy (hôte et Android) sans avertissement ; APK
   construit, `scripts/verifier-apk-coque-web.sh` vert, `dexdump` liste les nouvelles méthodes.
   **Toujours rien de lancé sur appareil** : B-004e (émulateur en CI) devient le plus utile.
-- PR : voir ci-dessous.
+- PR : #15 (fusion si la CI est verte).
 - Prochain passage : B-004e (émulateur en CI, capture) pour enfin observer la coque, puis B-004f.
 
 ## 2026-12-09 (3) — Coque web en CI : APK de l'exemple et dex vérifié (B-004d)
