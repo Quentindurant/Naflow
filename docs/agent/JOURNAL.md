@@ -22,10 +22,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
   FATAL EXCEPTION / ANR / « coque web : », bouton retour qui ferme l'app) ; artefacts
   (capture, ui.xml, logcat). `examples/web-shell` construit aussi pour x86_64.
 - Vérifié en local : APK arm64 + x86_64, dex vérifié dans les deux bibliothèques ; YAML et
-  scripts valides (`bash -n`, boucle d'attente testée avec un faux adb). **L'émulateur ne
-  tourne pas ici (pas de KVM) : le premier vrai essai est celui de la CI de la PR.**
-- PR : voir ci-dessous.
-- Prochain passage : selon le résultat de l'émulateur ; sinon B-004f (écran de lancement).
+  scripts valides (`bash -n`, boucle d'attente testée avec un faux adb).
+- Résultats en CI (3 essais, dont 2 corrections, la limite) :
+  1. l'émulateur ne répond pas en 10 min et rien n'est publié → démarrage déplacé dans
+     `scripts/demarrer-emulateur.sh` (accélération vérifiée, journal publié) ; au passage,
+     avertissement de dépréciation de la macro `native_method!` (jni 0.22) sous rustc 1.100
+     neutralisé ;
+  2. KVM utilisable, mais « Unknown AVD name » : avdmanager écrit ailleurs → `ANDROID_AVD_HOME`
+     fixé ;
+  3. **l'émulateur démarre, l'app s'installe et démarre** (affichée en 3,5 s), **la WebView
+     est créée** (processus de rendu `SandboxedProcessService`, rendu GL dans les journaux),
+     aucun plantage de la coque ; mais l'image `google_apis` est saturée juste après le
+     démarrage (« System UI isn't responding », ANR des services Google), le texte n'est pas
+     lu à temps et Android tue l'app au bout de 2 min parce qu'elle « dépend du fournisseur
+     de polices de Google Play services, en train de mourir ».
+- PR : #16, **laissée ouverte** (limite de 2 corrections atteinte) : job « Coque web sur
+  émulateur » rouge pour une raison d'environnement, pas de la coque.
+- Prochain passage : passer l'émulateur sur l'image `default` (AOSP, sans services Google,
+  plus légère) et laisser le système se calmer après le démarrage, puis fusionner #16 si le
+  job est vert ; ensuite B-004f (écran de lancement).
 
 ## 2026-12-10 — Coque web : sa propre fenêtre, bouton retour, cycle de vie (B-004c)
 - Élément : priorité n° 1 → B-004c (l'écran de lancement est séparé en B-004f).
