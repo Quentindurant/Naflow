@@ -25,7 +25,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   APK construit avec `usesCleartextTraffic`, dex vérifié, serveur de test servi, extraction
   des éléments d'écran testée sur un XML fabriqué ; tests, fmt, clippy du workspace verts.
   Le scénario lui-même ne tourne qu'en CI (pas de KVM ici).
-- PR : voir ci-dessous.
+- PR : #17 (fusion si la CI est verte).
 - Prochain passage : B-004f (écran de lancement aux couleurs du site).
 
 ## 2026-12-10 (3) — Reprise de #16 : émulateur sur l'image AOSP
