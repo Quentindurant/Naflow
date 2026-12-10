@@ -38,7 +38,12 @@ Une entrée par passage, **la plus récente en haut**. Format :
   (tentative 2/2) : une instance revenue au premier plan sans WebView la retrouve
   (`resume` → `show` avec l'URL de départ) ; l'essai accepte plusieurs retours pour
   fermer une pile d'instances, en exigeant la page à chaque étape.
-- PR : #17 (fusion si la CI est verte).
+- Résultat : **12 jobs verts**. Sur Android 14, tout le scénario passe : accueil, page 2
+  dans l'app, retour dans l'historique, lien extérieur confié au navigateur du système,
+  arrière-plan puis reprise dans le même processus, journaux propres, pile de trois
+  instances refermée par retours successifs (chacune réaffichant la page), réouverture
+  après fermeture avec la page affichée.
+- PR : #17, fusionnée.
 - Prochain passage : B-004f (écran de lancement aux couleurs du site).
 
 ## 2026-12-10 (3) — Reprise de #16 : émulateur sur l'image AOSP
