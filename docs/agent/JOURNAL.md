@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-10 (2) — Coque web lancée sur un émulateur Android en CI (B-004e)
+- Élément : priorité n° 1 → B-004e (aucune preuve n'existait encore que la coque fonctionne).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé depuis le passage précédent.
+- Fait : job CI « Coque web sur émulateur (Android 14) » : KVM, `sdkmanager` +
+  `avdmanager` + `emulator` (outils officiels du SDK, aucune action tierce à épingler),
+  image `google_apis` x86_64 ; `scripts/essai-emulateur-coque-web.sh` (installation,
+  démarrage, WebView et texte « Example Domain » lus par uiautomator, journaux sans
+  FATAL EXCEPTION / ANR / « coque web : », bouton retour qui ferme l'app) ; artefacts
+  (capture, ui.xml, logcat). `examples/web-shell` construit aussi pour x86_64.
+- Vérifié en local : APK arm64 + x86_64, dex vérifié dans les deux bibliothèques ; YAML et
+  scripts valides (`bash -n`, boucle d'attente testée avec un faux adb). **L'émulateur ne
+  tourne pas ici (pas de KVM) : le premier vrai essai est celui de la CI de la PR.**
+- PR : voir ci-dessous.
+- Prochain passage : selon le résultat de l'émulateur ; sinon B-004f (écran de lancement).
+
 ## 2026-12-10 — Coque web : sa propre fenêtre, bouton retour, cycle de vie (B-004c)
 - Élément : priorité n° 1 → B-004c (l'écran de lancement est séparé en B-004f).
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé depuis le passage précédent.
