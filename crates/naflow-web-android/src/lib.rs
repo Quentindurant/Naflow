@@ -128,9 +128,19 @@ mod tests {
         assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
         assert!(JAVA_SOURCE.contains("public static void start(final Activity owner, final String startUrl)"));
         for event in [Lifecycle::Pause, Lifecycle::Resume, Lifecycle::Destroy] {
-            let signature = format!("public static void {}()", event.java_method());
+            let signature = format!("public static void {}(final Activity owner)", event.java_method());
             assert!(JAVA_SOURCE.contains(&signature), "méthode Java absente : {signature}");
         }
+    }
+
+    #[test]
+    fn plusieurs_instances_de_l_activite_dans_le_meme_processus() {
+        // Une nouvelle instance de l'activité (app rouverte dans le même processus) rappelle
+        // `start` : l'ancienne WebView est fermée, et le cycle de vie ne touche que la WebView
+        // de l'activité concernée.
+        assert!(JAVA_SOURCE.contains("if (activity == owner && webView != null) {\n            return;"));
+        assert!(JAVA_SOURCE.contains("if (activity == owner) {\n                    close();"));
+        assert_eq!(JAVA_SOURCE.matches("activity == owner").count(), 4, "start, pause, resume, destroy");
     }
 
     #[test]

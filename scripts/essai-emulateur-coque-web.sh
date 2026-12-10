@@ -11,7 +11,9 @@
 #  5. après un passage en arrière-plan (touche Accueil), l'app revient dans le même
 #     processus (pause puis reprise, pas de redémarrage) ;
 #  6. aucun plantage, ANR ni erreur « coque web : » dans les journaux ;
-#  7. le bouton retour, sans historique, ferme l'app.
+#  7. le bouton retour, sans historique, ferme l'app ;
+#  8. rouverte aussitôt (même processus, nouvelle instance de l'activité), elle réaffiche
+#     la page au lieu d'un écran noir.
 # Captures, arbre d'interface et journaux sont écrits dans le dossier de sortie.
 #
 # Usage : scripts/essai-emulateur-coque-web.sh app.apk paquet [dossier-de-sortie]
@@ -121,12 +123,22 @@ if grep -F "coque web :" "$SORTIE/logcat.txt"; then
 fi
 echo "✅ ni plantage, ni ANR, ni erreur de la coque"
 
-adb shell input keyevent KEYCODE_BACK
-for _ in $(seq 1 10); do
-  sleep 1
-  au_premier_plan || {
-    echo "✅ bouton retour sans historique : l'app se ferme"
-    exit 0
-  }
-done
-echec "le bouton retour n'a pas fermé l'app"
+fermer_par_retour() {
+  adb shell input keyevent KEYCODE_BACK
+  for _ in $(seq 1 10); do
+    sleep 1
+    au_premier_plan || return 0
+  done
+  echec "le bouton retour n'a pas fermé l'app"
+}
+
+fermer_par_retour
+echo "✅ bouton retour sans historique : l'app se ferme"
+
+# Rouverte juste après, l'app retrouve souvent son processus : Android crée une nouvelle
+# instance de l'activité et la coque doit réafficher la page (régression : écran noir).
+adb shell monkey -p "$PAQUET" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+attendre "$ACCUEIL"
+adb exec-out screencap -p > "$SORTIE/3-reouverture.png"
+echo "✅ app rouverte après le bouton retour : la page s'affiche de nouveau"
+fermer_par_retour

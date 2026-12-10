@@ -5,7 +5,7 @@
 //! `android-activity`, et l'enregistrement de la méthode native `decide`.
 
 use std::fmt;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use jni::errors::{Error as JniError, LogErrorAndDefault};
@@ -22,9 +22,11 @@ static DEX: &[u8] = include_bytes!(env!("NAFLOW_WEB_DEX"));
 /// Pourquoi le dex est vide, le cas échéant.
 const DEX_ERROR: &str = include_str!(env!("NAFLOW_WEB_DEX_ERREUR"));
 
-/// Configuration de la coque, lue par la méthode native `decide`.
-static SHELL: OnceLock<WebShell> = OnceLock::new();
-/// La classe chargée reste référencée pour toute la vie du processus.
+/// Configuration de la coque, lue par la méthode native `decide`. Remplaçable : Android peut
+/// créer une nouvelle instance de l'activité dans le même processus (app rouverte après le
+/// bouton retour, relance depuis une autre app), et `android_main` est alors rappelé.
+static SHELL: RwLock<Option<WebShell>> = RwLock::new(None);
+/// La classe Java, chargée une fois par processus puis réutilisée par chaque activité.
 static CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
 /// `decide(String) -> int`, appelée par Java à chaque navigation. Une erreur ou une panique
@@ -40,9 +42,9 @@ const DECIDE: NativeMethod = native_method! {
 
 fn decide<'local>(env: &mut Env<'local>, _class: JClass<'local>, url: JString<'local>) -> Result<jint, JniError> {
     let url = url.try_to_string(env)?;
-    let code = match SHELL.get() {
-        Some(shell) => navigation_code(shell.decide(&url)),
-        None => crate::BLOCKED,
+    let code = match SHELL.read() {
+        Ok(guard) => guard.as_ref().map_or(crate::BLOCKED, |shell| navigation_code(shell.decide(&url))),
+        Err(_) => crate::BLOCKED,
     };
     Ok(code)
 }
@@ -52,8 +54,6 @@ fn decide<'local>(env: &mut Env<'local>, _class: JClass<'local>, url: JString<'l
 pub enum StartError {
     /// La bibliothèque a été compilée sans la classe Java (SDK Android ou `javac` absent).
     MissingDex(&'static str),
-    /// [`start`] a déjà été appelée dans ce processus.
-    AlreadyStarted,
     /// Un appel JNI a échoué.
     Jni(JniError),
 }
@@ -62,7 +62,6 @@ impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             StartError::MissingDex(reason) => write!(f, "classe Java de la coque absente de l'APK : {reason}"),
-            StartError::AlreadyStarted => write!(f, "la coque web est déjà lancée"),
             StartError::Jni(e) => write!(f, "appel JNI en échec : {e}"),
         }
     }
@@ -76,87 +75,120 @@ impl From<JniError> for StartError {
     }
 }
 
+/// Appelle `f` avec l'activité Java de `app`.
+fn with_activity<T>(
+    env: &mut Env<'_>,
+    app: &AndroidApp,
+    f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> Result<T, JniError>,
+) -> Result<T, JniError> {
+    let raw_activity = app.activity_as_ptr() as jobject;
+    // SAFETY : `activity_as_ptr` renvoie une référence globale JNI valide tant que `app`
+    // existe ; elle est seulement empruntée le temps de cet appel (pas d'`Auto` ni de
+    // `Global` qui la libérerait), comme le préconise la doc d'android-activity.
+    #[allow(unsafe_code)]
+    let activity = unsafe { env.as_cast_raw::<Global<JObject>>(&raw_activity)? };
+    f(env, &activity)
+}
+
+/// Charge la classe Java de la coque (une fois par processus) et enregistre `decide`.
+fn load_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<(), JniError> {
+    if CLASS.get().is_some() {
+        return Ok(());
+    }
+    // Chargement du dex en mémoire, avec le chargeur de classes de l'app comme parent.
+    let bytes = env.byte_array_from_slice(DEX)?;
+    let buffer = env
+        .call_static_method(
+            jni_str!("java/nio/ByteBuffer"),
+            jni_str!("wrap"),
+            jni_sig!("([B)Ljava/nio/ByteBuffer;"),
+            &[JValue::Object(&bytes)],
+        )?
+        .l()?;
+    let parent =
+        env.call_method(activity, jni_str!("getClassLoader"), jni_sig!("()Ljava/lang/ClassLoader;"), &[])?.l()?;
+    let loader = env.new_object(
+        jni_str!("dalvik/system/InMemoryDexClassLoader"),
+        jni_sig!("(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
+        &[JValue::Object(&buffer), JValue::Object(&parent)],
+    )?;
+    let name = env.new_string("dev.naflow.web.WebShell")?;
+    let class = env
+        .call_method(
+            &loader,
+            jni_str!("loadClass"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
+            &[JValue::Object(&name)],
+        )?
+        .l()?;
+    let class = env.cast_local::<JClass>(class)?;
+
+    // SAFETY : `DECIDE` est construit par `native_method!`, qui vérifie à la compilation
+    // que `decide` a la signature `(Ljava/lang/String;)I` d'une méthode statique, et
+    // la méthode Java `decide` est bien `static native int decide(String)` (vérifié par
+    // le test `signatures_java_attendues_par_rust`).
+    #[allow(unsafe_code)]
+    unsafe {
+        env.register_native_methods(&class, &[DECIDE])?;
+    }
+    let global = env.new_global_ref(&class)?;
+    let _ = CLASS.set(global);
+    Ok(())
+}
+
 /// Affiche `shell.start_url()` dans une WebView plein écran et branche la politique de
 /// navigation. Revient tout de suite : la WebView est créée sur le thread UI.
+///
+/// Peut être appelée à nouveau pour une nouvelle instance de l'activité dans le même
+/// processus : la configuration est remplacée et l'ancienne WebView fermée.
 pub fn start(app: &AndroidApp, shell: WebShell) -> Result<(), StartError> {
     if DEX.is_empty() {
         return Err(StartError::MissingDex(DEX_ERROR));
     }
     let start_url = shell.start_url().to_string();
-    SHELL.set(shell).map_err(|_| StartError::AlreadyStarted)?;
+    if let Ok(mut guard) = SHELL.write() {
+        *guard = Some(shell);
+    }
     let vm = JavaVM::singleton()?;
-    vm.attach_current_thread(|env| -> Result<(), StartError> {
-        let raw_activity = app.activity_as_ptr() as jobject;
-        // SAFETY : `activity_as_ptr` renvoie une référence globale JNI valide tant que
-        // `app` existe ; elle est seulement empruntée le temps de cet appel (pas d'`Auto`
-        // ni de `Global` qui la libérerait), comme le préconise la doc d'android-activity.
-        #[allow(unsafe_code)]
-        let activity = unsafe { env.as_cast_raw::<Global<JObject>>(&raw_activity)? };
-
-        // Chargement du dex en mémoire, avec le chargeur de classes de l'app comme parent.
-        let bytes = env.byte_array_from_slice(DEX)?;
-        let buffer = env
-            .call_static_method(
-                jni_str!("java/nio/ByteBuffer"),
-                jni_str!("wrap"),
-                jni_sig!("([B)Ljava/nio/ByteBuffer;"),
-                &[JValue::Object(&bytes)],
-            )?
-            .l()?;
-        let parent =
-            env.call_method(&*activity, jni_str!("getClassLoader"), jni_sig!("()Ljava/lang/ClassLoader;"), &[])?.l()?;
-        let loader = env.new_object(
-            jni_str!("dalvik/system/InMemoryDexClassLoader"),
-            jni_sig!("(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
-            &[JValue::Object(&buffer), JValue::Object(&parent)],
-        )?;
-        let name = env.new_string("dev.naflow.web.WebShell")?;
-        let class = env
-            .call_method(
-                &loader,
-                jni_str!("loadClass"),
-                jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
-                &[JValue::Object(&name)],
-            )?
-            .l()?;
-        let class = env.cast_local::<JClass>(class)?;
-
-        // SAFETY : `DECIDE` est construit par `native_method!`, qui vérifie à la compilation
-        // que `decide` a la signature `(Ljava/lang/String;)I` d'une méthode statique, et
-        // la méthode Java `decide` est bien `static native int decide(String)` (vérifié par
-        // le test `signatures_java_attendues_par_rust`).
-        #[allow(unsafe_code)]
-        unsafe {
-            env.register_native_methods(&class, &[DECIDE])?;
-        }
-        let global = env.new_global_ref(&class)?;
-        let _ = CLASS.set(global);
-
-        let url = env.new_string(&start_url)?;
-        env.call_static_method(
-            &class,
-            jni_str!("start"),
-            jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)V"),
-            &[JValue::Object(&activity), JValue::Object(&url)],
-        )?;
-        Ok(())
-    })
+    vm.attach_current_thread(|env| -> Result<(), JniError> {
+        with_activity(env, app, |env, activity| {
+            load_class(env, activity)?;
+            let class = CLASS.get().ok_or(JniError::NullPtr("classe de la coque"))?;
+            let url = env.new_string(&start_url)?;
+            env.call_static_method(
+                class,
+                jni_str!("start"),
+                jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)V"),
+                &[JValue::Object(activity), JValue::Object(&url)],
+            )?;
+            Ok(())
+        })
+    })?;
+    Ok(())
 }
 
-/// Transmet un évènement du cycle de vie à la classe Java (qui l'exécute sur le thread UI).
-fn notify(event: Lifecycle) {
+/// Transmet un évènement du cycle de vie de l'activité de `app` à la classe Java (qui
+/// l'exécute sur le thread UI, et seulement si cette activité porte la WebView).
+fn notify(app: &AndroidApp, event: Lifecycle) {
     let Some(class) = CLASS.get() else {
         return;
     };
     let result = JavaVM::singleton().and_then(|vm| {
         vm.attach_current_thread(|env| -> Result<(), JniError> {
-            let name = match event {
-                Lifecycle::Pause => jni_str!("pause"),
-                Lifecycle::Resume => jni_str!("resume"),
-                Lifecycle::Destroy => jni_str!("destroy"),
-            };
-            env.call_static_method(class, name, jni_sig!("()V"), &[])?;
-            Ok(())
+            with_activity(env, app, |env, activity| {
+                let name = match event {
+                    Lifecycle::Pause => jni_str!("pause"),
+                    Lifecycle::Resume => jni_str!("resume"),
+                    Lifecycle::Destroy => jni_str!("destroy"),
+                };
+                env.call_static_method(
+                    class,
+                    name,
+                    jni_sig!("(Landroid/app/Activity;)V"),
+                    &[JValue::Object(activity)],
+                )?;
+                Ok(())
+            })
         })
     });
     if let Err(e) = result {
@@ -195,7 +227,7 @@ pub fn run(app: AndroidApp, shell: WebShell) {
             }
         }
         if let Some(event) = lifecycle {
-            notify(event);
+            notify(&app, event);
             if event == Lifecycle::Destroy {
                 return;
             }

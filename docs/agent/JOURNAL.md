@@ -25,6 +25,14 @@ Une entrée par passage, **la plus récente en haut**. Format :
   APK construit avec `usesCleartextTraffic`, dex vérifié, serveur de test servi, extraction
   des éléments d'écran testée sur un XML fabriqué ; tests, fmt, clippy du workspace verts.
   Le scénario lui-même ne tourne qu'en CI (pas de KVM ici).
+- **Défaut réel trouvé par l'essai** (1er passage CI) : après le lien extérieur, la relance
+  de l'app crée une nouvelle instance de l'activité dans le même processus → `android_main`
+  rappelé → « coque web : la coque web est déjà lancée » → écran noir. Même cas sur un vrai
+  téléphone : quitter par le bouton retour puis rouvrir. Correction (tentative 1/2) :
+  configuration remplaçable (`RwLock`), classe Java chargée une fois et réutilisée,
+  `pause`/`resume`/`destroy` rattachés à leur activité, ancienne WebView fermée ; toujours
+  deux blocs `unsafe` (activité factorisée dans `with_activity`). Scénario ajouté à
+  l'essai : fermer par retour puis rouvrir → la page doit réapparaître.
 - PR : #17 (fusion si la CI est verte).
 - Prochain passage : B-004f (écran de lancement aux couleurs du site).
 
