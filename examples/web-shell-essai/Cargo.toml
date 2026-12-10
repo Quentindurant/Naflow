@@ -1,0 +1,44 @@
+[package]
+name = "naflow-web-shell-essai"
+description = "App d'essai de la coque web : site de test local, lancée sur émulateur par la CI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "naflow_web_shell_essai"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+naflow-config.workspace = true
+naflow-web.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+naflow-web-android.workspace = true
+android_logger = "0.15"
+log.workspace = true
+
+# --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
+[package.metadata.android]
+apk_name = "naflow-web-shell-essai"
+build_targets = ["x86_64-linux-android"]
+package = "dev.naflow.webshell.essai"
+
+[package.metadata.android.application]
+label = "Naflow Essai"
+theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
+uses_cleartext_traffic = true
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
+orientation = "unspecified"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"

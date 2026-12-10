@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Essai de la coque web sur émulateur étendu (B-004g) : nouvelle app d'essai
+  `examples/web-shell-essai` et son site de test (`site/`), servi par la CI sur la
+  machine hôte ; la CI ne sollicite plus de site extérieur. Le scénario vérifie aussi un
+  lien du périmètre ouvert dans l'app, le retour dans l'historique, un lien hors
+  périmètre qui ne se charge pas dans l'app, et le passage en arrière-plan puis le retour
+  dans le même processus.
 - CI : nouveau job **« Coque web sur émulateur (Android 14) »** (B-004e). Un émulateur
   x86_64 accéléré par KVM, piloté par les seuls outils officiels du SDK (aucune action
   tierce), lance l'APK de `examples/web-shell`. `scripts/essai-emulateur-coque-web.sh`

@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-10 (4) — Essai complet de la coque sur émulateur (B-004g)
+- Élément : priorité n° 1 → B-004g.
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Fait : app d'essai `examples/web-shell-essai` (http local vers `10.0.2.2:8765`, seul cas
+  où le http est permis ; x86_64 seulement) et son site de test (`site/` : accueil, page 2,
+  lien vers une autre origine) ; serveur `python3 -m http.server` dans le job ; script
+  d'essai réécrit : accueil affiché, lien du périmètre → page 2, retour → accueil sans
+  quitter l'app, lien extérieur non chargé dans l'app, Accueil puis relance → même pid,
+  journaux propres, retour final qui ferme l'app ; captures de chaque étape.
+- Vérifié en local : tests de l'app d'essai (décisions de navigation des liens du site),
+  APK construit avec `usesCleartextTraffic`, dex vérifié, serveur de test servi, extraction
+  des éléments d'écran testée sur un XML fabriqué ; tests, fmt, clippy du workspace verts.
+  Le scénario lui-même ne tourne qu'en CI (pas de KVM ici).
+- PR : voir ci-dessous.
+- Prochain passage : B-004f (écran de lancement aux couleurs du site).
+
 ## 2026-12-10 (3) — Reprise de #16 : émulateur sur l'image AOSP
 - Élément : réparer d'abord → PR #16 (B-004e), laissée ouverte au passage précédent.
 - Départ : CI de `main` verte ; #16 sans commentaire du propriétaire.
