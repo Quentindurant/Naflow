@@ -131,4 +131,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004a | Coque web, étape 1 : crate `naflow-web` (configuration `WebShell`, politique de navigation testée) | [#3](https://github.com/Quentindurant/Naflow/pull/3) |
 | B-004b | WebView Android plein écran (crate `naflow-web-android`, ADR 0011), liens externes par Intent, exemple `examples/web-shell` | [#13](https://github.com/Quentindurant/Naflow/pull/13) |
 | B-004d | APK de `examples/web-shell` construit en CI, publié en artefact, dex vérifié (`scripts/verifier-apk-coque-web.sh`) | [#14](https://github.com/Quentindurant/Naflow/pull/14) |
-| B-004c | WebView dans sa propre fenêtre (correctif : la fenêtre de la NativeActivity appartient au code natif), bouton retour (historique puis fermeture), pause/reprise/destruction, entrées natives rendues au système | à venir |
+| B-004c | WebView dans sa propre fenêtre (correctif : la fenêtre de la NativeActivity appartient au code natif), bouton retour (historique puis fermeture), pause/reprise/destruction, entrées natives rendues au système | [#15](https://github.com/Quentindurant/Naflow/pull/15) |
