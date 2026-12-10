@@ -29,7 +29,7 @@ export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$OUTILS/avdmanager" create avd -n naflow -k "$IMAGE" -d pixel_6 --force > /dev/null
 if [ ! -f "$ANDROID_AVD_HOME/naflow.ini" ]; then
-  ini="$(find "$HOME" "${ANDROID_USER_HOME:-/nonexistent}" "${ANDROID_SDK_HOME:-/nonexistent}" -name naflow.ini 2>/dev/null | head -n 1)"
+  ini="$(find "$HOME" "${ANDROID_USER_HOME:-/nonexistent}" "${ANDROID_SDK_HOME:-/nonexistent}" -name naflow.ini 2>/dev/null | head -n 1 || true)"
   [ -n "$ini" ] || echec "appareil virtuel « naflow » introuvable après sa création"
   ANDROID_AVD_HOME="$(dirname "$ini")"
   export ANDROID_AVD_HOME
