@@ -1,0 +1,19 @@
+# App d'essai de la coque web, lancée sur émulateur par la CI (job « Coque web sur émulateur »).
+# Elle affiche le site de test de `site/`, servi sur la machine hôte : l'émulateur Android
+# la voit à l'adresse 10.0.2.2. Le http non chiffré n'est accepté que pour ce genre
+# d'adresse de développement local.
+
+[app]
+nom = "Naflow Essai"
+identifiant = "dev.naflow.webshell.essai"
+version = "0.1.0"
+orientation = "auto"
+
+[web]
+url = "http://10.0.2.2:8765/"
+perimetre = "/"
+
+[android]
+sdk_min = 26
+sdk_cible = 34
+architectures = ["x86_64"]   # l'émulateur de la CI
