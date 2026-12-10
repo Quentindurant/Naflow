@@ -29,6 +29,10 @@ static CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
 /// `decide(String) -> int`, appelée par Java à chaque navigation. Une erreur ou une panique
 /// est journalisée et renvoie 0, c'est-à-dire [`crate::BLOCKED`].
+// `native_method!` (jni 0.22) appelle `AtomicBool::fetch_update`, déprécié depuis Rust 1.100 :
+// l'avertissement vient du code généré par la macro, pas du nôtre. À retirer quand jni
+// publiera une version corrigée.
+#[allow(deprecated)]
 const DECIDE: NativeMethod = native_method! {
     static fn decide(url: JString) -> jint,
     error_policy = LogErrorAndDefault,

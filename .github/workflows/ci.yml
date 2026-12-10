@@ -201,29 +201,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Émulateur Android 14 (image google_apis x86_64)
         run: |
-          outils="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-34;google_apis;x86_64"
-          yes | "$outils/sdkmanager" --licenses > /dev/null || true
-          "$outils/sdkmanager" --install emulator platform-tools "$image" > /dev/null
-          echo no | "$outils/avdmanager" create avd -n naflow -k "$image" -d pixel_6 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd naflow -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none \
-            > "$RUNNER_TEMP/emulateur.log" 2>&1 &
-          adb="$ANDROID_HOME/platform-tools/adb"
-          timeout 600 "$adb" wait-for-device
-          timeout 600 bash -c "until [ \"\$('$adb' shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 5; done"
-          "$adb" shell wm dismiss-keyguard || true
-          "$adb" shell settings put global window_animation_scale 0
-          "$adb" shell settings put global transition_animation_scale 0
-          "$adb" shell settings put global animator_duration_scale 0
+          mkdir -p "$RUNNER_TEMP/essai"
+          scripts/demarrer-emulateur.sh 34 "$RUNNER_TEMP/essai/emulateur.log"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: "Essai de la coque : démarrage, page affichée, pas de plantage, bouton retour"
         env:
           APK: ${{ steps.coque.outputs.apk }}
         run: scripts/essai-emulateur-coque-web.sh "$APK" "Example Domain" "$RUNNER_TEMP/essai"
-      - name: Journal de l'émulateur
-        if: failure()
-        run: cp "$RUNNER_TEMP/emulateur.log" "$RUNNER_TEMP/essai/" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
