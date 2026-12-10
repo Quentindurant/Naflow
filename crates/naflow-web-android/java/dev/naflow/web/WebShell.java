@@ -33,7 +33,10 @@ public final class WebShell {
     static final int IN_APP = 1;
     static final int EXTERNAL = 2;
 
-    // Accédés uniquement sur le thread UI.
+    // Accédés uniquement sur le thread UI. Une seule WebView à la fois, rattachée à
+    // l'activité qui l'a demandée : Android peut créer une nouvelle instance de l'activité
+    // dans le même processus (app rouverte après le bouton retour, relance depuis une autre
+    // app) ; Rust rappelle alors `start`, et l'ancienne instance est fermée.
     private static Activity activity;
     private static Dialog dialog;
     private static WebView webView;
@@ -53,57 +56,63 @@ public final class WebShell {
         });
     }
 
-    /** Cycle de vie de l'activité, transmis par Rust (appelables depuis n'importe quel thread). */
-    public static void pause() {
-        onUiThread(new Runnable() {
+    /**
+     * Cycle de vie de l'activité `owner`, transmis par Rust (appelables depuis n'importe quel
+     * thread). Sans effet si `owner` n'est plus l'activité qui porte la WebView : la
+     * destruction d'une ancienne instance ne doit pas fermer la nouvelle.
+     */
+    public static void pause(final Activity owner) {
+        owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (webView != null) {
+                if (activity == owner && webView != null) {
                     webView.onPause();
                 }
             }
         });
     }
 
-    public static void resume() {
-        onUiThread(new Runnable() {
+    public static void resume(final Activity owner) {
+        owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (webView != null) {
+                if (activity == owner && webView != null) {
                     webView.onResume();
                 }
             }
         });
     }
 
-    public static void destroy() {
-        onUiThread(new Runnable() {
+    public static void destroy(final Activity owner) {
+        owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (dialog != null) {
-                    dialog.dismiss();
-                    dialog = null;
+                if (activity == owner) {
+                    close();
                 }
-                if (webView != null) {
-                    webView.destroy();
-                    webView = null;
-                }
-                activity = null;
             }
         });
     }
 
-    private static void onUiThread(Runnable action) {
-        Activity owner = activity;
-        if (owner != null) {
-            owner.runOnUiThread(action);
+    /** Ferme la fenêtre et libère la WebView de l'activité courante. Thread UI. */
+    private static void close() {
+        if (dialog != null) {
+            dialog.dismiss();
+            dialog = null;
         }
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        activity = null;
     }
 
     private static void show(final Activity owner, String startUrl) {
-        if (webView != null) {
+        if (activity == owner && webView != null) {
             return;
         }
+        // Nouvelle instance de l'activité : la WebView de l'ancienne est fermée.
+        close();
         WebView view = new WebView(owner);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);

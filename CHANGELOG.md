@@ -108,6 +108,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- Coque web Android : rouverte après le bouton retour (ou relancée depuis une autre app),
+  l'app affichait un **écran noir**. Android avait créé une nouvelle instance de l'activité
+  dans le même processus, et la coque refusait de se relancer (« déjà lancée »). La
+  configuration est désormais remplaçable, la classe Java chargée une seule fois, et le
+  cycle de vie ne touche que la WebView de son activité. Trouvé par l'essai sur émulateur.
 - Coque web Android : la WebView s'affiche dans **sa propre fenêtre** (Dialog plein
   écran). Posée dans la fenêtre de la `NativeActivity`, qui appartient au code natif
   (`takeSurface`, `takeInputQueue`), elle n'aurait été ni dessinée ni touchable. Les
