@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-10 — Coque web : sa propre fenêtre, bouton retour, cycle de vie (B-004c)
+- Élément : priorité n° 1 → B-004c (l'écran de lancement est séparé en B-004f).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé depuis le passage précédent.
+- Découvert en préparant le bouton retour : **défaut probable de B-004b**. La WebView était
+  posée par `setContentView` dans la fenêtre de la `NativeActivity` ; or celle-ci s'approprie
+  la surface (`Window.takeSurface` : « la hiérarchie de vues ne dessine plus ») et la file
+  d'entrées (`takeInputQueue`) : écran noir et toucher inopérant attendus. Et la boucle Rust
+  ne rendait jamais les entrées natives : risque d'ANR. Non observé (pas d'appareil), déduit
+  de la documentation Android et du code d'`android-activity`.
+- Fait : WebView dans un Dialog plein écran (sa propre fenêtre, sa propre surface, ses
+  propres entrées) ; bouton retour (historique, puis `finish()`) ; `pause`/`resume`/`destroy`
+  transmis par Rust (`Lifecycle`) ; entrées natives rendues comme non traitées ; tests :
+  méthodes Java du cycle de vie, WebView jamais posée dans la fenêtre native, retour branché.
+- Vérifié : tests du workspace, fmt, clippy (hôte et Android) sans avertissement ; APK
+  construit, `scripts/verifier-apk-coque-web.sh` vert, `dexdump` liste les nouvelles méthodes.
+  **Toujours rien de lancé sur appareil** : B-004e (émulateur en CI) devient le plus utile.
+- PR : voir ci-dessous.
+- Prochain passage : B-004e (émulateur en CI, capture) pour enfin observer la coque, puis B-004f.
+
 ## 2026-12-09 (3) — Coque web en CI : APK de l'exemple et dex vérifié (B-004d)
 - Élément : priorité n° 1 → B-004d (le plus petit élément débloqué de la coque).
 - Départ : CI de `main` verte, aucune PR ouverte, aucune modification depuis le passage précédent.

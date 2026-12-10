@@ -7,7 +7,7 @@
 use std::fmt;
 use std::sync::OnceLock;
 
-use android_activity::{AndroidApp, MainEvent, PollEvent};
+use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use jni::errors::{Error as JniError, LogErrorAndDefault};
 use jni::objects::{JClass, JObject, JString, JValue};
 use jni::refs::Global;
@@ -15,7 +15,7 @@ use jni::sys::{jint, jobject};
 use jni::{jni_sig, jni_str, native_method, Env, JavaVM, NativeMethod};
 use naflow_web::WebShell;
 
-use crate::navigation_code;
+use crate::{navigation_code, Lifecycle};
 
 /// La classe Java de la coque, compilée en dex par `build.rs` (vide si les outils manquaient).
 static DEX: &[u8] = include_bytes!(env!("NAFLOW_WEB_DEX"));
@@ -139,18 +139,62 @@ pub fn start(app: &AndroidApp, shell: WebShell) -> Result<(), StartError> {
     })
 }
 
+/// Transmet un évènement du cycle de vie à la classe Java (qui l'exécute sur le thread UI).
+fn notify(event: Lifecycle) {
+    let Some(class) = CLASS.get() else {
+        return;
+    };
+    let result = JavaVM::singleton().and_then(|vm| {
+        vm.attach_current_thread(|env| -> Result<(), JniError> {
+            let name = match event {
+                Lifecycle::Pause => jni_str!("pause"),
+                Lifecycle::Resume => jni_str!("resume"),
+                Lifecycle::Destroy => jni_str!("destroy"),
+            };
+            env.call_static_method(class, name, jni_sig!("()V"), &[])?;
+            Ok(())
+        })
+    });
+    if let Err(e) = result {
+        log::error!("coque web : {} : {e}", event.java_method());
+    }
+}
+
 /// Point d'entrée d'une app « coque web » : lance la WebView puis traite le cycle de vie
 /// Android jusqu'à la destruction de l'activité. À appeler depuis `android_main`.
+///
+/// La WebView a sa propre fenêtre et reçoit donc directement les touchers et le clavier.
+/// Les rares entrées qui arrivent quand même à la fenêtre native sont rendues au système
+/// comme « non traitées » : une entrée jamais rendue bloquerait l'app (ANR).
 pub fn run(app: AndroidApp, shell: WebShell) {
     if let Err(e) = start(&app, shell) {
         log::error!("coque web : {e}");
     }
-    let mut destroyed = false;
-    while !destroyed {
+    loop {
+        let mut input = false;
+        let mut lifecycle = None;
         app.poll_events(None, |event| {
-            if let PollEvent::Main(MainEvent::Destroy) = event {
-                destroyed = true;
+            if let PollEvent::Main(main) = event {
+                match main {
+                    MainEvent::InputAvailable => input = true,
+                    MainEvent::Pause => lifecycle = Some(Lifecycle::Pause),
+                    MainEvent::Resume { .. } => lifecycle = Some(Lifecycle::Resume),
+                    MainEvent::Destroy => lifecycle = Some(Lifecycle::Destroy),
+                    _ => {}
+                }
             }
         });
+        if input {
+            match app.input_events_iter() {
+                Ok(mut events) => while events.next(|_| InputStatus::Unhandled) {},
+                Err(e) => log::error!("coque web : entrées : {e:?}"),
+            }
+        }
+        if let Some(event) = lifecycle {
+            notify(event);
+            if event == Lifecycle::Destroy {
+                return;
+            }
+        }
     }
 }
