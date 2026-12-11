@@ -49,6 +49,16 @@ jobs:
           # Mêmes versions de dépendances que le dépôt : rien n'est recompilé inutilement.
           cp Cargo.lock "$RUNNER_TEMP/essai/"
           cd "$RUNNER_TEMP/essai" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo test --release
+      # Apps en TypeScript (ADR 0012) : types, puis l'exemple compilé par esbuild, exécuté par
+      # QuickJS et rendu par le vrai noyau (taps et saisies simulés) ; capture jointe.
+      - name: "TypeScript : types de @naflow/ui et de l'exemple"
+        run: |
+          npx --yes -p typescript@5.9 tsc -p packages/naflow-ui
+          npx --yes -p typescript@5.9 tsc -p examples/typescript
+      - name: "TypeScript : examples/typescript de bout en bout (esbuild → QuickJS → noyau Rust)"
+        env:
+          NAFLOW_CAPTURES: target/screenshots
+        run: cargo test -p naflow-js --release -- --ignored
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-${{ github.sha }}
@@ -172,6 +182,20 @@ jobs:
           CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" naflow -C "$RUNNER_TEMP" web https://example.com/ \
             --nom essai-web --id dev.naflow.essaiweb --naflow-local "$GITHUB_WORKSPACE/crates/naflow"
           scripts/verifier-apk-coque-web.sh target/release/apk/essai-web.apk
+      # App TypeScript (ADR 0012) : QuickJS compilé pour Android (bindgen + en-têtes du NDK,
+      # libclang requis), TypeScript compilé par esbuild et embarqué dans l'APK.
+      - name: "App TypeScript (examples/typescript) : APK"
+        run: |
+          sudo apt-get update && sudo apt-get install -y libclang-dev
+          naflow -C examples/typescript sync --verifier
+          cp Cargo.lock examples/typescript/
+          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" naflow -C examples/typescript build android
+          unzip -p target/release/apk/naflow-typescript.apk lib/arm64-v8a/libnaflow_typescript.so \
+            | grep -aq "Accueil affiché"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: naflow-typescript-apk-${{ github.sha }}
+          path: target/release/apk/naflow-typescript.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: naflow-demo-apk-${{ github.sha }}
@@ -231,6 +255,19 @@ jobs:
           naflow -C examples/demo build android --architecture x86_64
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-demo.apk dev.naflow.demo \
             "$RUNNER_TEMP/essai/retour-natif"
+      # ADR 0012 : l'app TypeScript démarre, son JavaScript s'exécute sur l'appareil (journal
+      # « [js] Accueil affiché »), sans erreur JS, et la touche retour la ferme.
+      - name: "App TypeScript : démarrage, JavaScript exécuté sur l'appareil, retour"
+        run: |
+          sudo apt-get update && sudo apt-get install -y libclang-dev
+          cp Cargo.lock examples/typescript/
+          naflow -C examples/typescript build android --architecture x86_64
+          scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-typescript.apk \
+            dev.naflow.typescript "$RUNNER_TEMP/essai/typescript"
+          grep -F "[js] Accueil affiché" "$RUNNER_TEMP/essai/typescript/logcat.txt"
+          if grep -F "naflow-js :" "$RUNNER_TEMP/essai/typescript/logcat.txt"; then
+            echo "❌ erreur JavaScript sur l'appareil"; exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
