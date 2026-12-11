@@ -6,6 +6,7 @@ nom = "Naflow Web"
 identifiant = "dev.naflow.webshell"
 version = "0.1.0"
 orientation = "auto"
+icone = "assets/icone.png"        # PNG carré, 512 × 512 recommandé
 
 [web]
 url = "https://example.com/"

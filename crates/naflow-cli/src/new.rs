@@ -178,6 +178,7 @@ nom = {display_q}
 identifiant = {id_q}      # unique sur les stores ; Google Play refuse com.example
 version = "0.1.0"
 orientation = "auto"
+# icone = "assets/icone.png"   # PNG carré, 512 × 512 recommandé
 
 # Fonctionnalités natives utilisées : chacune déclare ses permissions.
 # [modules]
@@ -306,6 +307,7 @@ nom = {display_q}
 identifiant = {id_q}      # unique sur les stores ; Google Play refuse com.example
 version = "0.1.0"
 orientation = "auto"
+# icone = "assets/icone.png"   # PNG carré, 512 × 512 recommandé
 
 [web]
 url = {url_q}

@@ -124,6 +124,20 @@ fn metadonnees_cargo_apk() {
 }
 
 #[test]
+fn icone_de_l_app_dans_les_metadonnees_android() {
+    // Avec `icone` : ressource @mipmap/ic_launcher, dans le dossier généré par la CLI.
+    let c = AppConfig::from_toml(COMPLET).unwrap();
+    let parsed: toml::Table = toml::from_str(&c.cargo_apk_metadata()).unwrap();
+    let android = &parsed["package"]["metadata"]["android"];
+    assert_eq!(android["resources"].as_str(), Some(ANDROID_RES_DIR));
+    assert_eq!(android["application"]["icon"].as_str(), Some("@mipmap/ic_launcher"));
+    // Sans icône : ni ressources ni icône (l'icône par défaut d'Android).
+    let parsed: toml::Table = toml::from_str(&AppConfig::from_toml(&app("")).unwrap().cargo_apk_metadata()).unwrap();
+    let android = &parsed["package"]["metadata"]["android"];
+    assert!(android.get("resources").is_none() && android["application"].get("icon").is_none());
+}
+
+#[test]
 fn info_plist_ios() {
     let c = AppConfig::from_toml(COMPLET).unwrap();
     let plist = c.ios_info_plist();

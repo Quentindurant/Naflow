@@ -26,8 +26,10 @@ log.workspace = true
 apk_name = "naflow-web-shell"
 build_targets = ["aarch64-linux-android", "x86_64-linux-android"]
 package = "dev.naflow.webshell"
+resources = ".naflow/android/res"
 
 [package.metadata.android.application]
+icon = "@mipmap/ic_launcher"
 label = "Naflow Web"
 theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
 uses_cleartext_traffic = false

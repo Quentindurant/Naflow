@@ -17,6 +17,7 @@ pub mod add;
 pub mod android;
 pub mod doctor;
 pub mod host;
+pub mod icon;
 pub mod new;
 pub mod project;
 pub mod sync;
@@ -493,6 +494,24 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     .map_err(io)?;
     let abis: Vec<&str> = c.android().abis.iter().map(|a| a.name()).collect();
     writeln!(out, "   Architectures Android : {}", abis.join(", ")).map_err(io)?;
+    match project.icon()? {
+        Some(icon) => {
+            writeln!(out, "   Icône : {} ({} × {} px)", icon.path, icon.side, icon.side).map_err(io)?;
+            if icon.side < icon::RECOMMENDED_SIDE {
+                writeln!(
+                    out,
+                    "⚠️  Icône de moins de {0} × {0} px : floue sur les écrans les plus denses, et Google Play \
+                     demande {0} × {0}.",
+                    icon::RECOMMENDED_SIDE
+                )
+                .map_err(io)?;
+            }
+        }
+        None => {
+            writeln!(out, "   Icône : celle d'Android par défaut (ajoute `icone = \"assets/icone.png\"` dans [app])")
+                .map_err(io)?
+        }
+    }
     if c.id().starts_with("com.example.") {
         writeln!(
             out,
