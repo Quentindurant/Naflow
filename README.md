@@ -74,6 +74,9 @@ naflow run android                          # compile, installe et lance sur le 
 git push                                    # sur GitHub : un APK à chaque push (action Naflow)
 ```
 
+Tu as déjà un site ? `naflow web https://monsite.fr` crée l'app qui l'affiche (coque web :
+liens du site dans l'app, le reste dans le navigateur) et construit son APK, en une commande.
+
 Dans ce dépôt :
 
 ```bash

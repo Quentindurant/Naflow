@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-11 (2) — `naflow web <url>` : un site dans une app en une commande (B-010)
+- Élément : priorité n° 1 → B-010 (premier élément débloqué du backlog après B-004).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Fait : `naflow new <nom> --web <url>` (modèle « coque web » : `naflow.toml` avec `[web]`,
+  `Cargo.toml` synchronisé avec naflow-config, naflow-web et naflow-web-android, `src/lib.rs`
+  avec `android_main` et 3 tests, README, workflow APK) ; `naflow web <url>` = ce projet
+  (nom tiré de l'adresse, ou `--nom`) puis `build android`. Adresse validée avant toute
+  écriture ; si le build échoue, le projet reste et la commande dit comment reprendre.
+  Étape CI : `naflow web https://example.com/` puis vérification de l'APK (dex intègre).
+- Vérifié en local : 6 nouveaux tests CLI (analyse, nom tiré de l'adresse, fichiers du
+  modèle, dépendances locales, http refusé, bout en bout sur machine simulée) ; vraie
+  commande `naflow web https://www.ma-boulangerie.fr/ --debug --architecture x86_64` →
+  APK, `verifier-apk-coque-web.sh` OK ; `cargo test` du projet créé : 3 tests verts.
+- PR : #19.
+- Prochain passage : B-011 (icônes et nom depuis le `manifest.json` du site), ou B-005/B-006.
+
 ## 2026-12-11 — Écran de lancement aux couleurs de l'app (B-004f)
 - Élément : priorité n° 1 → B-004f, dernier morceau de la coque web Android (B-004).
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé.

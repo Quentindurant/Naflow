@@ -54,6 +54,8 @@ pub struct NewOptions {
     pub display_name: Option<String>,
     /// Utiliser une copie locale de Naflow (dossier de la crate `naflow`) plutôt que le dépôt git.
     pub naflow_path: Option<PathBuf>,
+    /// Modèle « coque web » : l'app affiche ce site (`naflow new --web <url>`, `naflow web <url>`).
+    pub web: Option<String>,
 }
 
 const RUST_KEYWORDS: &[&str] = &[
@@ -107,9 +109,60 @@ fn rust_quoted(text: &str) -> String {
     format!("{text:?}")
 }
 
+/// Nom de projet tiré de l'adresse d'un site : `https://www.ma-boulangerie.fr/app` →
+/// `ma-boulangerie-fr`. `None` si l'adresse n'a pas d'hôte exploitable.
+pub fn name_from_url(url: &str) -> Option<String> {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = if host.starts_with('[') { "" } else { host.split(':').next().unwrap_or("") };
+    let host = host.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    let mut name = String::new();
+    for c in host.chars() {
+        match c {
+            'a'..='z' | '0'..='9' => name.push(c),
+            '.' | '-' | '_' if !name.is_empty() && !name.ends_with('-') => name.push('-'),
+            _ => {}
+        }
+    }
+    let name = name.trim_end_matches('-');
+    if name.is_empty() {
+        return None;
+    }
+    // Une adresse IP ou un hôte qui commence par un chiffre : le nom doit commencer par une lettre.
+    let name = if name.starts_with(|c: char| c.is_ascii_digit()) { format!("site-{name}") } else { name.to_string() };
+    let name: String = name.chars().take(64).collect();
+    let name = name.trim_end_matches('-').to_string();
+    check_name(&name).ok().map(|()| name)
+}
+
+/// Dépendance vers une crate de Naflow : la copie locale (dossier voisin de la crate `naflow`)
+/// ou le dépôt git.
+fn naflow_dependency(options: &NewOptions, krate: &str) -> String {
+    match &options.naflow_path {
+        Some(path) if krate == "naflow" => format!("{{ path = {} }}", toml_quoted(&path.to_string_lossy())),
+        Some(path) => {
+            let sibling = path.parent().map_or_else(|| PathBuf::from(krate), |p| p.join(krate));
+            format!("{{ path = {} }}", toml_quoted(&sibling.to_string_lossy()))
+        }
+        None => format!("{{ git = {} }}", toml_quoted(NAFLOW_GIT)),
+    }
+}
+
+fn validate(naflow_toml: &str) -> Result<AppConfig, CliError> {
+    AppConfig::from_toml(naflow_toml).map_err(|errors| {
+        let lines: Vec<String> = errors.0.iter().map(|e| format!("  ✗ {} : {}", e.field, e.message)).collect();
+        CliError::new(format!("configuration refusée :\n{}", lines.join("\n")))
+    })
+}
+
 /// Les fichiers du nouveau projet, chemins relatifs à son dossier.
 pub fn files(options: &NewOptions) -> Result<Vec<(PathBuf, String)>, CliError> {
     check_name(&options.name)?;
+    if let Some(url) = &options.web {
+        return web_files(options, url);
+    }
     let name = options.name.as_str();
     let lib = name.replace('-', "_");
     let display = options.display_name.clone().unwrap_or_else(|| display_name_from(name));
@@ -139,15 +192,9 @@ architectures = ["arm64"]   # ajoute "x86_64" pour un émulateur sur PC
         id_q = toml_quoted(&id),
     );
     // Validation complète (identifiant, nom…) par naflow-config, avant d'écrire quoi que ce soit.
-    let config = AppConfig::from_toml(&naflow_toml).map_err(|errors| {
-        let lines: Vec<String> = errors.0.iter().map(|e| format!("  ✗ {} : {}", e.field, e.message)).collect();
-        CliError::new(format!("configuration refusée :\n{}", lines.join("\n")))
-    })?;
+    let config = validate(&naflow_toml)?;
 
-    let dependency = match &options.naflow_path {
-        Some(path) => format!("{{ path = {} }}", toml_quoted(&path.to_string_lossy())),
-        None => format!("{{ git = {} }}", toml_quoted(NAFLOW_GIT)),
-    };
+    let dependency = naflow_dependency(options, "naflow");
     let cargo_toml = format!(
         r#"[package]
 name = "{name}"
@@ -240,6 +287,164 @@ Sur GitHub, chaque push produit un APK (onglet Actions) : `.github/workflows/and
     ])
 }
 
+/// Les fichiers d'un projet « coque web » : l'app affiche le site `url` dans une WebView
+/// plein écran ([RFC 0002](https://github.com/Quentindurant/Naflow/blob/main/docs/rfc/0002-site-web-vers-app.md)).
+fn web_files(options: &NewOptions, url: &str) -> Result<Vec<(PathBuf, String)>, CliError> {
+    let name = options.name.as_str();
+    let lib = name.replace('-', "_");
+    let display = options.display_name.clone().unwrap_or_else(|| display_name_from(name));
+    let id = options.id.clone().unwrap_or_else(|| default_id(name));
+
+    let naflow_toml = format!(
+        r##"# Coque web : l'app affiche ce site dans une WebView plein écran. Les pages du périmètre
+# restent dans l'app ; le reste du web s'ouvre dans le navigateur.
+# Référence : {NAFLOW_GIT}/blob/main/docs/guide/naflow-toml.md
+# Après une modification : `naflow sync` (fait aussi par `naflow build`).
+
+[app]
+nom = {display_q}
+identifiant = {id_q}      # unique sur les stores ; Google Play refuse com.example
+version = "0.1.0"
+orientation = "auto"
+
+[web]
+url = {url_q}
+perimetre = "/"           # pages gardées dans l'app (ici : tout le site)
+
+# Couleur peinte avant le premier rendu du site (pas de flash blanc au lancement).
+# [ecran_de_lancement]
+# fond = "#FFFFFF"
+
+[android]
+sdk_min = 26
+architectures = ["arm64"]   # ajoute "x86_64" pour un émulateur sur PC
+"##,
+        display_q = toml_quoted(&display),
+        id_q = toml_quoted(&id),
+        url_q = toml_quoted(url),
+    );
+    // L'adresse (https, ou http pour le développement local) est validée par naflow-config,
+    // avant d'écrire quoi que ce soit.
+    let config = validate(&naflow_toml)?;
+    let start_url = config.web().map(|w| w.start_url().to_string()).unwrap_or_else(|| url.to_string());
+
+    let cargo_toml = format!(
+        r#"[package]
+name = "{name}"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Bibliothèque chargée par Android (pas de version bureau pour une coque web).
+[lib]
+name = "{lib}"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+naflow-config = {config_dep}
+naflow-web = {web_dep}
+
+[target.'cfg(target_os = "android")'.dependencies]
+naflow-web-android = {android_dep}
+android_logger = "0.15"
+log = "0.4"
+
+# Projet autonome (pas membre d'un espace de travail parent).
+[workspace]
+"#,
+        config_dep = naflow_dependency(options, "naflow-config"),
+        web_dep = naflow_dependency(options, "naflow-web"),
+        android_dep = naflow_dependency(options, "naflow-web-android"),
+    );
+    let cargo_toml = sync_manifest(&cargo_toml, &config).map_err(|e| CliError::new(e.0))?.manifest;
+
+    let lib_rs = format!(
+        r#"//! {display} : un site dans une app Android (coque web Naflow), configuré par `naflow.toml`.
+
+use naflow_config::AppConfig;
+use naflow_web::WebShell;
+
+/// Le `naflow.toml` de l'app, embarqué à la compilation.
+pub const NAFLOW_TOML: &str = include_str!("../naflow.toml");
+
+fn config() -> AppConfig {{
+    AppConfig::from_toml(NAFLOW_TOML).expect("naflow.toml valide")
+}}
+
+/// La coque décrite par la section `[web]` de `naflow.toml`.
+pub fn web_shell() -> WebShell {{
+    config().web().cloned().expect("section [web] présente dans naflow.toml")
+}}
+
+/// Couleur de lancement (ARGB) : `[ecran_de_lancement] fond` de `naflow.toml`.
+pub fn launch_background() -> Option<u32> {{
+    config().launch_background().map(|c| c.to_argb())
+}}
+
+/// Point d'entrée Android.
+#[cfg(target_os = "android")]
+#[no_mangle]
+fn android_main(app: naflow_web_android::AndroidApp) {{
+    android_logger::init_once(
+        android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("naflow"),
+    );
+    let options = naflow_web_android::ShellOptions {{ background_argb: launch_background() }};
+    naflow_web_android::run_with(app, web_shell(), options);
+}}
+
+#[cfg(test)]
+mod tests {{
+    use super::*;
+    use naflow_web::Navigation;
+
+    #[test]
+    fn le_site_s_ouvre_dans_l_app() {{
+        let coque = web_shell();
+        assert_eq!(coque.start_url().as_str(), {start_q});
+        assert_eq!(coque.decide(coque.start_url().as_str()), Navigation::InApp);
+    }}
+
+    #[test]
+    fn les_autres_sites_partent_dans_le_navigateur() {{
+        assert_eq!(web_shell().decide("https://autre-site.example/"), Navigation::External);
+    }}
+
+    #[test]
+    fn permission_internet_declaree() {{
+        assert!(config().android_permissions().contains("android.permission.INTERNET"));
+    }}
+}}
+"#,
+        start_q = rust_quoted(&start_url),
+    );
+    let readme = format!(
+        r#"# {display}
+
+Le site {start_url} dans une app Android, avec la coque web de [Naflow]({NAFLOW_GIT}).
+
+```bash
+cargo test                 # vérifie la configuration de la coque
+naflow doctor              # vérifie l'installation (SDK Android, cibles Rust…)
+naflow run android         # compile, installe et lance sur le téléphone branché
+naflow build android       # APK signé dans target/release/apk/
+```
+
+Tout se règle dans `naflow.toml` : adresse et périmètre du site (`[web]`), nom, identifiant,
+couleur de lancement. Les pages du périmètre restent dans l'app ; les autres liens s'ouvrent
+dans le navigateur. Sur GitHub, chaque push produit un APK (onglet Actions) :
+`.github/workflows/android.yml`.
+"#
+    );
+    Ok(vec![
+        (PathBuf::from("Cargo.toml"), cargo_toml),
+        (PathBuf::from("naflow.toml"), naflow_toml),
+        (PathBuf::from("src/lib.rs"), lib_rs),
+        (PathBuf::from("README.md"), readme),
+        (PathBuf::from(".gitignore"), "/target\n".to_string()),
+        (PathBuf::from(".github/workflows/android.yml"), ANDROID_WORKFLOW.to_string()),
+    ])
+}
+
 /// Crée le projet dans `parent/<nom>` ; refuse d'écraser un dossier non vide.
 pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> {
     let files = files(options)?;
@@ -317,6 +522,7 @@ mod tests {
             id: Some("fr.boulangerie.caisse".into()),
             display_name: Some("La \"Caisse\"".into()),
             naflow_path: Some("/src/naflow/crates/naflow".into()),
+            web: None,
         };
         let files = files(&o).unwrap();
         let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();
@@ -334,6 +540,76 @@ mod tests {
         let mauvais_id = NewOptions { id: Some("pasunidentifiant".into()), ..options("app") };
         let e = files(&mauvais_id).unwrap_err().to_string();
         assert!(e.contains("app.identifiant"), "{e}");
+    }
+
+    #[test]
+    fn projet_coque_web() {
+        let o = NewOptions { web: Some("https://monsite.fr/app/".into()), ..options("vitrine") };
+        let files = files(&o).unwrap();
+        let names: Vec<_> = files.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
+        assert_eq!(
+            names,
+            ["Cargo.toml", "naflow.toml", "src/lib.rs", "README.md", ".gitignore", ".github/workflows/android.yml"]
+        );
+        let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();
+        let coque = config.web().unwrap();
+        assert_eq!(coque.start_url().as_str(), "https://monsite.fr/app/");
+        assert_eq!(coque.scope().as_str(), "https://monsite.fr/", "tout le site reste dans l'app");
+        assert!(config.android_permissions().contains("android.permission.INTERNET"));
+
+        let cargo = file(&files, "Cargo.toml");
+        for dep in ["naflow-config", "naflow-web"] {
+            assert!(
+                cargo.contains(&format!("{dep} = {{ git = \"https://github.com/Quentindurant/Naflow\" }}")),
+                "{dep}"
+            );
+        }
+        assert!(cargo.contains("[target.'cfg(target_os = \"android\")'.dependencies]\nnaflow-web-android = { git"));
+        assert!(cargo.contains("uses_cleartext_traffic = false"));
+        assert!(!sync_manifest(cargo, &config).unwrap().changed, "déjà synchronisé");
+
+        let lib = file(&files, "src/lib.rs");
+        assert!(lib.contains("naflow_web_android::run_with(app, web_shell(), options);"));
+        assert!(lib.contains(r#"assert_eq!(coque.start_url().as_str(), "https://monsite.fr/app/");"#));
+        assert!(file(&files, "README.md").contains("https://monsite.fr/app/"));
+    }
+
+    #[test]
+    fn coque_web_locale_et_http_de_developpement() {
+        let o = NewOptions {
+            web: Some("http://10.0.2.2:8765/".into()),
+            naflow_path: Some("/src/naflow/crates/naflow".into()),
+            ..options("essai")
+        };
+        let files = files(&o).unwrap();
+        let cargo = file(&files, "Cargo.toml");
+        // Les crates de la coque sont les voisines de crates/naflow.
+        assert!(cargo.contains("naflow-web = { path = \"/src/naflow/crates/naflow-web\" }"));
+        assert!(cargo.contains("naflow-web-android = { path = \"/src/naflow/crates/naflow-web-android\" }"));
+        assert!(cargo.contains("uses_cleartext_traffic = true"), "http local : trafic en clair autorisé");
+
+        // http:// vers un vrai site, ou une adresse invalide : refusé.
+        for url in ["http://monsite.fr/", "pas une adresse", "ftp://monsite.fr/"] {
+            let e = super::files(&NewOptions { web: Some(url.into()), ..options("app") }).unwrap_err().to_string();
+            assert!(e.contains("✗ web"), "{url} : {e}");
+        }
+    }
+
+    #[test]
+    fn nom_tire_de_l_adresse() {
+        for (url, nom) in [
+            ("https://www.ma-boulangerie.fr/carte?x=1", Some("ma-boulangerie-fr")),
+            ("https://App.MonSite.com", Some("app-monsite-com")),
+            ("http://localhost:3000/", Some("localhost")),
+            ("http://10.0.2.2:8765/", Some("site-10-0-2-2")),
+            ("https://user:mdp@exemple.org/", Some("exemple-org")),
+            ("monsite.fr", Some("monsite-fr")),
+            ("https://[::1]:8080/", None),
+            ("://", None),
+            ("https://test/", None),
+        ] {
+            assert_eq!(name_from_url(url).as_deref(), nom, "{url}");
+        }
     }
 
     #[test]

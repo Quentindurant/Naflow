@@ -21,7 +21,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-010 | `naflow web <url>` / `naflow new --modele web` : génère la coque d'un site et construit l'APK (la CLI existe : B-071) | « Une commande » | APK produit depuis une URL en une commande | S | B-004 |
+| B-010 | ✅ `naflow web <url>` / `naflow new --web <url>` : génère la coque d'un site et construit l'APK — [#19](https://github.com/Quentindurant/Naflow/pull/19) | « Une commande » | APK produit depuis une URL en une commande | S | B-004 |
 | B-011 | Lecture du `manifest.json` / favicon / `apple-touch-icon` + génération des icônes Android (adaptatives) et iOS | Zéro configuration | Icônes générées depuis un site de test (fixture locale) | M | B-010 |
 | B-012 | Projet de référence `examples/next-nest` (Next.js + NestJS minimal) | Base de test de la RFC 0003 | Le projet build en CI (Node) | M | — |
 | B-013 | Analyseur de compatibilité Next.js (routes embarquables ou connectées, avec raison) en Rust (parseur `oxc` ou `swc`) | Cœur de la RFC 0003 | Rapport correct sur `examples/next-nest` ; tests sur fixtures | L | B-012 |
@@ -133,3 +133,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004e | Coque lancée en CI sur un émulateur Android 14 (AOSP, KVM, outils du SDK) : démarrage, page affichée, pas de plantage, bouton retour | [#16](https://github.com/Quentindurant/Naflow/pull/16) |
 | B-004g | Essai sur émulateur complet : site de test du projet (plus d'`example.com`), lien du périmètre, retour dans l'historique, lien hors périmètre, arrière-plan et reprise dans le même processus ; correctifs : relance dans le même processus, instance revenue au premier plan | [#17](https://github.com/Quentindurant/Naflow/pull/17) |
 | B-004f | Écran de lancement aux couleurs de l'app (`[ecran_de_lancement] fond`) : fenêtre et WebView peintes avant le premier rendu ; vérifié à l'écran sur émulateur | [#18](https://github.com/Quentindurant/Naflow/pull/18) |
+| B-010 | `naflow web <url>` : projet « coque web » (nom tiré de l'adresse) puis APK, en une commande ; `naflow new --web <url>` ; vérifié en CI (APK + dex) | [#19](https://github.com/Quentindurant/Naflow/pull/19) |
