@@ -21,6 +21,9 @@ pub struct Sdk {
     pub platforms: Vec<u32>,
     /// `adb`, s'il est installé (platform-tools).
     pub adb: Option<PathBuf>,
+    /// En-têtes C du NDK (`toolchains/llvm/prebuilt/<hôte>/sysroot`) : nécessaires pour
+    /// générer les liaisons du moteur JavaScript des apps TypeScript.
+    pub ndk_sysroot: Option<PathBuf>,
 }
 
 /// Compare des versions `27.2.12479018` nombre par nombre.
@@ -77,7 +80,13 @@ pub fn find_sdk(host: &dyn Host) -> Option<Sdk> {
     platforms.sort_unstable();
     let adb_name = if host.os() == Os::Windows { "adb.exe" } else { "adb" };
     let adb = Some(home.join("platform-tools").join(adb_name)).filter(|p| host.is_file(p));
-    Some(Sdk { home, ndk, build_tools, platforms, adb })
+    let ndk_sysroot = ndk.as_ref().and_then(|ndk| {
+        let prebuilt = ndk.join("toolchains").join("llvm").join("prebuilt");
+        let mut hosts = host.list_dir(&prebuilt);
+        hosts.sort();
+        hosts.into_iter().map(|h| prebuilt.join(h).join("sysroot")).find(|p| host.is_dir(p))
+    });
+    Some(Sdk { home, ndk, build_tools, platforms, adb, ndk_sysroot })
 }
 
 impl Sdk {
@@ -89,6 +98,15 @@ impl Sdk {
             let ndk = ndk.to_string_lossy().into_owned();
             env.push(("ANDROID_NDK_ROOT".into(), ndk.clone()));
             env.push(("ANDROID_NDK_HOME".into(), ndk));
+        }
+        if let Some(sysroot) = &self.ndk_sysroot {
+            // bindgen (liaisons C de QuickJS) doit lire les en-têtes d'Android, pas ceux de l'hôte.
+            for abi in naflow_config::AndroidAbi::ALL {
+                env.push((
+                    format!("BINDGEN_EXTRA_CLANG_ARGS_{}", abi.rust_target().replace('-', "_")),
+                    format!("--sysroot={}", sysroot.to_string_lossy()),
+                ));
+            }
         }
         env
     }

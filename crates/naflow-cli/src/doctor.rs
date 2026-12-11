@@ -205,6 +205,64 @@ fn sdk_checks(sdk: &Sdk, target_sdk: u32, checks: &mut Vec<Check>) {
     }
 }
 
+/// Emplacements habituels de libclang (liaisons C du moteur JavaScript, apps TypeScript).
+fn libclang_found(host: &dyn Host) -> Option<String> {
+    let is_lib = |name: &str| {
+        name.starts_with("libclang") && (name.contains(".so") || name.ends_with(".dylib") || name.ends_with(".dll"))
+    };
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(p) = host.env("LIBCLANG_PATH") {
+        dirs.push(p.into());
+    }
+    for base in ["/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu"]
+    {
+        dirs.push(base.into());
+    }
+    for llvm in host.list_dir(std::path::Path::new("/usr/lib")).into_iter().filter(|d| d.starts_with("llvm")) {
+        dirs.push(std::path::Path::new("/usr/lib").join(llvm).join("lib"));
+    }
+    dirs.push("/Library/Developer/CommandLineTools/usr/lib".into());
+    dirs.push("/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib".into());
+    dirs.push("C:\\Program Files\\LLVM\\bin".into());
+    dirs.into_iter().find_map(|d| {
+        host.list_dir(&d).into_iter().find(|n| is_lib(n)).map(|n| d.join(n).to_string_lossy().into_owned())
+    })
+}
+
+/// Vérifications propres aux apps TypeScript : Node (compilation du TypeScript) et libclang
+/// (build Android du moteur JavaScript).
+pub fn typescript_checks(host: &dyn Host) -> Vec<Check> {
+    let mut checks = Vec::new();
+    let node_major = host
+        .capture("node", &["--version"])
+        .and_then(|v| v.trim().trim_start_matches('v').split('.').next().and_then(|m| m.parse::<u32>().ok()));
+    match node_major {
+        Some(m) if m >= 18 => checks.push(Check::ok("Node.js", format!("v{m}"))),
+        Some(m) => checks.push(Check::problem(
+            "Node.js",
+            Status::Missing,
+            format!("v{m} (il faut la 18 ou plus récente)"),
+            "mettre Node à jour : https://nodejs.org",
+        )),
+        None => checks.push(Check::problem(
+            "Node.js",
+            Status::Missing,
+            "introuvable (il compile le TypeScript de l'app)",
+            "installer Node 18 ou plus récent : https://nodejs.org",
+        )),
+    }
+    match libclang_found(host) {
+        Some(path) => checks.push(Check::ok("libclang", path)),
+        None => checks.push(Check::problem(
+            "libclang",
+            Status::Missing,
+            "introuvable (le build Android du moteur JavaScript en a besoin)",
+            "Linux : sudo apt install libclang-dev · macOS : Xcode · Windows : winget install LLVM.LLVM (ou LIBCLANG_PATH)",
+        )),
+    }
+    checks
+}
+
 /// Le rapport à afficher.
 pub fn report(checks: &[Check]) -> String {
     let mut out = String::from("Naflow doctor\n\n");
@@ -303,5 +361,20 @@ mod tests {
         assert_eq!(rust_version("rustc 1.97.0 (abc 2026-11-26)"), Some((1, 97)));
         assert_eq!(rust_version("rustc 1.98.0-nightly (x)"), Some((1, 98)));
         assert_eq!(rust_version("n'importe quoi"), None);
+    }
+
+    #[test]
+    fn verifications_typescript() {
+        let prete =
+            FakeHost::new().output("node --version", "v22.23.5\n").file("/usr/lib/llvm-18/lib/libclang-18.so.18");
+        let checks = typescript_checks(&prete);
+        assert!(checks.iter().all(|c| c.status == Status::Ok), "{checks:#?}");
+        assert_eq!(checks[0].detail, "v22");
+
+        let vieille = FakeHost::new().output("node --version", "v16.20.0\n");
+        let checks = typescript_checks(&vieille);
+        assert_eq!(checks[0].status, Status::Missing);
+        assert_eq!(checks[1].status, Status::Missing);
+        assert!(checks[1].fix.as_ref().unwrap().contains("libclang-dev"));
     }
 }
