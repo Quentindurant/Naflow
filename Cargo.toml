@@ -24,7 +24,6 @@ naflow-web-android = { path = "crates/naflow-web-android", version = "0.1.0" }
 naflow-config = { path = "crates/naflow-config", version = "0.1.0" }
 naflow-modules = { path = "crates/naflow-modules", version = "0.1.0" }
 naflow-cli = { path = "crates/naflow-cli", version = "0.1.0" }
-naflow-js = { path = "crates/naflow-js", version = "0.1.0" }
 wgpu = "31"
 winit = "0.30"
 taffy = "0.16"
