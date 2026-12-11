@@ -1,0 +1,433 @@
+// @naflow/ui : écrire une app Naflow en TypeScript/JSX. L'interface est rendue par le noyau
+// Rust (pas de WebView, pas de DOM) ; ce paquet gère la réactivité et décrit l'interface.
+// Documentation : docs/guide/typescript.md · Conception : ADR 0012, RFC 0004.
+//
+// Modèle (comme SolidJS) : un composant s'exécute UNE fois. Ce qui doit changer à l'écran
+// s'écrit sous forme de fonction ou de signal : `<Text>{() => `Total : ${total.get()}`}</Text>`.
+
+// ---------------------------------------------------------------------------------------
+// Réactivité
+// ---------------------------------------------------------------------------------------
+
+type Cleanup = () => void;
+
+interface Owner {
+  cleanups: Cleanup[];
+  owned: Computation[];
+}
+
+interface Computation extends Owner {
+  fn: () => void;
+  sources: Set<Source>;
+  dirty: boolean;
+  disposed: boolean;
+}
+
+interface Source {
+  observers: Set<Computation>;
+}
+
+let owner: Owner | null = null;
+let observer: Computation | null = null;
+let batchDepth = 0;
+let flushing = false;
+const queue: Computation[] = [];
+
+/** Une valeur observable : lire avec `get()` (dans une fonction réactive), écrire avec `set()`. */
+export interface Signal<T> {
+  get(): T;
+  /** Lit sans s'abonner. */
+  peek(): T;
+  set(value: T): void;
+  update(f: (value: T) => T): void;
+}
+
+/** Crée un signal. */
+export function signal<T>(initial: T): Signal<T> {
+  let value = initial;
+  const source: Source = { observers: new Set() };
+  const s: Signal<T> = {
+    get() {
+      if (observer) {
+        source.observers.add(observer);
+        observer.sources.add(source);
+      }
+      return value;
+    },
+    peek: () => value,
+    set(next: T) {
+      if (Object.is(next, value)) return;
+      value = next;
+      for (const c of [...source.observers]) schedule(c);
+      flush();
+    },
+    update(f) {
+      s.set(f(value));
+    },
+  };
+  return s;
+}
+
+function schedule(c: Computation) {
+  if (!c.dirty && !c.disposed) {
+    c.dirty = true;
+    queue.push(c);
+  }
+}
+
+function flush() {
+  if (batchDepth > 0 || flushing) return;
+  flushing = true;
+  try {
+    while (queue.length > 0) {
+      const c = queue.shift()!;
+      if (c.dirty && !c.disposed) run(c);
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+function cleanup(o: Owner) {
+  for (const c of o.owned.splice(0)) dispose(c);
+  for (const f of o.cleanups.splice(0)) f();
+}
+
+function dispose(c: Computation) {
+  c.disposed = true;
+  for (const s of c.sources) s.observers.delete(c);
+  c.sources.clear();
+  cleanup(c);
+}
+
+function run(c: Computation) {
+  c.dirty = false;
+  cleanup(c);
+  for (const s of c.sources) s.observers.delete(c);
+  c.sources.clear();
+  const prevOwner = owner;
+  const prevObserver = observer;
+  owner = c;
+  observer = c;
+  try {
+    c.fn();
+  } finally {
+    owner = prevOwner;
+    observer = prevObserver;
+  }
+}
+
+/** Exécute `fn` maintenant, puis chaque fois qu'un signal qu'elle lit change. */
+export function effect(fn: () => void): void {
+  const c: Computation = { fn, sources: new Set(), dirty: false, disposed: false, cleanups: [], owned: [] };
+  if (owner) owner.owned.push(c);
+  run(c);
+}
+
+/** Valeur dérivée, recalculée seulement quand ses dépendances changent. */
+export function memo<T>(fn: () => T): () => T {
+  const s = signal<T>(undefined as T);
+  effect(() => s.set(fn()));
+  return () => s.get();
+}
+
+/** Regroupe plusieurs écritures : les effets ne s'exécutent qu'une fois, à la fin. */
+export function batch<T>(fn: () => T): T {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    batchDepth--;
+    flush();
+  }
+}
+
+/** Lit des signaux sans s'y abonner. */
+export function untrack<T>(fn: () => T): T {
+  const prev = observer;
+  observer = null;
+  try {
+    return fn();
+  } finally {
+    observer = prev;
+  }
+}
+
+/** Code à exécuter quand la portée courante est détruite (contenu remplacé, écran quitté). */
+export function onCleanup(fn: Cleanup): void {
+  if (owner) owner.cleanups.push(fn);
+}
+
+function root<T>(fn: (dispose: Cleanup) => T): T {
+  const o: Owner = { cleanups: [], owned: [] };
+  const prevOwner = owner;
+  const prevObserver = observer;
+  owner = o;
+  observer = null;
+  try {
+    return fn(() => cleanup(o));
+  } finally {
+    owner = prevOwner;
+    observer = prevObserver;
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Description de l'interface
+// ---------------------------------------------------------------------------------------
+
+/** Un élément d'interface (produit par les composants). */
+export interface Desc {
+  readonly $naflow: true;
+  readonly k: string;
+  readonly p: Record<string, unknown>;
+}
+
+/** Ce qu'un composant peut contenir : éléments, texte, nombres, fonctions réactives, listes. */
+export type Child = Desc | string | number | boolean | null | undefined | Signal<unknown> | (() => Child) | Child[];
+
+/** Valeur fixe, fonction réactive ou signal. */
+export type Reactive<T> = T | (() => T) | Signal<T>;
+
+function desc(k: string, p: object): Desc {
+  return { $naflow: true, k, p: p as Record<string, unknown> };
+}
+
+function isDesc(v: unknown): v is Desc {
+  return typeof v === "object" && v !== null && (v as Desc).$naflow === true;
+}
+
+function isSignal(v: unknown): v is Signal<unknown> {
+  return typeof v === "object" && v !== null && typeof (v as Signal<unknown>).get === "function" && "set" in v;
+}
+
+// Ce que le noyau offre au JavaScript (voir crates/naflow-js/src/engine.rs).
+declare const __naflow: {
+  cell(json: string): number;
+  set(id: number, json: string): void;
+  slot(json: string): number;
+  fill(id: number, json: string): void;
+  input(initial: string, onChange: number): number;
+  setInput(id: number, text: string): void;
+  free(json: string): void;
+  log(level: number, message: string): void;
+};
+
+type HostNode = null | string | { k: string; p: Record<string, unknown>; c?: HostNode[] } | { $slot: number };
+
+const callbacks = new Map<number, (arg?: string) => void>();
+let nextCallback = 0;
+
+function callback(fn: (arg?: string) => void): { $cb: number } {
+  const id = ++nextCallback;
+  callbacks.set(id, fn);
+  onCleanup(() => callbacks.delete(id));
+  return { $cb: id };
+}
+
+(globalThis as Record<string, unknown>).__naflow_dispatch = (id: number, arg?: string) => {
+  batch(() => callbacks.get(id)?.(arg));
+};
+
+/** Une cellule du noyau qui suit `fn` : seul le nœud qui l'utilise est mis à jour. */
+function cell(fn: () => unknown): { $cell: number } {
+  const id = __naflow.cell("null");
+  effect(() => __naflow.set(id, JSON.stringify(fn() ?? null)));
+  onCleanup(() => __naflow.free(JSON.stringify([id])));
+  return { $cell: id };
+}
+
+function flatten(children: Child, out: Child[] = []): Child[] {
+  if (Array.isArray(children)) for (const c of children) flatten(c, out);
+  else if (children !== null && children !== undefined && typeof children !== "boolean") out.push(children);
+  return out;
+}
+
+function resolve(child: Child): Child {
+  let c = child;
+  while (typeof c === "function" || isSignal(c)) c = typeof c === "function" ? c() : (c.get() as Child);
+  return c;
+}
+
+function compileList(children: Child, direction: string): HostNode[] {
+  return flatten(children).map((c) => compileChild(c, direction));
+}
+
+function compileChild(child: Child, direction: string): HostNode {
+  if (typeof child === "function" || isSignal(child)) return slot(() => resolve(child), direction);
+  if (typeof child === "string" || typeof child === "number") return String(child);
+  if (isDesc(child)) return compileDesc(child);
+  if (Array.isArray(child)) return { k: direction, p: {}, c: compileList(child, direction) };
+  return null;
+}
+
+function slot(fn: () => Child, direction: string): { $slot: number } {
+  const id = __naflow.slot("null");
+  let disposeInner: Cleanup | null = null;
+  effect(() => {
+    const value = fn();
+    untrack(() => {
+      disposeInner?.();
+      const node = root((dispose) => {
+        disposeInner = dispose;
+        return compileChild(value, direction);
+      });
+      __naflow.fill(id, JSON.stringify(node));
+    });
+  });
+  onCleanup(() => {
+    disposeInner?.();
+    __naflow.free(JSON.stringify([id]));
+  });
+  return { $slot: id };
+}
+
+const TEXTUAL = new Set(["text", "button", "button_tonal"]);
+
+function compileDesc(d: Desc): HostNode {
+  if (d.k === "input") return compileInput(d);
+  const p: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(d.p)) {
+    if (key === "children" || key === "variant" || v === undefined) continue;
+    if (key.startsWith("on") && typeof v === "function") p[key] = callback(v as (arg?: string) => void);
+    else if (typeof v === "function") p[key] = cell(v as () => unknown);
+    else if (isSignal(v)) p[key] = cell(() => v.get());
+    else p[key] = v;
+  }
+  const children = d.p.children as Child;
+  if (TEXTUAL.has(d.k)) {
+    const parts = flatten(children);
+    const dynamic = parts.some((c) => typeof c === "function" || isSignal(c));
+    const join = () => parts.map((c) => String(resolve(c) ?? "")).join("");
+    p.content = dynamic ? cell(join) : join();
+    return { k: d.k, p };
+  }
+  return { k: d.k, p, c: compileList(children, d.k === "row" ? "row" : "col") };
+}
+
+function compileInput(d: Desc): HostNode {
+  const value = d.p.value as Signal<string>;
+  const { $cb } = callback((text) => value.set(text ?? ""));
+  const id = __naflow.input(value.peek(), $cb);
+  effect(() => __naflow.setInput(id, value.get()));
+  onCleanup(() => __naflow.free(JSON.stringify([id])));
+  const p: Record<string, unknown> = { $input: id };
+  for (const key of ["placeholder", "label", "width", "grow", "fillWidth"]) if (d.p[key] !== undefined) p[key] = d.p[key];
+  if (typeof d.p.onSubmit === "function") p.onSubmit = callback(d.p.onSubmit as () => void);
+  return { k: "input", p };
+}
+
+/** Démarre l'app : `mount(App)` (le bundle produit par `naflow` l'appelle pour toi). */
+export function mount(App: (props: Record<string, never>) => Child): void {
+  (globalThis as Record<string, unknown>).__naflow_main = () =>
+    root(() => JSON.stringify(compileChild(untrack(() => App({})), "col")));
+}
+
+// ---------------------------------------------------------------------------------------
+// Composants
+// ---------------------------------------------------------------------------------------
+
+/** Mise en page et apparence, communes à tous les éléments (unités : px logiques). */
+export interface BoxProps {
+  gap?: Reactive<number>;
+  padding?: Reactive<number>;
+  paddingX?: Reactive<number>;
+  paddingY?: Reactive<number>;
+  paddingTop?: Reactive<number>;
+  paddingBottom?: Reactive<number>;
+  paddingLeft?: Reactive<number>;
+  paddingRight?: Reactive<number>;
+  margin?: Reactive<number>;
+  marginX?: Reactive<number>;
+  marginY?: Reactive<number>;
+  marginTop?: Reactive<number>;
+  marginBottom?: Reactive<number>;
+  width?: Reactive<number>;
+  height?: Reactive<number>;
+  minWidth?: Reactive<number>;
+  minHeight?: Reactive<number>;
+  maxWidth?: Reactive<number>;
+  maxHeight?: Reactive<number>;
+  /** Part de l'espace libre (flex-grow). */
+  grow?: Reactive<number>;
+  /** Remplit le parent. */
+  fill?: boolean;
+  fillWidth?: boolean;
+  /** Centre les enfants dans les deux axes. */
+  center?: boolean;
+  alignStart?: boolean;
+  alignCenter?: boolean;
+  alignEnd?: boolean;
+  justifyCenter?: boolean;
+  justifyBetween?: boolean;
+  justifyEnd?: boolean;
+  wrap?: boolean;
+  clip?: boolean;
+  hidden?: Reactive<boolean>;
+  /** Couleur de fond : `#RRGGBB`, `#RRGGBBAA`, `white`… */
+  bg?: Reactive<string>;
+  radius?: Reactive<number>;
+  opacity?: Reactive<number>;
+  /** Ombre portée (0 à 5). */
+  elevation?: Reactive<number>;
+  /** Nom pour les tests et l'accessibilité. */
+  label?: string;
+  onClick?: () => void;
+  children?: Child;
+}
+
+/** Style du texte (aussi valable sur un conteneur : hérité par ses textes). */
+export interface TextStyleProps {
+  /** Taille de police. */
+  size?: Reactive<number>;
+  color?: Reactive<string>;
+  bold?: boolean;
+  semibold?: boolean;
+  medium?: boolean;
+  textCenter?: boolean;
+}
+
+export type ContainerProps = BoxProps & TextStyleProps;
+
+/** Colonne : enfants l'un sous l'autre. */
+export const Col = (p: ContainerProps): Desc => desc("col", p);
+/** Ligne : enfants côte à côte. */
+export const Row = (p: ContainerProps): Desc => desc("row", p);
+/** Superposition : enfants les uns sur les autres. */
+export const Stack = (p: ContainerProps): Desc => desc("stack", p);
+/** Carte : fond, coins arrondis, ombre. */
+export const Card = (p: ContainerProps): Desc => desc("card", p);
+/** Zone qui défile (verticalement), avec inertie et rebond. */
+export const Scroll = (p: ContainerProps): Desc => desc("scroll", p);
+/** Espace extensible. */
+export const Spacer = (p: BoxProps = {}): Desc => desc("spacer", p);
+/** Trait de séparation. */
+export const Divider = (p: BoxProps = {}): Desc => desc("divider", p);
+
+/** Texte. Ses enfants peuvent être des fonctions ou des signaux : il se met à jour seul. */
+export const Text = (p: BoxProps & TextStyleProps): Desc => desc("text", p);
+
+/** Bouton. `variant="tonal"` pour un bouton secondaire. */
+export const Button = (p: BoxProps & TextStyleProps & { variant?: "plein" | "tonal" }): Desc =>
+  desc(p.variant === "tonal" ? "button_tonal" : "button", p);
+
+/** Champ de saisie lié à un signal. */
+export const TextInput = (p: {
+  value: Signal<string>;
+  placeholder?: string;
+  label?: string;
+  width?: number;
+  grow?: number;
+  fillWidth?: boolean;
+  onSubmit?: () => void;
+}): Desc => desc("input", p);
+
+/** Affiche `children` quand `when()` est vrai, sinon `fallback`. */
+export function Show(p: { when: () => unknown; fallback?: Child; children?: Child }): Child {
+  return () => (p.when() ? p.children : (p.fallback ?? null));
+}
+
+/** Une entrée par élément de `each()` ; la liste se met à jour quand le tableau change. */
+export function For<T>(p: { each: () => readonly T[]; children: (item: T, index: number) => Child }): Child {
+  return () => p.each().map((item, i) => p.children(item, i));
+}

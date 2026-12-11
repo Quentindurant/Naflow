@@ -1,0 +1,13 @@
+{
+  "name": "naflow-typescript",
+  "private": true,
+  "scripts": {
+    "dev": "naflow dev",
+    "android": "naflow run android",
+    "build:android": "naflow build android",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

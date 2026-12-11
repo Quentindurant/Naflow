@@ -1,0 +1,14 @@
+{
+  "name": "@naflow/ui",
+  "version": "0.1.0",
+  "description": "Composants et réactivité pour écrire une app Naflow en TypeScript/JSX, rendue par le noyau Rust",
+  "license": "MIT OR Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./jsx-runtime": "./jsx-runtime.ts",
+    "./jsx-dev-runtime": "./jsx-runtime.ts"
+  },
+  "types": "./index.ts"
+}
