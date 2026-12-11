@@ -29,6 +29,16 @@ pub fn app() -> impl View {
         Todo { id: 3, title: "Publier sur les stores".into(), done: signal(false) },
     ]);
 
+    // Bouton retour d'Android : depuis un autre onglet, on revient à l'accueil ; depuis
+    // l'accueil, l'app se ferme (comportement par défaut).
+    on_back(move || {
+        let ailleurs = tab.get_untracked() != Tab::Accueil;
+        if ailleurs {
+            tab.set(Tab::Accueil);
+        }
+        ailleurs
+    });
+
     col((
         header(),
         col(dynamic(move || match tab.get() {

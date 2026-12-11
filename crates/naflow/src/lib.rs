@@ -46,6 +46,7 @@ pub use naflow_shell::AndroidApp;
 
 pub mod prelude {
     pub use naflow_core::anim::{animated, Transition};
+    pub use naflow_core::back::on_back;
     pub use naflow_core::geom::{Color, Point, Radii, Rect, Size};
     pub use naflow_core::scene::ImageId;
     pub use naflow_core::text::{FontWeight, TextAlign};

@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Bouton retour d'Android dans le noyau** (B-005) : `on_back(|| -> bool)` (dans le
+  prélude), `Event::Back`, `App::back()`, `Headless::back()`. Le champ de saisie actif
+  perd d'abord le focus, puis les gestionnaires sont essayés du plus récent au plus ancien
+  et disparaissent avec leur écran ; si personne ne traite le retour, l'app se ferme. La
+  démo revient à l'accueil depuis un autre onglet. Corrige au passage un défaut : winit
+  marquait la touche retour comme traitée, si bien qu'elle ne faisait rien dans une app
+  native. Vérifié sur l'émulateur Android 14 de la CI (la touche retour ferme la démo).
 - **Icône de l'app Android** depuis `naflow.toml` (B-011a) : `icone = "assets/icone.png"`
   devient l'icône du lanceur (`@mipmap/ic_launcher`). `naflow sync` et `naflow build`
   vérifient le PNG (format, carré, au moins 48 px), le placent dans le dossier de densité

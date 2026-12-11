@@ -148,6 +148,25 @@ contient.
 | `on_mount(f(NodeId))` | Création du nœud |
 | `label("id")` | Identifiant pour les tests (et bientôt l'accessibilité) |
 
+### Bouton retour (Android)
+
+`on_back(f)` enregistre un gestionnaire du bouton (ou geste) retour. `f` renvoie `true`
+s'il l'a traité (l'app reste ouverte), `false` pour laisser la main au précédent.
+
+```rust
+let detail = signal(false);
+show(move || detail.get(), move || {
+    on_back(move || { detail.set(false); true }); // le retour ferme le détail
+    text("Détail")
+})
+```
+
+Ordre : le champ de saisie actif perd d'abord le focus, puis les gestionnaires sont
+essayés du plus récent au plus ancien (l'écran ouvert par-dessus passe en premier). Un
+gestionnaire disparaît avec la portée qui l'a créé (écran démonté). Si personne ne traite
+le retour, l'app se ferme, comme une app Android native. Sur ordinateur, la touche
+« précédent » d'un clavier ne ferme pas la fenêtre.
+
 ## 10. Animations
 
 ```rust

@@ -290,6 +290,22 @@ where
                     _ => {}
                 }
             }
+            // Bouton / geste retour d'Android (winit le traduit en « BrowserBack »).
+            WindowEvent::KeyboardInput { event, .. }
+                if event.state == ElementState::Pressed && event.logical_key == WKey::Named(NamedKey::BrowserBack) =>
+            {
+                if event.repeat {
+                    return;
+                }
+                self.send(Event::Back);
+                let exit = self.app.as_mut().is_some_and(|app| app.take_exit_request());
+                // Personne ne l'a traité : on ferme l'app, comme une app Android native (la
+                // fin de la boucle termine l'activité). Sur ordinateur, la touche « précédent »
+                // d'un clavier ne ferme pas la fenêtre.
+                if exit && cfg!(target_os = "android") {
+                    event_loop.exit();
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 let key = match &event.logical_key {
                     WKey::Named(NamedKey::Backspace) => Some(Key::Backspace),

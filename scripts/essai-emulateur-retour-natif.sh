@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Bouton retour d'une app Naflow native (B-005) sur un appareil ou un émulateur Android
+# déjà démarré (adb). Utilisé par la CI (job « Coque web sur émulateur ») avec la démo.
+#
+# Scénario vérifié sur le vrai système Android :
+#  1. l'APK s'installe, l'app démarre et reste au premier plan (rendu GPU sans plantage) ;
+#  2. sur l'écran d'accueil, personne ne traite le retour : la touche retour ferme l'app
+#     (avant B-005, winit « avalait » la touche et l'app restait ouverte) ;
+#  3. aucun plantage, panique ni ANR dans les journaux.
+# Captures et journaux sont écrits dans le dossier de sortie.
+#
+# Usage : scripts/essai-emulateur-retour-natif.sh app.apk paquet [dossier-de-sortie]
+set -euo pipefail
+APK="${1:?usage : $0 app.apk paquet [sortie]}"
+PAQUET="${2:?nom du paquet Android, par exemple dev.naflow.demo}"
+SORTIE="${3:-essai-retour-natif}"
+ACTIVITE="android.app.NativeActivity"
+mkdir -p "$SORTIE"
+
+echec() {
+  echo "❌ $*" >&2
+  adb exec-out screencap -p > "$SORTIE/echec.png" 2>/dev/null || true
+  adb logcat -d > "$SORTIE/logcat.txt" 2>/dev/null || true
+  exit 1
+}
+
+# `true` si notre activité est celle qui a le premier plan.
+au_premier_plan() {
+  adb shell dumpsys activity activities 2>/dev/null \
+    | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:" \
+    | grep -q "$PAQUET/$ACTIVITE"
+}
+
+adb logcat -c || true
+adb install -r "$APK" > /dev/null || echec "installation de $APK impossible"
+adb shell am start -W -n "$PAQUET/$ACTIVITE" > "$SORTIE/demarrage.txt" || echec "démarrage impossible"
+
+pid=""
+for _ in $(seq 1 60); do
+  pid="$(adb shell pidof "$PAQUET" 2>/dev/null | tr -d '\r' || true)"
+  [ -n "$pid" ] && break
+  sleep 1
+done
+[ -n "$pid" ] || echec "le processus de l'app n'apparaît pas"
+# Laisse le temps au premier rendu (GPU) : un plantage tuerait le processus.
+sleep 10
+[ "$(adb shell pidof "$PAQUET" 2>/dev/null | tr -d '\r' || true)" = "$pid" ] \
+  || echec "l'app s'est arrêtée après le démarrage (plantage ?)"
+au_premier_plan || echec "l'app n'est pas au premier plan après le démarrage"
+adb exec-out screencap -p > "$SORTIE/accueil.png" || true
+echo "✅ app démarrée (pid $pid) et au premier plan"
+
+adb shell input keyevent KEYCODE_BACK
+ferme=""
+for _ in $(seq 1 15); do
+  if ! au_premier_plan; then
+    ferme=1
+    break
+  fi
+  sleep 1
+done
+[ -n "$ferme" ] || echec "la touche retour n'a pas fermé l'app (toujours au premier plan)"
+adb exec-out screencap -p > "$SORTIE/apres-retour.png" || true
+echo "✅ la touche retour ferme l'app"
+
+adb logcat -d > "$SORTIE/logcat.txt" || true
+if grep -E "FATAL EXCEPTION|ANR in $PAQUET|panicked at" "$SORTIE/logcat.txt"; then
+  echec "plantage, panique ou ANR dans les journaux"
+fi
+echo "✅ aucun plantage, panique ni ANR"

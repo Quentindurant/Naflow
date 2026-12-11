@@ -225,6 +225,12 @@ jobs:
         env:
           APK: ${{ steps.coque.outputs.apk }}
         run: scripts/essai-emulateur-coque-web.sh "$APK" dev.naflow.webshell.essai "$RUNNER_TEMP/essai" "#1E3A5F"
+      # B-005 : dans une app native (la démo), la touche retour non traitée ferme l'app.
+      - name: "App native (démo) : démarrage, rendu, la touche retour ferme l'app"
+        run: |
+          naflow -C examples/demo build android --architecture x86_64
+          scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-demo.apk dev.naflow.demo \
+            "$RUNNER_TEMP/essai/retour-natif"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

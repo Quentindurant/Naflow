@@ -6,6 +6,7 @@
 
 pub mod anim;
 pub mod app;
+pub mod back;
 pub mod event;
 pub mod geom;
 pub mod prop;

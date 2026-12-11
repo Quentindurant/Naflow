@@ -121,6 +121,14 @@ impl Headless {
         self.frame();
     }
 
+    /// Appui sur le bouton retour d'Android ; `true` s'il a été traité, `false` si l'app
+    /// se serait fermée.
+    pub fn back(&mut self) -> bool {
+        self.send(Event::Back);
+        self.frame();
+        !self.app.take_exit_request()
+    }
+
     /// `true` si un texte exactement égal à `text` est affiché.
     pub fn has_text(&self, text: &str) -> bool {
         with_tree(|t| t.find_text(text).map(|id| t.paint_order.contains(&id)).unwrap_or(false))

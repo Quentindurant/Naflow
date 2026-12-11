@@ -39,6 +39,8 @@ pub struct App {
     press: Option<Press>,
     hovered: Vec<NodeId>,
     animating: bool,
+    /// Retour non traité : la plateforme doit fermer l'app.
+    exit_requested: bool,
     last_frame: Option<f64>,
     now: f64,
     /// Nombre de frames produites.
@@ -73,6 +75,7 @@ impl App {
             press: None,
             hovered: Vec::new(),
             animating: true,
+            exit_requested: false,
             last_frame: None,
             now: 0.0,
             frames: 0,
@@ -153,7 +156,34 @@ impl App {
             Event::Wheel { pos, delta } => self.wheel(pos, delta),
             Event::Key(k) => self.key(k),
             Event::Text(s) => self.insert_text(&s),
+            Event::Back => {
+                if !self.back() {
+                    self.exit_requested = true;
+                }
+            }
         }
+    }
+
+    /// Traite le bouton retour ; `true` s'il a été traité (sinon l'app devrait se fermer).
+    ///
+    /// D'abord le champ de saisie actif perd le focus, puis les gestionnaires
+    /// [`on_back`](crate::back::on_back) sont essayés du plus récent au plus ancien.
+    pub fn back(&mut self) -> bool {
+        if with_tree(|t| t.focused.is_some()) {
+            self.blur();
+            return true;
+        }
+        let handled = crate::back::dispatch();
+        if handled {
+            with_tree(|t| t.needs_paint = true);
+        }
+        handled
+    }
+
+    /// `true` (une seule fois) si un retour n'a été traité par personne : la plateforme
+    /// ferme alors l'app.
+    pub fn take_exit_request(&mut self) -> bool {
+        std::mem::take(&mut self.exit_requested)
     }
 
     fn pointer_down(&mut self, pos: Point, kind: PointerKind) {
