@@ -36,6 +36,8 @@ Chaque crate ne dépend que des couches situées en dessous d'elle.
 | `naflow-config` | Lecture et validation de `naflow.toml` ([guide](guide/naflow-toml.md)) ; génère les métadonnées Android et le `Info.plist` | `lib.rs`, `module.rs` |
 | `naflow-modules` | Fonctionnalités natives façon `expo-*` ([guide](guide/modules.md)) : un trait `Backend`, des backends Android, iOS, bureau et simulé | `lib.rs`, `platform/`, `mock.rs` |
 | `naflow-cli` | La commande `naflow` ([guide](guide/cli.md)) : `new`, `doctor`, `check`, `sync`, `build`/`run android` ; machine simulée (`Host`) pour les tests | `lib.rs`, `sync.rs`, `android.rs`, `doctor.rs`, `new.rs` |
+| `naflow-js` | Apps en TypeScript/JSX ([guide](guide/typescript.md), [ADR 0012](adr/0012-typescript-quickjs-reactivite-cote-js.md)) : QuickJS embarqué, description JSON → éléments natifs, cellules réactives | `engine.rs`, `build.rs` |
+| `packages/naflow-ui` (npm) | `@naflow/ui` : signaux, composants (`Col`, `Text`, `Button`…), runtime JSX, types ; embarqué dans la CLI | `index.ts`, `jsx-runtime.ts` |
 
 ## Le cycle de vie d'une mise à jour
 

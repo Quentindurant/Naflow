@@ -69,6 +69,7 @@ est mis à jour.
 ```bash
 cargo install --git https://github.com/Quentindurant/Naflow naflow-cli
 naflow new mon-app && cd mon-app            # une app prête à lancer et à tester
+naflow new mon-app --typescript              # … ou en TypeScript/JSX, rendue en natif
 naflow doctor                               # ce qui manque pour Android, et comment le corriger
 naflow run android                          # compile, installe et lance sur le téléphone branché
 git push                                    # sur GitHub : un APK à chaque push (action Naflow)
@@ -108,6 +109,7 @@ Mesuré sur un CPU serveur à 2,3 GHz sans GPU. Le budget d'une frame est de 16,
 | [Architecture](docs/architecture.md) | Les couches et le cycle d'une mise à jour |
 | [Guide de l'API](docs/guide/api.md) | Widgets, modificateurs, réactivité, animations |
 | [Tests](docs/guide/tests.md) | Tester son interface sans téléphone |
+| [TypeScript](docs/guide/typescript.md) | Écrire son app en TypeScript/JSX, rendue **en natif** (pas de WebView) |
 | [CLI `naflow`](docs/guide/cli.md) | `new`, `doctor`, `check`, `sync`, `build android`, `run android` |
 | [`naflow.toml`](docs/guide/naflow-toml.md) | Configurer son app en un seul fichier (modules, permissions, liens profonds) |
 | [Modules natifs](docs/guide/modules.md) | Appareil, application, permissions… (équivalents des `expo-*`), testables sans téléphone |

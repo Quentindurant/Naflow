@@ -10,7 +10,7 @@
 1. Rendre **hyper simple** le passage d'un projet web/TypeScript (Next.js en front, NestJS
    en API) à une app mobile : à terme, un lien GitHub et un bouton (RFC 0003).
 2. Que les développeurs JavaScript/TypeScript puissent utiliser Naflow sans apprendre
-   Rust, **sans perdre la fluidité** : le noyau reste en Rust (RFC 0004, ADR 0010).
+   Rust, **sans perdre la fluidité** : le noyau reste en Rust (RFC 0004, ADR 0010). — 🚧 TypeScript/JSX rendu en natif, structure façon Next.js ([PR #22](https://github.com/Quentindurant/Naflow/pull/22))
 3. Un déploiement mobile **simple** (Android puis iOS), plus simple que Flutter et React
    Native. — 🚧 CLI `naflow` ([PR #8](https://github.com/Quentindurant/Naflow/pull/8)), APK à chaque push ([PR #10](https://github.com/Quentindurant/Naflow/pull/10))
 4. Garder une **traçabilité totale** : versions, CHANGELOG, décisions, vérifications.
