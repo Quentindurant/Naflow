@@ -56,6 +56,8 @@ pub struct NewOptions {
     pub naflow_path: Option<PathBuf>,
     /// Modèle « coque web » : l'app affiche ce site (`naflow new --web <url>`, `naflow web <url>`).
     pub web: Option<String>,
+    /// Modèle TypeScript/JSX : l'app est écrite dans `app/`, rendue en natif (`--typescript`).
+    pub typescript: bool,
 }
 
 const RUST_KEYWORDS: &[&str] = &[
@@ -162,6 +164,9 @@ pub fn files(options: &NewOptions) -> Result<Vec<(PathBuf, String)>, CliError> {
     check_name(&options.name)?;
     if let Some(url) = &options.web {
         return web_files(options, url);
+    }
+    if options.typescript {
+        return ts_files(options);
     }
     let name = options.name.as_str();
     let lib = name.replace('-', "_");
@@ -447,6 +452,192 @@ dans le navigateur. Sur GitHub, chaque push produit un APK (onglet Actions) :
     ])
 }
 
+/// Projet TypeScript/JSX : structure imposée (comme l'App Router de Next.js), rendu natif.
+fn ts_files(options: &NewOptions) -> Result<Vec<(PathBuf, String)>, CliError> {
+    let name = options.name.as_str();
+    let lib = name.replace('-', "_");
+    let display = options.display_name.clone().unwrap_or_else(|| display_name_from(name));
+    let id = options.id.clone().unwrap_or_else(|| default_id(name));
+
+    let naflow_toml = format!(
+        r#"# Configuration de l'app : nom, identifiant, version, modules natifs, liens…
+# Référence : {NAFLOW_GIT}/blob/main/docs/guide/naflow-toml.md
+# Le code de l'app est dans app/ (TypeScript/JSX), rendu en natif par le noyau Rust.
+
+[app]
+nom = {display_q}
+identifiant = {id_q}      # unique sur les stores ; Google Play refuse com.example
+version = "0.1.0"
+orientation = "auto"
+# icone = "assets/icone.png"   # PNG carré, 512 × 512 recommandé
+
+# Fonctionnalités natives utilisées : chacune déclare ses permissions.
+# [modules]
+# haptics = true
+
+[android]
+sdk_min = 26
+architectures = ["arm64"]   # ajoute "x86_64" pour un émulateur sur PC
+"#,
+        display_q = toml_quoted(&display),
+        id_q = toml_quoted(&id),
+    );
+    let config = validate(&naflow_toml)?;
+
+    let cargo_toml = format!(
+        r#"# Généré par naflow : le moteur natif de l'app. Le code de l'app est dans app/ (TypeScript).
+[package]
+name = "{name}"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "{lib}"
+path = ".naflow/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "{name}"
+path = ".naflow/main.rs"
+
+[dependencies]
+naflow = {naflow_dep}
+naflow-js = {js_dep}
+
+# Projet autonome (pas membre d'un espace de travail parent).
+[workspace]
+"#,
+        naflow_dep = naflow_dependency(options, "naflow"),
+        js_dep = naflow_dependency(options, "naflow-js"),
+    );
+    let cargo_toml = sync_manifest(&cargo_toml, &config).map_err(|e| CliError::new(e.0))?.manifest;
+
+    let package_json = format!(
+        r#"{{
+  "name": {name_q},
+  "private": true,
+  "scripts": {{
+    "dev": "naflow dev",
+    "android": "naflow run android",
+    "build:android": "naflow build android",
+    "typecheck": "tsc -p ."
+  }},
+  "devDependencies": {{
+    "typescript": "^5.9.0"
+  }}
+}}
+"#,
+        name_q = rust_quoted(name),
+    );
+    let tsconfig = r#"{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@naflow/ui",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2020"],
+    "paths": { "@naflow/ui": ["./.naflow/ui/index.ts"], "@naflow/ui/*": ["./.naflow/ui/*"] }
+  },
+  "include": ["app", "components", "lib"]
+}
+"#;
+    let layout = format!(
+        r#"import {{ Col, Text, type Child }} from "@naflow/ui";
+
+// Cadre commun à tous les écrans (comme app/layout.tsx de Next.js).
+export default function Layout({{ children }}: {{ children?: Child }}) {{
+  return (
+    <Col fill padding={{24}} gap={{20}}>
+      <Text size={{26}} bold>
+        {title}
+      </Text>
+      {{children}}
+    </Col>
+  );
+}}
+"#,
+        title = display.replace(['{', '}', '<', '>'], ""),
+    );
+    let page = r#"import { Col, Text } from "@naflow/ui";
+import Compteur from "../components/Compteur";
+
+// L'écran d'accueil (comme app/page.tsx de Next.js).
+export default function Page() {
+  return (
+    <Col gap={16}>
+      <Text>Modifie app/page.tsx, puis relance `naflow dev`.</Text>
+      <Compteur />
+    </Col>
+  );
+}
+"#;
+    let compteur = r#"import { Button, Card, Row, Text, signal } from "@naflow/ui";
+
+// Un composant s'exécute une seule fois ; ce qui change à l'écran s'écrit avec une fonction.
+export default function Compteur() {
+  const total = signal(0);
+  return (
+    <Card padding={16} gap={12}>
+      <Text size={32} bold>
+        {() => `Compteur : ${total.get()}`}
+      </Text>
+      <Row gap={12}>
+        <Button onClick={() => total.update((n) => n + 1)}>+1</Button>
+        <Button variant="tonal" onClick={() => total.set(0)}>
+          Remettre à zéro
+        </Button>
+      </Row>
+    </Card>
+  );
+}
+"#;
+    let readme = format!(
+        r#"# {display}
+
+App mobile écrite en **TypeScript/JSX** et rendue **en natif** par [Naflow]({NAFLOW_GIT})
+(pas de WebView) : le noyau Rust dessine l'interface, le JavaScript ne tourne que quand un
+état change.
+
+```bash
+naflow dev                 # l'app sur le bureau
+naflow doctor              # vérifie l'installation (Node, SDK Android, cibles Rust…)
+naflow run android         # compile, installe et lance sur le téléphone branché
+naflow build android       # APK signé dans target/release/apk/
+npx tsc -p .               # vérification des types
+```
+
+| Dossier | Contenu |
+|---|---|
+| `app/page.tsx` | L'écran d'accueil |
+| `app/layout.tsx` | Le cadre commun à tous les écrans |
+| `components/` | Les composants réutilisables |
+| `lib/` | La logique et les appels d'API (TypeScript pur) |
+| `assets/` | Icône et images |
+| `naflow.toml` | Nom, identifiant, version, modules natifs |
+
+`Cargo.toml` et `.naflow/` sont générés par `naflow` : ne les modifie pas. Guide :
+{NAFLOW_GIT}/blob/main/docs/guide/typescript.md
+"#
+    );
+    Ok(vec![
+        (PathBuf::from("naflow.toml"), naflow_toml),
+        (PathBuf::from("Cargo.toml"), cargo_toml),
+        (PathBuf::from("package.json"), package_json),
+        (PathBuf::from("tsconfig.json"), tsconfig.to_string()),
+        (PathBuf::from("app/layout.tsx"), layout),
+        (PathBuf::from("app/page.tsx"), page.to_string()),
+        (PathBuf::from("components/Compteur.tsx"), compteur.to_string()),
+        (PathBuf::from("README.md"), readme),
+        (PathBuf::from(".gitignore"), "/target\n/.naflow/\n/node_modules/\n".to_string()),
+        (PathBuf::from(".github/workflows/android.yml"), ANDROID_WORKFLOW.to_string()),
+    ])
+}
+
 /// Crée le projet dans `parent/<nom>` ; refuse d'écraser un dossier non vide.
 pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> {
     let files = files(options)?;
@@ -462,6 +653,11 @@ pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> 
         }
         std::fs::write(&path, content)
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+    }
+    if options.typescript {
+        // `.naflow/ui` tout de suite : l'éditeur connaît les types de @naflow/ui dès l'ouverture.
+        let display = options.display_name.clone().unwrap_or_else(|| display_name_from(&options.name));
+        crate::typescript::prepare(&dir, &options.name, &display)?;
     }
     Ok(dir)
 }
@@ -525,6 +721,7 @@ mod tests {
             display_name: Some("La \"Caisse\"".into()),
             naflow_path: Some("/src/naflow/crates/naflow".into()),
             web: None,
+            typescript: false,
         };
         let files = files(&o).unwrap();
         let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();
@@ -637,5 +834,36 @@ mod tests {
         assert_eq!(projet.package, "essai");
         assert!(!projet.synced().unwrap().changed);
         std::fs::remove_dir_all(&parent).unwrap();
+    }
+
+    #[test]
+    fn projet_typescript_structure_imposee() {
+        let o = NewOptions { name: "caisse".into(), typescript: true, ..Default::default() };
+        let files = files(&o).unwrap();
+        let names: Vec<_> = files.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
+        for attendu in [
+            "naflow.toml",
+            "Cargo.toml",
+            "package.json",
+            "tsconfig.json",
+            "app/layout.tsx",
+            "app/page.tsx",
+            "components/Compteur.tsx",
+        ] {
+            assert!(names.iter().any(|n| n == attendu), "{attendu} manquant : {names:?}");
+        }
+        let cargo = file(&files, "Cargo.toml");
+        assert!(cargo.contains("path = \".naflow/lib.rs\"") && cargo.contains("naflow-js = { git ="), "{cargo}");
+        assert!(cargo.contains("package = \"com.example.caisse\""), "bloc Android généré");
+        assert!(file(&files, "tsconfig.json").contains("\"jsxImportSource\": \"@naflow/ui\""));
+        assert!(file(&files, ".gitignore").contains("/.naflow/"));
+        let local = NewOptions { naflow_path: Some("/src/naflow/crates/naflow".into()), ..o };
+        assert!(
+            file(&files_of(&local), "Cargo.toml").contains("naflow-js = { path = \"/src/naflow/crates/naflow-js\" }")
+        );
+    }
+
+    fn files_of(o: &NewOptions) -> Vec<(PathBuf, String)> {
+        files(o).unwrap()
     }
 }

@@ -21,6 +21,7 @@ pub mod icon;
 pub mod new;
 pub mod project;
 pub mod sync;
+pub mod typescript;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -75,6 +76,7 @@ COMMANDES
       --nom-affiche <nom>    nom sous l'icône (par défaut : tiré du nom du projet)
       --naflow-local <dir>   utilise une copie locale de la crate naflow
       --web <url>            modèle « coque web » : l'app affiche ce site
+      --typescript           modèle TypeScript/JSX, rendu en natif (app/page.tsx)
   web <url>              Le site dans une app Android en une commande : crée le projet
                          (coque web) puis construit l'APK signé
       --nom <nom>            nom du projet (par défaut : tiré de l'adresse)
@@ -89,6 +91,7 @@ COMMANDES
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
       --architecture <a>     une seule architecture : arm64, armv7, x86_64, x86
+  dev                    Lance l'app sur l'ordinateur (compile d'abord le TypeScript si besoin)
   run android            Construit, installe et lance l'app sur le téléphone branché
       --appareil <série>     choisit l'appareil (voir `adb devices`)
       --journaux             affiche ensuite les journaux de l'app
@@ -143,6 +146,8 @@ pub enum Command {
         /// Afficher les journaux après le lancement.
         logs: bool,
     },
+    /// `naflow dev`.
+    Dev,
     /// `naflow version`.
     Version,
     /// `naflow aide`.
@@ -204,6 +209,19 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                         options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?))
                     }
                     "--web" => options.web = Some(value(&mut it, &arg)?),
+                    "--typescript" | "--ts" => options.typescript = true,
+                    "--modele" | "--template" => match value(&mut it, &arg)?.as_str() {
+                        "typescript" | "ts" | "tsx" => options.typescript = true,
+                        "rust" => options.typescript = false,
+                        "web" => {
+                            return Err(CliError::usage("modèle web : `naflow new mon-app --web https://monsite.fr`"))
+                        }
+                        other => {
+                            return Err(CliError::usage(format!(
+                                "modèle « {other} » inconnu : rust (par défaut), typescript, ou --web <url>"
+                            )))
+                        }
+                    },
                     a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour new : {a}"))),
                     a if options.name.is_empty() => options.name = a.to_string(),
                     a => return Err(CliError::usage(format!("argument en trop : {a}"))),
@@ -306,6 +324,12 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 Command::BuildAndroid(build)
             }
         }
+        "dev" => {
+            if let Some(a) = it.next() {
+                return Err(CliError::usage(format!("argument inconnu pour dev : {a}")));
+            }
+            Command::Dev
+        }
         "version" | "--version" | "-V" => Command::Version,
         "aide" | "help" | "--help" | "-h" => Command::Help,
         other => {
@@ -346,6 +370,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Help => out.write_all(HELP.as_bytes()).map_err(io),
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
+        Command::Dev => cmd_dev(host, dir, out),
         Command::Web { new, build } => cmd_web(&new, &build, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
@@ -359,7 +384,17 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let project = new::create(dir, options)?;
     let name = &options.name;
-    if options.web.is_some() {
+    if options.typescript {
+        writeln!(
+            out,
+            "✅ Projet TypeScript créé dans {}\n\n  cd {name}\n  naflow dev               # l'app sur le bureau\n  \
+             naflow doctor            # prêt pour Android ? (Node, SDK…)\n  naflow run android       # sur le \
+             téléphone branché\n\nLe code est dans app/ (page.tsx, layout.tsx) et components/ ; la configuration \
+             dans naflow.toml.",
+            project.display()
+        )
+        .map_err(io)?;
+    } else if options.web.is_some() {
         writeln!(
             out,
             "✅ Projet « coque web » créé dans {}\n\n  cd {name}\n  cargo test               # vérifie la \
@@ -450,13 +485,56 @@ fn cmd_add(name: &str, reason: Option<&str>, dir: &Path, out: &mut dyn Write) ->
     writeln!(out, "   Utilisation : docs/guide/modules.md").map_err(io)
 }
 
+/// Projet TypeScript : prépare `.naflow/` et compile `app/` en `.naflow/bundle.js`.
+fn compile_typescript(project: &project::Project, host: &dyn Host, out: &mut dyn Write) -> Result<(), CliError> {
+    if typescript::page(&project.dir).is_none() {
+        return Ok(());
+    }
+    typescript::prepare(&project.dir, &project.package, project.config.name())?;
+    let command = typescript::bundle_command(&project.dir);
+    writeln!(out, "▶ Compilation du TypeScript ({})", typescript::ESBUILD).map_err(io)?;
+    out.flush().map_err(io)?;
+    let ok = host.run(&command).map_err(|e| {
+        CliError::new(format!(
+            "Node.js introuvable ({e}) : installe Node 18 ou plus récent (https://nodejs.org), il compile le TypeScript"
+        ))
+    })?;
+    if !ok {
+        return Err(CliError::new(
+            "la compilation du TypeScript a échoué (erreur ci-dessus, avec le fichier et la ligne)",
+        ));
+    }
+    Ok(())
+}
+
+fn cmd_dev(host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let mut project = project::load(dir)?;
+    project.write_synced()?;
+    compile_typescript(&project, host, out)?;
+    let command = host::CommandSpec::new("cargo", &["run", "--release"]).in_dir(&project.dir);
+    writeln!(out, "▶ {} (l'app sur le bureau ; ferme la fenêtre pour arrêter)", command.display()).map_err(io)?;
+    out.flush().map_err(io)?;
+    if !host.run(&command).map_err(|e| CliError::new(format!("cargo : {e}")))? {
+        return Err(CliError::new("l'app n'a pas pu être lancée (voir ci-dessus)"));
+    }
+    Ok(())
+}
+
 fn cmd_doctor(fix: bool, host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     // Dans un projet, on vérifie ce que son naflow.toml demande ; sinon, les valeurs par défaut.
     let (abis, target_sdk) = match project::find_dir(dir).and_then(|_| project::load(dir).ok()) {
         Some(p) => (p.config.android().abis.clone(), p.config.android().target_sdk),
         None => (vec![AndroidAbi::Arm64], naflow_config::AndroidConfig::default().target_sdk),
     };
-    let mut checks = doctor::diagnose(host, &abis, target_sdk);
+    let typescript = project::find_dir(dir).is_some_and(|d| typescript::page(&d).is_some());
+    let diagnose = || {
+        let mut checks = doctor::diagnose(host, &abis, target_sdk);
+        if typescript {
+            checks.extend(doctor::typescript_checks(host));
+        }
+        checks
+    };
+    let mut checks = diagnose();
     if fix {
         let fixes: Vec<_> =
             checks.iter().filter(|c| c.status != doctor::Status::Ok).filter_map(|c| c.auto_fix.clone()).collect();
@@ -468,7 +546,7 @@ fn cmd_doctor(fix: bool, host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Re
         }
         if !fixes.is_empty() {
             writeln!(out).map_err(io)?;
-            checks = doctor::diagnose(host, &abis, target_sdk);
+            checks = diagnose();
         }
     }
     out.write_all(doctor::report(&checks).as_bytes()).map_err(io)?;
@@ -482,6 +560,9 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let project = project::load(dir)?;
     let c = &project.config;
     writeln!(out, "✅ naflow.toml valide : « {} » ({}) version {}", c.name(), c.id(), c.version()).map_err(io)?;
+    if let Some(page) = typescript::page(&project.dir) {
+        writeln!(out, "   Langage : TypeScript/JSX ({page}), rendu en natif").map_err(io)?;
+    }
     let modules: Vec<&str> = c.modules().keys().map(|m| m.name()).collect();
     writeln!(out, "   Modules : {}", if modules.is_empty() { "aucun".to_string() } else { modules.join(", ") })
         .map_err(io)?;
@@ -565,6 +646,7 @@ fn cmd_build_android(
     if synced.changed {
         report_sync(&synced, out)?;
     }
+    compile_typescript(&project, host, out)?;
     let sdk = android::find_sdk(host)
         .ok_or_else(|| CliError::new("SDK Android introuvable : lance `naflow doctor` pour savoir quoi installer"))?;
     if sdk.ndk.is_none() {
