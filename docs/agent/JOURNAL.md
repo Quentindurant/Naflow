@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-11 (4) — Bouton retour Android dans le noyau (B-005)
+- Élément : B-005 (premier élément débloqué du backlog ; B-011b demanderait un client HTTP
+  dans la CLI, choix à faire avant).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Constat : winit traduit la touche retour en `BrowserBack` et la marque comme traitée ;
+  le shell l'ignorait, donc le retour ne faisait rien dans une app native.
+- Fait : module `naflow_core::back` (`on_back`, pile de gestionnaires retirés avec leur
+  portée, essayés du plus récent au plus ancien) ; `Event::Back`, `App::back()` (saisie
+  fermée d'abord), `App::take_exit_request()` ; le shell quitte la boucle sur Android si
+  personne ne traite (android-activity termine alors l'activité) ; `Headless::back()` ;
+  la démo revient à l'accueil depuis un autre onglet ; script d'essai sur émulateur.
+- Vérifié en local : 5 tests headless, compilation Android, fmt, clippy, tests complets.
+- PR : #21.
+- Prochain passage : B-006 (safe area) ; B-011b quand le choix du téléchargement du
+  manifeste (curl via la CLI ?) sera fait.
+
 ## 2026-12-11 (3) — Icône de l'app Android depuis naflow.toml (B-011a)
 - Élément : priorité n° 1 → B-011, découpé (B-011a icône depuis `app.icone`, B-011b icône
   et nom depuis le `manifest.json` du site, B-011c icône adaptative et iOS).

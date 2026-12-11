@@ -48,6 +48,16 @@ fn navigation_entre_onglets_sans_fuite() {
 }
 
 #[test]
+fn bouton_retour_ramene_a_l_accueil_puis_ferme() {
+    let mut h = demo();
+    h.tap_label("Tâches");
+    assert!(!h.has_text("Touchez + pour commencer"));
+    assert!(h.back(), "depuis un autre onglet, le retour est traité");
+    assert!(h.has_text("Touchez + pour commencer"), "retour à l'accueil");
+    assert!(!h.back(), "depuis l'accueil, l'app se ferme");
+}
+
+#[test]
 fn ajout_cochage_suppression_de_taches() {
     let mut h = demo();
     h.tap_label("Tâches");

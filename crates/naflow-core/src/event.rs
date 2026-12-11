@@ -51,4 +51,6 @@ pub enum Event {
     Key(Key),
     /// Texte saisi (clavier physique, clavier virtuel ou IME).
     Text(String),
+    /// Bouton ou geste retour (Android). Voir [`crate::back`].
+    Back,
 }

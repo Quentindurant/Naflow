@@ -219,6 +219,7 @@ pub fn with_tree<R>(f: impl FnOnce(&mut Tree) -> R) -> R {
 /// Détruit l'arbre courant (utile entre deux tests).
 pub fn reset_tree() {
     TREE.with(|t| *t.borrow_mut() = None);
+    crate::back::reset();
 }
 
 impl Default for Tree {

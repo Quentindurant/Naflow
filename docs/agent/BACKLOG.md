@@ -13,7 +13,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 |---|---|---|---|---|---|
 | B-003 | Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
 | B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a à g ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | tout terminé | L | — |
-| B-005 | Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
+| B-005 | ✅ Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) — [#21](https://github.com/Quentindurant/Naflow/pull/21) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |
 | B-073 | Modules `clipboard`, `haptics` (remplace B-032), `linking` (ouvrir une URL, lire le lien profond de lancement), `keep_awake` | Les plus demandés, faciles | API + backend simulé testé ; compile Android/iOS | M | B-072 |
 
@@ -135,3 +135,4 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-004f | Écran de lancement aux couleurs de l'app (`[ecran_de_lancement] fond`) : fenêtre et WebView peintes avant le premier rendu ; vérifié à l'écran sur émulateur | [#18](https://github.com/Quentindurant/Naflow/pull/18) |
 | B-010 | `naflow web <url>` : projet « coque web » (nom tiré de l'adresse) puis APK, en une commande ; `naflow new --web <url>` ; vérifié en CI (APK + dex) | [#19](https://github.com/Quentindurant/Naflow/pull/19) |
 | B-011a | Icône de l'app Android depuis `app.icone` (PNG vérifié sans dépendance, dossier de densité selon la taille, `@mipmap/ic_launcher`) ; vérifiée dans l'APK en CI | [#20](https://github.com/Quentindurant/Naflow/pull/20) |
+| B-005 | Bouton retour Android dans le noyau : `on_back` (pile liée aux portées réactives), `Event::Back`, saisie fermée d'abord, fermeture par défaut ; démo : retour à l'accueil ; vérifié sur émulateur | [#21](https://github.com/Quentindurant/Naflow/pull/21) |
