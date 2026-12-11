@@ -1,7 +1,7 @@
 //! Bout en bout : l'exemple `examples/typescript` (TSX, structure imposée) est compilé par
 //! esbuild (comme le fait `naflow`), puis exécuté par QuickJS et rendu par le vrai noyau.
 //!
-//! Nécessite Node (`npx`) : lancé en CI par `cargo test -p naflow-js --release -- --ignored`.
+//! Nécessite Node (`npx`) : lancé en CI par `cargo test -p naflow-js --release --test typescript -- --ignored`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -33,7 +33,7 @@ cargo run -p naflow-demo --release --bin bench                     # performance
 cargo run -p naflow-demo --release --bin screenshots -- screenshots
 scripts/build-android.sh                                           # APK de la démo, via la CLI naflow (SDK/NDK dans /opt/android-sdk)
 cargo run -p naflow-cli --release -- doctor                       # vérifie l'environnement Android
-cargo test -p naflow-js --release -- --ignored                    # app TypeScript de bout en bout (Node requis)
+cargo test -p naflow-js --release --test typescript -- --ignored   # app TypeScript de bout en bout (Node requis)
 cargo check -p naflow-demo --target aarch64-apple-ios              # iOS (compile seulement, sans Mac)
 ```
 
