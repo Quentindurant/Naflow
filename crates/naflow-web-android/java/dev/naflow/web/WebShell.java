@@ -16,6 +16,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
@@ -42,6 +43,9 @@ public final class WebShell {
     private static WebView webView;
     // URL de départ, pour réafficher la coque dans une instance revenue au premier plan.
     private static String currentStartUrl;
+    // Couleur de lancement (ARGB) et sa présence, réappliquées aux instances suivantes.
+    private static int currentBackground;
+    private static boolean hasBackground;
 
     private WebShell() {}
 
@@ -49,11 +53,13 @@ public final class WebShell {
     private static native int decide(String url);
 
     /** Affiche `startUrl` dans une WebView plein écran (appelable depuis n'importe quel thread). */
-    public static void start(final Activity owner, final String startUrl) {
+    public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground) {
         owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 currentStartUrl = startUrl;
+                currentBackground = background;
+                hasBackground = withBackground;
                 show(owner, startUrl);
             }
         });
@@ -121,6 +127,11 @@ public final class WebShell {
         // Nouvelle instance de l'activité : la WebView de l'ancienne est fermée.
         close();
         WebView view = new WebView(owner);
+        if (hasBackground) {
+            // Écran de lancement : la WebView est peinte de cette couleur avant le premier
+            // rendu de la page (et derrière une page sans fond), pas de flash blanc.
+            view.setBackgroundColor(currentBackground);
+        }
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -153,8 +164,11 @@ public final class WebShell {
         });
         window.setContentView(view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        window.show();
         Window w = window.getWindow();
+        if (w != null && hasBackground) {
+            w.setBackgroundDrawable(new ColorDrawable(currentBackground));
+        }
+        window.show();
         if (w != null) {
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }

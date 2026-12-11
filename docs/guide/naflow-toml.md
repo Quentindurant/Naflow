@@ -20,6 +20,7 @@ orientation = "portrait"             # auto (défaut) | portrait | paysage (land
 [ecran_de_lancement]                 # splash
 image = "assets/logo.png"
 fond = "#FFFFFF"                     # background
+# La coque web peint de cette couleur sa fenêtre et sa WebView avant le premier rendu (pas de flash blanc).
 
 [modules]
 camera = { raison = "Scanner les tickets de caisse" }   # reason : texte montré à l'utilisateur

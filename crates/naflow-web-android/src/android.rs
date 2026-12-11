@@ -15,7 +15,7 @@ use jni::sys::{jint, jobject};
 use jni::{jni_sig, jni_str, native_method, Env, JavaVM, NativeMethod};
 use naflow_web::WebShell;
 
-use crate::{navigation_code, Lifecycle};
+use crate::{navigation_code, Lifecycle, ShellOptions};
 
 /// La classe Java de la coque, compilée en dex par `build.rs` (vide si les outils manquaient).
 static DEX: &[u8] = include_bytes!(env!("NAFLOW_WEB_DEX"));
@@ -142,6 +142,11 @@ fn load_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<(), JniError>
 /// Peut être appelée à nouveau pour une nouvelle instance de l'activité dans le même
 /// processus : la configuration est remplacée et l'ancienne WebView fermée.
 pub fn start(app: &AndroidApp, shell: WebShell) -> Result<(), StartError> {
+    start_with(app, shell, ShellOptions::default())
+}
+
+/// [`start`] avec une apparence : couleur de lancement (voir [`ShellOptions`]).
+pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> Result<(), StartError> {
     if DEX.is_empty() {
         return Err(StartError::MissingDex(DEX_ERROR));
     }
@@ -155,11 +160,17 @@ pub fn start(app: &AndroidApp, shell: WebShell) -> Result<(), StartError> {
             load_class(env, activity)?;
             let class = CLASS.get().ok_or(JniError::NullPtr("classe de la coque"))?;
             let url = env.new_string(&start_url)?;
+            let (background, with_background) = options.java_background();
             env.call_static_method(
                 class,
                 jni_str!("start"),
-                jni_sig!("(Landroid/app/Activity;Ljava/lang/String;)V"),
-                &[JValue::Object(activity), JValue::Object(&url)],
+                jni_sig!("(Landroid/app/Activity;Ljava/lang/String;IZ)V"),
+                &[
+                    JValue::Object(activity),
+                    JValue::Object(&url),
+                    JValue::Int(background),
+                    JValue::Bool(with_background),
+                ],
             )?;
             Ok(())
         })
@@ -203,7 +214,12 @@ fn notify(app: &AndroidApp, event: Lifecycle) {
 /// Les rares entrées qui arrivent quand même à la fenêtre native sont rendues au système
 /// comme « non traitées » : une entrée jamais rendue bloquerait l'app (ANR).
 pub fn run(app: AndroidApp, shell: WebShell) {
-    if let Err(e) = start(&app, shell) {
+    run_with(app, shell, ShellOptions::default());
+}
+
+/// [`run`] avec une apparence : couleur de lancement (voir [`ShellOptions`]).
+pub fn run_with(app: AndroidApp, shell: WebShell, options: ShellOptions) {
+    if let Err(e) = start_with(&app, shell, options) {
         log::error!("coque web : {e}");
     }
     loop {

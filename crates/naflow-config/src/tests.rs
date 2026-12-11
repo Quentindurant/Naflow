@@ -47,6 +47,7 @@ fn configuration_complete_lue_et_validee() {
     assert_eq!(c.color().unwrap().to_hex(), "#4F46E5FF");
     assert_eq!(c.orientation(), Orientation::Portrait);
     assert_eq!(c.splash().unwrap().background.unwrap().to_hex(), "#FFFFFFFF");
+    assert_eq!(c.launch_background().unwrap().to_argb(), 0xFFFF_FFFF);
     assert!(c.has_module(Module::Camera));
     assert!(c.has_module(Module::Haptics));
     assert!(!c.has_module(Module::Contacts), "contacts = false désactive le module");
@@ -377,4 +378,18 @@ fn noms_des_architectures() {
     assert_eq!(AndroidAbi::from_name(" ARM64 "), Some(AndroidAbi::Arm64));
     assert_eq!(AndroidAbi::from_name("armeabi-v7a"), Some(AndroidAbi::Armv7));
     assert_eq!(AndroidAbi::from_name("riscv64"), None);
+}
+
+#[test]
+fn couleur_au_format_argb_d_android() {
+    let c = Color { r: 0x12, g: 0x34, b: 0x56, a: 0xFF };
+    assert_eq!(c.to_argb(), 0xFF12_3456);
+    let translucide = Color { r: 0xAB, g: 0xCD, b: 0xEF, a: 0x80 };
+    assert_eq!(translucide.to_argb(), 0x80AB_CDEF);
+}
+
+#[test]
+fn pas_de_couleur_de_lancement_sans_ecran_de_lancement() {
+    let c = AppConfig::from_toml("[app]\nnom = \"A\"\nidentifiant = \"fr.exemple.a\"\nversion = \"1.0.0\"\n").unwrap();
+    assert!(c.launch_background().is_none());
 }

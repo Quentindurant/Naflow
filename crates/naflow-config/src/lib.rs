@@ -244,6 +244,11 @@ impl Color {
     pub fn to_hex(self) -> String {
         format!("#{:02X}{:02X}{:02X}{:02X}", self.r, self.g, self.b, self.a)
     }
+
+    /// Entier ARGB 32 bits, le format des couleurs Android (`android.graphics.Color`).
+    pub fn to_argb(self) -> u32 {
+        u32::from(self.a) << 24 | u32::from(self.r) << 16 | u32::from(self.g) << 8 | u32::from(self.b)
+    }
 }
 
 /// Orientation autorisée de l'app.
@@ -445,6 +450,12 @@ impl AppConfig {
     /// Écran de lancement.
     pub fn splash(&self) -> Option<&Splash> {
         self.splash.as_ref()
+    }
+
+    /// Couleur affichée au lancement, avant le premier rendu : `[ecran_de_lancement] fond`.
+    /// La coque web en peint sa fenêtre et sa WebView, pour éviter un flash blanc.
+    pub fn launch_background(&self) -> Option<Color> {
+        self.splash.as_ref().and_then(|s| s.background)
     }
 
     /// Modules actifs et leurs réglages.

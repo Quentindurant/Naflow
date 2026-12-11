@@ -16,11 +16,15 @@
 #     la page au lieu d'un écran noir.
 # Captures, arbre d'interface et journaux sont écrits dans le dossier de sortie.
 #
-# Usage : scripts/essai-emulateur-coque-web.sh app.apk paquet [dossier-de-sortie]
+# Avec une couleur attendue (#RRGGBB), vérifie aussi que l'écran de lancement de la coque
+# l'applique : la page de test n'a pas de fond, la WebView doit donc en être peinte.
+#
+# Usage : scripts/essai-emulateur-coque-web.sh app.apk paquet [dossier-de-sortie] [#RRGGBB]
 set -euo pipefail
 APK="${1:?usage : $0 app.apk paquet [sortie]}"
 PAQUET="${2:?nom du paquet Android, par exemple dev.naflow.webshell.essai}"
 SORTIE="${3:-essai-emulateur}"
+COULEUR_FOND="${4:-}"
 ACTIVITE="android.app.NativeActivity"
 ACCUEIL="Accueil Naflow essai"
 PAGE2="Page 2 Naflow essai"
@@ -84,6 +88,28 @@ attendre "$ACCUEIL" 90
 pid="$(adb shell pidof "$PAQUET" | tr -d '\r')"
 adb exec-out screencap -p > "$SORTIE/1-accueil.png"
 echo "✅ démarrage : la WebView affiche l'accueil du site de test"
+
+if [ -n "$COULEUR_FOND" ]; then
+  # Capture brute (en-tête : largeur, hauteur, format…, puis pixels RGBA) ; pixel lu au
+  # centre, aux 4/5 de la hauteur : sous le contenu de la page, au-dessus de la barre.
+  adb exec-out screencap > "$SORTIE/ecran.raw"
+  lu="$(python3 -I - "$SORTIE/ecran.raw" <<'PY'
+import struct, sys
+data = open(sys.argv[1], "rb").read()
+largeur, hauteur = struct.unpack("<II", data[:8])
+entete = len(data) - largeur * hauteur * 4
+x, y = largeur // 2, hauteur * 4 // 5
+r, g, b = data[entete + (y * largeur + x) * 4:][:3]
+print(f"#{r:02X}{g:02X}{b:02X}")
+PY
+)"
+  python3 -I - "$lu" "$COULEUR_FOND" <<'PY' || echec "fond de la coque : lu $lu, attendu $COULEUR_FOND"
+import sys
+a, b = (bytes.fromhex(c.lstrip("#")) for c in sys.argv[1:3])
+sys.exit(0 if all(abs(x - y) <= 8 for x, y in zip(a, b)) else 1)
+PY
+  echo "✅ écran de lancement : la WebView est peinte de $COULEUR_FOND (lu $lu)"
+fi
 
 toucher "Aller à la page 2"
 attendre "$PAGE2"
