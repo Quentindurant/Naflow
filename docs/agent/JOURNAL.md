@@ -25,7 +25,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   modèle, dépendances locales, http refusé, bout en bout sur machine simulée) ; vraie
   commande `naflow web https://www.ma-boulangerie.fr/ --debug --architecture x86_64` →
   APK, `verifier-apk-coque-web.sh` OK ; `cargo test` du projet créé : 3 tests verts.
-- PR : #19.
+- Résultat : 12 jobs verts du premier coup (dont l'étape `naflow web https://example.com/` → APK vérifié).
+- PR : #19, fusionnée.
 - Prochain passage : B-011 (icônes et nom depuis le `manifest.json` du site), ou B-005/B-006.
 
 ## 2026-12-11 — Écran de lancement aux couleurs de l'app (B-004f)
