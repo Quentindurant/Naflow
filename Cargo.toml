@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "examples/*"]
+# Exemples listés un par un (pas de motif `examples/*`) : cargo-apk parcourt les motifs sans
+# tenir compte de `exclude` et refuserait le projet TypeScript autonome.
+members = ["crates/*", "examples/demo", "examples/web-shell", "examples/web-shell-essai"]
 # Projet TypeScript autonome (son Cargo.toml est généré par `naflow`, voir docs/guide/typescript.md).
 exclude = ["examples/typescript"]
 

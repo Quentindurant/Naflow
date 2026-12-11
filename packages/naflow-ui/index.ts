@@ -5,6 +5,18 @@
 // Modèle (comme SolidJS) : un composant s'exécute UNE fois. Ce qui doit changer à l'écran
 // s'écrit sous forme de fonction ou de signal : `<Text>{() => `Total : ${total.get()}`}</Text>`.
 
+// `console.log` est disponible dans l'app : ses messages arrivent dans les journaux de
+// l'appareil (préfixe « [js] »). Déclaré ici : le TypeScript d'une app n'a pas les types du DOM.
+declare global {
+  // eslint-disable-next-line no-var
+  var console: {
+    log(...args: unknown[]): void;
+    info(...args: unknown[]): void;
+    warn(...args: unknown[]): void;
+    error(...args: unknown[]): void;
+  };
+}
+
 // ---------------------------------------------------------------------------------------
 // Réactivité
 // ---------------------------------------------------------------------------------------
