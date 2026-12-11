@@ -24,7 +24,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   personne ne traite (android-activity termine alors l'activité) ; `Headless::back()` ;
   la démo revient à l'accueil depuis un autre onglet ; script d'essai sur émulateur.
 - Vérifié en local : 5 tests headless, compilation Android, fmt, clippy, tests complets.
-- PR : #21.
+- Résultat : 12 jobs verts du premier coup ; sur l'émulateur, la démo native démarre (rendu GPU sans plantage), reste au premier plan et la touche retour la ferme.
+- PR : #21, fusionnée.
 - Prochain passage : B-006 (safe area) ; B-011b quand le choix du téléchargement du
   manifeste (curl via la CLI ?) sera fait.
 
