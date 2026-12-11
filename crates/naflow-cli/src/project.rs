@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use naflow_config::AppConfig;
 
+use crate::icon;
 use crate::sync::{self, Synced, VersionSync};
 use crate::CliError;
 
@@ -94,6 +95,18 @@ impl Project {
                 .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
             self.manifest = synced.manifest.clone();
         }
+        self.write_android_resources()?;
         Ok(synced)
+    }
+
+    /// Icône de l'app (`app.icone`), lue et vérifiée ; `None` sans icône.
+    pub fn icon(&self) -> Result<Option<icon::Icon>, CliError> {
+        self.config.icon().map(|path| icon::load(&self.dir, path)).transpose()
+    }
+
+    /// Écrit les ressources Android générées depuis `naflow.toml` (l'icône), référencées par
+    /// le bloc Android de `Cargo.toml`.
+    pub fn write_android_resources(&self) -> Result<Option<PathBuf>, CliError> {
+        self.icon()?.map(|icon| icon::write_android_resources(&self.dir, &icon)).transpose()
     }
 }

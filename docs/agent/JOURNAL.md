@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-11 (3) — Icône de l'app Android depuis naflow.toml (B-011a)
+- Élément : priorité n° 1 → B-011, découpé (B-011a icône depuis `app.icone`, B-011b icône
+  et nom depuis le `manifest.json` du site, B-011c icône adaptative et iOS).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Constat : `app.icone` était validé par naflow-config mais jamais appliqué à l'APK.
+- Fait : naflow-config déclare `resources = ".naflow/android/res"` et
+  `application.icon = "@mipmap/ic_launcher"` quand une icône est configurée ; la CLI (module
+  `icon`, sans dépendance) lit l'en-tête PNG, refuse avec explication (absente, pas un PNG,
+  pas carrée, moins de 48 px), copie l'icône dans le dossier de densité de sa taille, à
+  chaque `sync`/`build` ; `check` l'affiche. Icône (globe) pour `examples/web-shell` ;
+  étape CI `aapt dump badging` sur son APK.
+- Vérifié en local : 6 nouveaux tests (config, CLI unitaires et bout en bout) ; APK de
+  `examples/web-shell` → `application-icon-640:'res/mipmap-xxxhdpi-v4/ic_launcher.png'` ;
+  icône regardée ; `.naflow/` ignoré par git.
+- PR : #20.
+- Prochain passage : B-011b (icône et nom depuis le `manifest.json` du site pour
+  `naflow web`), ou B-005/B-006.
+
 ## 2026-12-11 (2) — `naflow web <url>` : un site dans une app en une commande (B-010)
 - Élément : priorité n° 1 → B-010 (premier élément débloqué du backlog après B-004).
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé.

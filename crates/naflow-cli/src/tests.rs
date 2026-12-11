@@ -239,6 +239,42 @@ fn naflow_web_refuse_un_site_non_securise_et_guide_si_le_build_echoue() {
 }
 
 #[test]
+fn icone_de_l_app_jusqu_a_l_apk() {
+    let dir = temp("icone");
+    assert_eq!(naflow("new appli --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let (_, out, _) = naflow("check", &FakeHost::new(), &app);
+    assert!(out.contains("Icône : celle d'Android par défaut"), "{out}");
+
+    // Une icône déclarée mais absente : erreur claire, rien n'est compilé.
+    let toml = std::fs::read_to_string(app.join("naflow.toml")).unwrap();
+    let toml = toml.replace("orientation = \"auto\"", "orientation = \"auto\"\nicone = \"assets/icone.png\"");
+    std::fs::write(app.join("naflow.toml"), toml).unwrap();
+    let host = machine_android();
+    let (code, _, err) = naflow("build android", &host, &app);
+    assert_eq!(code, 1);
+    assert!(err.contains("app.icone") && err.contains("introuvable"), "{err}");
+    assert!(host.ran.borrow().is_empty());
+
+    // Icône de 256 px : contrôlée par check, placée en xxxhdpi, référencée par Cargo.toml.
+    std::fs::create_dir_all(app.join("assets")).unwrap();
+    std::fs::write(app.join("assets/icone.png"), crate::icon::test_png(256, 256)).unwrap();
+    let (code, out, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("Icône : assets/icone.png (256 × 256 px)") && out.contains("Google Play"), "{out}");
+    let host = machine_android();
+    let (code, _, err) = naflow("build android", &host, &app);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(host.ran.borrow().len(), 1);
+    let res = app.join(".naflow/android/res/mipmap-xxxhdpi/ic_launcher.png");
+    assert_eq!(std::fs::read(res).unwrap(), crate::icon::test_png(256, 256));
+    let cargo = std::fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    assert!(cargo.contains("resources = \".naflow/android/res\"") && cargo.contains("icon = \"@mipmap/ic_launcher\""));
+    assert_eq!(naflow("sync --verifier", &FakeHost::new(), &app).0, 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn build_android_sans_sdk_ou_qui_echoue() {
     let dir = temp("build-echec");
     assert_eq!(naflow("new appli", &FakeHost::new(), &dir).0, 0);

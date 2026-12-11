@@ -162,6 +162,10 @@ jobs:
           naflow -C examples/web-shell sync --verifier
           naflow -C examples/web-shell build android
           scripts/verifier-apk-coque-web.sh target/release/apk/naflow-web-shell.apk
+          # Icône de l'app (app.icone, B-011a) : présente et déclarée dans le manifeste.
+          aapt="$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/aapt | sort -V | tail -1)"
+          "$aapt" dump badging target/release/apk/naflow-web-shell.apk \
+            | grep -F "application-icon-640:'res/mipmap-xxxhdpi-v4/ic_launcher.png'"
       # B-010 : une adresse de site → un projet « coque web » et son APK, en une commande.
       - name: "`naflow web <url>` : du site à l'APK en une commande"
         run: |

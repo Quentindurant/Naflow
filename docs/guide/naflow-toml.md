@@ -13,7 +13,7 @@ Les noms de champs existent en **français et en anglais**.
 nom = "Mon App"                      # name
 identifiant = "fr.exemple.monapp"    # id : package Android et bundle id iOS
 version = "1.2.0"                    # X.Y.Z, chaque nombre ≤ 255
-icone = "assets/icone.png"           # icon : PNG, chemin relatif au projet
+icone = "assets/icone.png"           # icon : PNG carré (512 × 512 recommandé), chemin relatif au projet
 couleur = "#4F46E5"                  # color : #RRGGBB ou #RRGGBBAA
 orientation = "portrait"             # auto (défaut) | portrait | paysage (landscape)
 
@@ -64,7 +64,7 @@ Les règles :
 |---|---|
 | `identifiant` | Au moins deux parties (`fr.exemple.monapp`). Chaque partie commence par une lettre et ne contient que des lettres et des chiffres ASCII, pour être valide à la fois sur Android et sur iOS. Pas de mot réservé Java (`class`, `new`…). |
 | `version` | `X.Y.Z`, chaque nombre ≤ 255 : le `versionCode` Android vaut `1<<24 \| X<<16 \| Y<<8 \| Z`. |
-| `icone`, `image` | PNG, chemin relatif au projet, sans `..`. |
+| `icone`, `image` | PNG, chemin relatif au projet, sans `..`. L'icône doit être carrée, d'au moins 48 × 48 px (512 × 512 recommandé, exigé par Google Play) ; `naflow sync` et `naflow build` en font l'icône de l'app Android (`@mipmap/ic_launcher`, copiée dans `.naflow/android/res/`, dossier généré à ne pas versionner). |
 | `modules.*` | Nom connu (voir le catalogue). `raison` obligatoire pour les modules sensibles. |
 | `liens.schema` | Minuscules, commence par une lettre. Les schémas du système (`http`, `file`, `intent`…) sont refusés. |
 | `liens.domaines` | Noms de domaine (`*.exemple.fr` accepté), sans `https://`, sans doublon. |

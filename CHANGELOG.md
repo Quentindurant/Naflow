@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Icône de l'app Android** depuis `naflow.toml` (B-011a) : `icone = "assets/icone.png"`
+  devient l'icône du lanceur (`@mipmap/ic_launcher`). `naflow sync` et `naflow build`
+  vérifient le PNG (format, carré, au moins 48 px), le placent dans le dossier de densité
+  qui correspond à sa taille (`.naflow/android/res/`, généré et ignoré par git) et
+  déclarent les ressources dans `Cargo.toml`. `naflow check` affiche l'icône et signale
+  une icône de moins de 512 px. Jusqu'ici, `app.icone` était validé mais pas utilisé.
+  L'exemple `examples/web-shell` a une icône, et la CI vérifie qu'elle est dans l'APK.
 - **`naflow web <url>` : un site dans une app Android en une commande** (B-010). La
   commande crée un projet « coque web » (nom tiré de l'adresse, `naflow.toml` avec la
   section `[web]`, `Cargo.toml` déjà synchronisé, tests de la coque, workflow GitHub qui

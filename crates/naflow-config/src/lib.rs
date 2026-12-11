@@ -58,6 +58,13 @@ pub use module::Module;
 /// Taille maximale acceptée pour `naflow.toml` (protection contre un fichier aberrant).
 pub const MAX_FILE_SIZE: u64 = 256 * 1024;
 
+/// Dossier de ressources Android généré depuis `naflow.toml` (icône de l'app), relatif au
+/// projet. Écrit par `naflow sync` et `naflow build` ; à ne pas versionner.
+pub const ANDROID_RES_DIR: &str = ".naflow/android/res";
+
+/// Nom de la ressource de l'icône de l'app (`@mipmap/ic_launcher`).
+pub const ANDROID_ICON_RESOURCE: &str = "@mipmap/ic_launcher";
+
 // ---------------------------------------------------------------------------------------
 // Erreurs
 // ---------------------------------------------------------------------------------------
@@ -565,6 +572,9 @@ impl AppConfig {
         application.insert("label".into(), s(&self.name));
         application.insert("theme".into(), s("@android:style/Theme.DeviceDefault.Light.NoActionBar"));
         application.insert("uses_cleartext_traffic".into(), Value::Boolean(self.uses_cleartext_traffic()));
+        if self.icon.is_some() {
+            application.insert("icon".into(), s(ANDROID_ICON_RESOURCE));
+        }
         application.insert("activity".into(), Value::Table(activity));
 
         let mut android = Table::new();
@@ -574,6 +584,10 @@ impl AppConfig {
             Value::Array(self.android.abis.iter().map(|abi| s(abi.rust_target())).collect()),
         );
         android.insert("sdk".into(), Value::Table(sdk));
+        if self.icon.is_some() {
+            // Ressources générées par la CLI depuis `app.icone` (mipmap/ic_launcher.png).
+            android.insert("resources".into(), s(ANDROID_RES_DIR));
+        }
         let perms: Vec<Value> = self
             .android_permissions()
             .into_iter()
