@@ -47,6 +47,14 @@ impl<T, F: Fn() -> T + 'static> IntoProp<T> for F {
     }
 }
 
+/// Une propriété déjà construite (utile quand elle est choisie à l'exécution, par exemple
+/// depuis une description venue de JavaScript).
+impl<T> IntoProp<T> for Prop<T> {
+    fn into_prop(self) -> Prop<T> {
+        self
+    }
+}
+
 impl<T: Clone + 'static> IntoProp<T> for Signal<T> {
     fn into_prop(self) -> Prop<T> {
         Prop::Dyn(Rc::new(move || self.get()))
