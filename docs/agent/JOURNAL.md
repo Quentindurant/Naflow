@@ -26,7 +26,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié en local : 6 nouveaux tests (config, CLI unitaires et bout en bout) ; APK de
   `examples/web-shell` → `application-icon-640:'res/mipmap-xxxhdpi-v4/ic_launcher.png'` ;
   icône regardée ; `.naflow/` ignoré par git.
-- PR : #20.
+- Résultat : 12 jobs verts du premier coup ; en CI, `aapt dump badging` trouve l'icône dans l'APK de `examples/web-shell`.
+- PR : #20, fusionnée.
 - Prochain passage : B-011b (icône et nom depuis le `manifest.json` du site pour
   `naflow web`), ou B-005/B-006.
 
