@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow web <url>` : un site dans une app Android en une commande** (B-010). La
+  commande crée un projet « coque web » (nom tiré de l'adresse, `naflow.toml` avec la
+  section `[web]`, `Cargo.toml` déjà synchronisé, tests de la coque, workflow GitHub qui
+  produit l'APK) puis construit l'APK signé. `naflow new <nom> --web <url>` crée seulement
+  le projet. L'adresse est validée avant d'écrire quoi que ce soit (`https://`, ou `http://`
+  pour le développement local). La CI construit ainsi l'APK d'un site et vérifie que la
+  coque y est embarquée.
 - Coque web : **écran de lancement aux couleurs de l'app** (B-004f). La couleur
   `[ecran_de_lancement] fond` de `naflow.toml` peint la fenêtre et la WebView avant le
   premier rendu de la page (plus de flash blanc), et reste visible derrière une page sans

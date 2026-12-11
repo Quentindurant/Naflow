@@ -162,6 +162,12 @@ jobs:
           naflow -C examples/web-shell sync --verifier
           naflow -C examples/web-shell build android
           scripts/verifier-apk-coque-web.sh target/release/apk/naflow-web-shell.apk
+      # B-010 : une adresse de site → un projet « coque web » et son APK, en une commande.
+      - name: "`naflow web <url>` : du site à l'APK en une commande"
+        run: |
+          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" naflow -C "$RUNNER_TEMP" web https://example.com/ \
+            --nom essai-web --id dev.naflow.essaiweb --naflow-local "$GITHUB_WORKSPACE/crates/naflow"
+          scripts/verifier-apk-coque-web.sh target/release/apk/essai-web.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: naflow-demo-apk-${{ github.sha }}

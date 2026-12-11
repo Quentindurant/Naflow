@@ -159,6 +159,86 @@ fn build_android_de_bout_en_bout() {
 }
 
 #[test]
+fn analyse_de_naflow_web() {
+    let Command::Web { new, build } =
+        parse(args("web https://www.ma-boulangerie.fr/carte --debug --architecture x86_64")).unwrap().command
+    else {
+        panic!()
+    };
+    assert_eq!(new.name, "ma-boulangerie-fr", "nom tiré de l'adresse");
+    assert_eq!(new.web.as_deref(), Some("https://www.ma-boulangerie.fr/carte"));
+    assert_eq!(build, android::BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) });
+    let Command::Web { new, .. } =
+        parse(args("web https://monsite.fr --nom caisse --id fr.monsite.caisse")).unwrap().command
+    else {
+        panic!()
+    };
+    assert_eq!((new.name.as_str(), new.id.as_deref()), ("caisse", Some("fr.monsite.caisse")));
+    let Command::New(o) = parse(args("new vitrine --web https://monsite.fr")).unwrap().command else { panic!() };
+    assert_eq!(o.web.as_deref(), Some("https://monsite.fr"));
+
+    for (line, attendu) in [
+        ("web", "quel site"),
+        ("web https://a.fr https://b.fr", "en trop"),
+        ("web https://a.fr --journaux", "option inconnue"),
+        ("web https://a.fr --architecture mips", "mips"),
+        ("web ://", "--nom"),
+        ("new vitrine --web", "attend une valeur"),
+    ] {
+        let e = parse(args(line)).unwrap_err();
+        assert_eq!(e.code, 2, "{line}");
+        assert!(e.to_string().contains(attendu), "{line} : {e}");
+    }
+}
+
+#[test]
+fn naflow_web_cree_le_projet_et_construit_l_apk() {
+    let dir = temp("web");
+    let host = machine_android();
+    let (code, out, err) = naflow("web https://www.ma-boulangerie.fr/ --id fr.boulangerie.app", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    let app = dir.join("ma-boulangerie-fr");
+    // Le projet est une coque web, déjà synchronisée, et se recharge.
+    let projet = crate::project::load(&app).unwrap();
+    assert_eq!(projet.config.web().unwrap().start_url().as_str(), "https://www.ma-boulangerie.fr/");
+    assert!(!projet.synced().unwrap().changed);
+    // Puis l'APK release, dans le dossier du projet.
+    let ran = host.ran.borrow();
+    assert_eq!(ran.len(), 1);
+    assert_eq!(ran[0].display(), "cargo apk build -p ma-boulangerie-fr --lib --release");
+    assert_eq!(ran[0].cwd.as_deref(), Some(app.as_path()));
+    assert!(out.contains("coque web") && out.contains("✅ APK : /cible/release/apk/ma-boulangerie-fr.apk"), "{out}");
+    assert!(!out.contains("com.example"), "identifiant fourni : pas d'avertissement");
+    drop(ran);
+
+    // Dossier déjà pris : rien n'est écrasé, rien n'est compilé.
+    let host = machine_android();
+    let (code, _, err) = naflow("web https://ma-boulangerie.fr", &host, &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("existe déjà"), "{err}");
+    assert!(host.ran.borrow().is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn naflow_web_refuse_un_site_non_securise_et_guide_si_le_build_echoue() {
+    let dir = temp("web-echec");
+    // http:// hors développement local : refusé avant d'écrire quoi que ce soit.
+    let (code, _, err) = naflow("web http://monsite.fr", &machine_android(), &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("n'est pas chiffrée"), "{err}");
+    assert!(!dir.join("monsite-fr").exists());
+
+    // Sans SDK : le projet reste créé, et on dit comment reprendre.
+    let (code, out, err) = naflow("web https://monsite.fr", &FakeHost::new(), &dir);
+    assert_eq!(code, 1);
+    assert!(out.contains("com.example.monsitefr"), "identifiant provisoire signalé : {out}");
+    assert!(err.contains("SDK Android introuvable") && err.contains("build android"), "{err}");
+    assert!(dir.join("monsite-fr/naflow.toml").is_file());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn build_android_sans_sdk_ou_qui_echoue() {
     let dir = temp("build-echec");
     assert_eq!(naflow("new appli", &FakeHost::new(), &dir).0, 0);

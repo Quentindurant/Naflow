@@ -6,6 +6,7 @@
 //!
 //! ```text
 //! naflow new mon-app        # un projet prêt à lancer et à tester
+//! naflow web https://monsite.fr   # le site dans une app Android : projet + APK
 //! naflow doctor             # ce qui manque pour Android, et comment le corriger
 //! naflow run android        # compile, installe et lance sur le téléphone branché
 //! naflow build android      # APK signé
@@ -72,6 +73,12 @@ COMMANDES
       --id <identifiant>     identifiant de l'app (ex. fr.monentreprise.monapp)
       --nom-affiche <nom>    nom sous l'icône (par défaut : tiré du nom du projet)
       --naflow-local <dir>   utilise une copie locale de la crate naflow
+      --web <url>            modèle « coque web » : l'app affiche ce site
+  web <url>              Le site dans une app Android en une commande : crée le projet
+                         (coque web) puis construit l'APK signé
+      --nom <nom>            nom du projet (par défaut : tiré de l'adresse)
+      --id, --nom-affiche, --naflow-local   comme pour new
+      --debug, --architecture <a>          comme pour build android
   add <module>           Active un module natif (camera, location, haptics…) et ses permissions
       --raison \"<texte>\"   pourquoi l'app en a besoin (obligatoire pour les données sensibles)
   doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
@@ -98,6 +105,13 @@ Documentation : https://github.com/Quentindurant/Naflow/blob/main/docs/guide/cli
 pub enum Command {
     /// `naflow new`.
     New(new::NewOptions),
+    /// `naflow web <url>` : `new --web` puis `build android`.
+    Web {
+        /// Le projet à créer (avec `web` renseigné).
+        new: new::NewOptions,
+        /// Options de build.
+        build: BuildOptions,
+    },
     /// `naflow add`.
     Add {
         /// Nom du module.
@@ -158,6 +172,11 @@ fn platform(args: &mut std::vec::IntoIter<String>, command: &str) -> Result<(), 
     }
 }
 
+fn abi(name: &str) -> Result<AndroidAbi, CliError> {
+    AndroidAbi::from_name(name)
+        .ok_or_else(|| CliError::usage(format!("architecture « {name} » inconnue : arm64, armv7, x86_64 ou x86")))
+}
+
 /// Analyse les arguments (sans le nom du programme).
 pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
     let mut dir = None;
@@ -183,6 +202,7 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     "--naflow-local" | "--naflow-path" => {
                         options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?))
                     }
+                    "--web" => options.web = Some(value(&mut it, &arg)?),
                     a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour new : {a}"))),
                     a if options.name.is_empty() => options.name = a.to_string(),
                     a => return Err(CliError::usage(format!("argument en trop : {a}"))),
@@ -192,6 +212,36 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 return Err(CliError::usage("donne un nom : `naflow new mon-app`"));
             }
             Command::New(options)
+        }
+        "web" => {
+            let mut options = new::NewOptions::default();
+            let mut build = BuildOptions::default();
+            let mut name = None;
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--nom" | "--name" => name = Some(value(&mut it, &arg)?),
+                    "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
+                    "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
+                    "--naflow-local" | "--naflow-path" => {
+                        options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?))
+                    }
+                    "--debug" => build.debug = true,
+                    "--release" => build.debug = false,
+                    "--architecture" | "--arch" | "--abi" => build.abi = Some(abi(&value(&mut it, &arg)?)?),
+                    a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour web : {a}"))),
+                    a if options.web.is_none() => options.web = Some(a.to_string()),
+                    a => return Err(CliError::usage(format!("argument en trop : {a}"))),
+                }
+            }
+            let url =
+                options.web.clone().ok_or_else(|| CliError::usage("quel site ? `naflow web https://monsite.fr`"))?;
+            options.name = match name {
+                Some(name) => name,
+                None => new::name_from_url(&url).ok_or_else(|| {
+                    CliError::usage(format!("impossible de tirer un nom de « {url} » : précise-le avec --nom mon-app"))
+                })?,
+            };
+            Command::Web { new: options, build }
         }
         "add" | "ajouter" => {
             let mut module = None;
@@ -243,12 +293,7 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 match arg.as_str() {
                     "--debug" => build.debug = true,
                     "--release" => build.debug = false,
-                    "--architecture" | "--arch" | "--abi" => {
-                        let name = value(&mut it, &arg)?;
-                        build.abi = Some(AndroidAbi::from_name(&name).ok_or_else(|| {
-                            CliError::usage(format!("architecture « {name} » inconnue : arm64, armv7, x86_64 ou x86"))
-                        })?);
-                    }
+                    "--architecture" | "--arch" | "--abi" => build.abi = Some(abi(&value(&mut it, &arg)?)?),
                     "--appareil" | "--device" if run => device = Some(value(&mut it, &arg)?),
                     "--journaux" | "--logs" if run => logs = true,
                     a => return Err(CliError::usage(format!("option inconnue : {a}"))),
@@ -300,6 +345,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Help => out.write_all(HELP.as_bytes()).map_err(io),
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
+        Command::Web { new, build } => cmd_web(&new, &build, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
         Command::Check => cmd_check(dir, out),
@@ -312,14 +358,25 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let project = new::create(dir, options)?;
     let name = &options.name;
-    writeln!(
-        out,
-        "✅ Projet créé dans {}\n\n  cd {name}\n  cargo run                # l'app sur le bureau\n  cargo test               # \
+    if options.web.is_some() {
+        writeln!(
+            out,
+            "✅ Projet « coque web » créé dans {}\n\n  cd {name}\n  cargo test               # vérifie la \
+             configuration de la coque\n  naflow doctor            # prêt pour Android ?\n  naflow run android       \
+             # sur le téléphone branché\n\nLa configuration de l'app (adresse du site, nom…) est dans naflow.toml.",
+            project.display()
+        )
+        .map_err(io)?;
+    } else {
+        writeln!(
+            out,
+            "✅ Projet créé dans {}\n\n  cd {name}\n  cargo run                # l'app sur le bureau\n  cargo test               # \
          ses tests d'interface\n  naflow doctor            # prêt pour Android ?\n  naflow run android       # \
          sur le téléphone branché\n\nLa configuration de l'app est dans naflow.toml.",
-        project.display()
-    )
-    .map_err(io)?;
+            project.display()
+        )
+        .map_err(io)?;
+    }
     if options.id.is_none() {
         writeln!(
             out,
@@ -329,6 +386,39 @@ fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result
         .map_err(io)?;
     }
     Ok(())
+}
+
+fn cmd_web(
+    options: &new::NewOptions,
+    build: &BuildOptions,
+    host: &dyn Host,
+    dir: &Path,
+    out: &mut dyn Write,
+) -> Result<(), CliError> {
+    let project = new::create(dir, options)?;
+    writeln!(out, "✅ Projet « coque web » créé dans {}", project.display()).map_err(io)?;
+    if options.id.is_none() {
+        writeln!(
+            out,
+            "⚠️  Identifiant provisoire « {} » : remplace-le dans naflow.toml avant de publier (Google Play refuse com.example).",
+            new::default_id(&options.name)
+        )
+        .map_err(io)?;
+    }
+    let (_, _, apk) = cmd_build_android(build, host, &project, out).map_err(|e| {
+        CliError::new(format!(
+            "{e}\nLe projet est créé : corrige le problème puis relance `naflow -C {} build android`.",
+            project.display()
+        ))
+    })?;
+    writeln!(
+        out,
+        "\nLe site est dans l'app : {}\n\n  cd {}\n  naflow run android       # sur le téléphone branché\n\n\
+         Réglages (adresse, périmètre, nom, couleur de lancement) : naflow.toml",
+        apk.display(),
+        project.display()
+    )
+    .map_err(io)
 }
 
 fn cmd_add(name: &str, reason: Option<&str>, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {

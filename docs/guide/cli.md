@@ -8,6 +8,7 @@ C'est l'équivalent d'Expo CLI.
 cargo install --git https://github.com/Quentindurant/Naflow naflow-cli
 
 naflow new mon-app            # un projet prêt à lancer et à tester
+naflow web https://monsite.fr # ou : ton site dans une app Android, projet + APK en une commande
 cd mon-app
 cargo run                     # l'app sur le bureau
 cargo test                    # ses tests d'interface, sans téléphone
@@ -19,7 +20,8 @@ naflow run android            # compile, installe et lance sur le téléphone br
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `naflow new <nom>` | Crée `<nom>/` : `naflow.toml`, `Cargo.toml` (bloc Android déjà généré), une app compteur, un test d'interface, un README. Options : `--id fr.monentreprise.monapp`, `--nom-affiche "Mon App"`, `--naflow-local <chemin de crates/naflow>` |
+| `naflow new <nom>` | Crée `<nom>/` : `naflow.toml`, `Cargo.toml` (bloc Android déjà généré), une app compteur, un test d'interface, un README. Options : `--id fr.monentreprise.monapp`, `--nom-affiche "Mon App"`, `--naflow-local <chemin de crates/naflow>`. `--web <url>` crée plutôt une **coque web** : l'app affiche ce site |
+| `naflow web <url>` | **Ton site dans une app Android, en une commande** : crée le projet « coque web » (nom tiré de l'adresse : `https://www.ma-boulangerie.fr` → `ma-boulangerie-fr/`, ou `--nom`), puis construit l'APK signé comme `build android`. L'adresse doit être en `https://` (`http://` seulement pour le développement local). Options : celles de `new` (`--id`, `--nom-affiche`, `--naflow-local`) et de `build android` (`--debug`, `--architecture`). Si le build échoue (SDK absent…), le projet reste créé et la commande dit comment reprendre |
 | `naflow add <module>` | Active un module natif dans `naflow.toml` (l'équivalent de `npx expo install`), puis met `Cargo.toml` à jour : `naflow add haptics`, `naflow add camera --raison "Scanner les tickets"`. La raison est obligatoire pour les données sensibles (elle est montrée à l'utilisateur). Le reste du fichier et ses commentaires sont gardés, et le résultat est revalidé avant d'être écrit |
 | `naflow doctor` | Vérifie Rust (≥ 1.97), les cibles Rust Android, cargo-apk, Java, le SDK, le NDK, la plateforme Android de `sdk_cible`, les build-tools et `adb`. Chaque problème vient avec la commande qui le corrige. `--corriger` lance celles qui peuvent l'être sans risque (`rustup target add`, `cargo install cargo-apk`) |
 | `naflow check` | Valide `naflow.toml` (erreurs en français, avec la ligne et une suggestion), résume l'app (modules, permissions, architectures), signale un identifiant `com.example` (refusé par Google Play) et un `Cargo.toml` pas à jour |
@@ -67,6 +69,6 @@ installations passent par `rustup` et `cargo install` (version épinglée de car
 | Commande | Backlog |
 |---|---|
 | `naflow doctor` qui installe aussi le SDK et le NDK | B-071 (suite) |
-| `naflow new --modele web` (site web empaqueté) | B-004 |
+| Icônes et nom tirés du `manifest.json` du site (`naflow web`) | B-011 |
 | `naflow dev` (rechargement à chaud, app Naflow Go) | B-089 |
 | `naflow build ios` (Mac ou CI macOS), AAB, `naflow submit` | B-014, B-088 |
