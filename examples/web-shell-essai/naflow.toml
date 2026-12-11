@@ -9,6 +9,11 @@ identifiant = "dev.naflow.webshell.essai"
 version = "0.1.0"
 orientation = "auto"
 
+# Couleur de lancement : la page de test n'a pas de fond, l'essai vérifie donc à l'écran
+# que la WebView est peinte de cette couleur.
+[ecran_de_lancement]
+fond = "#1E3A5F"
+
 [web]
 url = "http://10.0.2.2:8765/"
 perimetre = "/"

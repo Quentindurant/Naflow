@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- Coque web : **écran de lancement aux couleurs de l'app** (B-004f). La couleur
+  `[ecran_de_lancement] fond` de `naflow.toml` peint la fenêtre et la WebView avant le
+  premier rendu de la page (plus de flash blanc), et reste visible derrière une page sans
+  fond. API : `naflow_web_android::run_with(app, coque, ShellOptions { background_argb })`,
+  `AppConfig::launch_background()`, `Color::to_argb()`. L'essai sur émulateur vérifie la
+  couleur à l'écran (pixel lu sur une capture).
 - Essai de la coque web sur émulateur étendu (B-004g) : nouvelle app d'essai
   `examples/web-shell-essai` et son site de test (`site/`), servi par la CI sur la
   machine hôte ; la CI ne sollicite plus de site extérieur. Le scénario vérifie aussi un

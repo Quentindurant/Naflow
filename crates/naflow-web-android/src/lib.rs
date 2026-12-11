@@ -34,7 +34,7 @@ use naflow_web::Navigation;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "android")]
-pub use android::{run, start, StartError};
+pub use android::{run, run_with, start, start_with, StartError};
 /// Réexporté pour écrire `android_main` sans dépendre directement d'`android-activity`.
 #[cfg(target_os = "android")]
 pub use android_activity::AndroidApp;
@@ -53,6 +53,26 @@ pub fn navigation_code(navigation: Navigation) -> i32 {
         Navigation::InApp => IN_APP,
         Navigation::External => EXTERNAL,
         Navigation::Blocked => BLOCKED,
+    }
+}
+
+/// Apparence de la coque.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShellOptions {
+    /// Couleur de lancement (ARGB, comme `android.graphics.Color`) : fond de la fenêtre et
+    /// de la WebView avant le premier rendu de la page. `None` : thème clair du système.
+    /// Avec `naflow.toml` : `AppConfig::launch_background()` puis `Color::to_argb()`.
+    pub background_argb: Option<u32>,
+}
+
+impl ShellOptions {
+    /// Arguments `(int, boolean)` passés à `WebShell.start` en Java : la couleur (bits
+    /// ARGB réinterprétés en `int` signé) et sa présence.
+    pub fn java_background(self) -> (i32, bool) {
+        match self.background_argb {
+            Some(argb) => (i32::from_ne_bytes(argb.to_ne_bytes()), true),
+            None => (0, false),
+        }
     }
 }
 
@@ -126,7 +146,9 @@ mod tests {
         assert!(JAVA_SOURCE.contains("package dev.naflow.web;"));
         assert!(JAVA_SOURCE.contains("public final class WebShell"));
         assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
-        assert!(JAVA_SOURCE.contains("public static void start(final Activity owner, final String startUrl)"));
+        assert!(JAVA_SOURCE.contains(
+            "public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground)"
+        ));
         for event in [Lifecycle::Pause, Lifecycle::Resume, Lifecycle::Destroy] {
             let signature = format!("public static void {}(final Activity owner)", event.java_method());
             assert!(JAVA_SOURCE.contains(&signature), "méthode Java absente : {signature}");
@@ -154,5 +176,17 @@ mod tests {
         // Le bouton retour remonte l'historique avant de fermer l'app.
         assert!(JAVA_SOURCE.contains("webView.canGoBack()"));
         assert!(JAVA_SOURCE.contains("KeyEvent.KEYCODE_BACK"));
+    }
+
+    #[test]
+    fn couleur_de_lancement_passee_a_java() {
+        assert_eq!(ShellOptions::default().java_background(), (0, false));
+        let opaque = ShellOptions { background_argb: Some(0xFF12_3456) };
+        // 0xFF123456 dépasse i32::MAX : Java reçoit le même motif de bits, négatif.
+        assert_eq!(opaque.java_background(), (0xFF12_3456_u32 as i32, true));
+        assert!(opaque.java_background().0 < 0);
+        // La fenêtre et la WebView sont peintes avant le premier rendu.
+        assert!(JAVA_SOURCE.contains("view.setBackgroundColor(currentBackground);"));
+        assert!(JAVA_SOURCE.contains("w.setBackgroundDrawable(new ColorDrawable(currentBackground));"));
     }
 }

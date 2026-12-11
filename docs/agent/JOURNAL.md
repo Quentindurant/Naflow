@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-11 — Écran de lancement aux couleurs de l'app (B-004f)
+- Élément : priorité n° 1 → B-004f, dernier morceau de la coque web Android (B-004).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Fait : `Color::to_argb()` et `AppConfig::launch_background()` (naflow-config) ;
+  `ShellOptions { background_argb }`, `run_with`/`start_with` (naflow-web-android) ; en Java,
+  fenêtre (`ColorDrawable`) et WebView (`setBackgroundColor`) peintes avant le premier rendu,
+  couleur réappliquée aux instances suivantes ; les deux exemples lisent la couleur dans
+  `naflow.toml` ; l'app d'essai a un fond `#1E3A5F` et le script d'essai lit un pixel de
+  l'écran (capture brute) pour le vérifier.
+- Vérifié en local : tests (conversion ARGB, réinterprétation signée pour Java, couleur lue
+  dans naflow.toml, appels Java présents), fmt, clippy hôte et Android, APK des deux
+  exemples, lecteur de pixel et comparateur testés sur une fausse capture. L'affichage réel
+  ne se vérifie qu'en CI (émulateur).
+- PR : voir ci-dessous.
+- Prochain passage : B-004 terminé. Suite des priorités : B-010 (`naflow web <url>` : la
+  coque d'un site en une commande), ou B-005/B-006 (retour et safe area dans le noyau).
+
 ## 2026-12-10 (4) — Essai complet de la coque sur émulateur (B-004g)
 - Élément : priorité n° 1 → B-004g.
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
