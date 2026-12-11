@@ -25,7 +25,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   dans naflow.toml, appels Java présents), fmt, clippy hôte et Android, APK des deux
   exemples, lecteur de pixel et comparateur testés sur une fausse capture. L'affichage réel
   ne se vérifie qu'en CI (émulateur).
-- PR : #18 (fusion si la CI est verte).
+- Résultat : 12 jobs verts du premier coup ; sur émulateur, pixel lu `#1E3A5F` = couleur attendue.
+- PR : #18, fusionnée. **B-004 (coque web Android) est terminé.**
 - Prochain passage : B-004 terminé. Suite des priorités : B-010 (`naflow web <url>` : la
   coque d'un site en une commande), ou B-005/B-006 (retour et safe area dans le noyau).
 
