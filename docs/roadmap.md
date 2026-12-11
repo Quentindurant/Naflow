@@ -47,7 +47,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] GitHub App : bouton « Créer mon app mobile » qui ouvre une PR de configuration (RFC 0003 P5)
 - [ ] Tableau de bord des builds, glisser-déposer d'un dossier
 - [ ] Notifications push de bout en bout (FCM / APNs)
-- [ ] Prototype TypeScript : QuickJS embarqué, widgets et signaux pilotés depuis du JS, benchmark (RFC 0004 P0)
+- [x] TypeScript natif : QuickJS embarqué, `@naflow/ui` (signaux, composants, JSX, types), structure imposée façon Next.js, `naflow new --typescript` ([ADR 0012](adr/0012-typescript-quickjs-reactivite-cote-js.md)) ; reste le benchmark (B-016b)
 - [ ] Naflow Go (QR code, rechargement à chaud TypeScript), inspecteur (RFC 0005 P2)
 - [ ] Caméra, galerie, audio/vidéo, SQLite, connexion OAuth (PKCE), biométrie, capteurs (RFC 0005 P2)
 
@@ -55,7 +55,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] Migration progressive : écrans natifs Naflow mêlés aux pages web (RFC 0002 P5)
 - [ ] Vite/React, Vue/Nuxt, Angular, SvelteKit, Remix (RFC 0003 P6)
 - [ ] CLI : `naflow dev android|ios` avec rechargement à chaud ([RFC 0001](rfc/0001-cli-naflow.md))
-- [ ] `@naflow/ui` + JSX + types, CLI Bun `bunx naflow dev` avec rechargement à chaud (RFC 0004 P1–P2)
+- [ ] Rechargement à chaud du TypeScript (`naflow dev`, RFC 0004 P2) — `@naflow/ui` + JSX + types : fait
 
 ## 0.7.0 — Moteur natif complet
 - [ ] Navigation : pile d'écrans, onglets, transitions, glisser pour revenir

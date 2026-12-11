@@ -1,0 +1,122 @@
+# Écrire son app en TypeScript (rendue en natif)
+
+Une app Naflow peut s'écrire en **TypeScript/JSX**. Elle n'est **pas** une page web dans une
+WebView : le noyau Rust dessine de vrais éléments (colonnes, textes, boutons, champs) avec
+son moteur GPU, et le JavaScript ne s'exécute que quand un état change
+([ADR 0012](../adr/0012-typescript-quickjs-reactivite-cote-js.md), [RFC 0004](../rfc/0004-couche-typescript-multi-langage.md)).
+
+```bash
+naflow new mon-app --typescript
+cd mon-app
+naflow dev                  # l'app sur l'ordinateur
+naflow run android          # sur le téléphone branché
+```
+
+Prérequis en plus de ceux d'Android (`naflow doctor` vérifie tout) :
+- **Node 18 ou plus récent**, pour compiler le TypeScript ;
+- **libclang**, pour le build Android du moteur JavaScript.
+
+## La structure (imposée, comme l'App Router de Next.js)
+
+```text
+mon-app/
+├── naflow.toml          nom, identifiant, version, modules natifs
+├── app/
+│   ├── layout.tsx       cadre commun à tous les écrans (facultatif)
+│   └── page.tsx         écran d'accueil : export default function Page()
+├── components/          composants réutilisables
+├── lib/                 logique, appels d'API (TypeScript pur)
+├── assets/              icône, images
+├── package.json · tsconfig.json
+├── Cargo.toml           généré : le moteur natif (ne pas modifier)
+└── .naflow/             généré : @naflow/ui, bundle (ne pas modifier, ignoré par git)
+```
+
+Les écrans supplémentaires (`app/reglages/page.tsx` → `/reglages`) arriveront avec le
+routeur (B-076). Pour l'instant, un écran d'accueil et son layout.
+
+## Les bases
+
+```tsx
+import { Button, Card, Col, Row, Show, Text, TextInput, For, signal } from "@naflow/ui";
+
+export default function Page() {
+  const total = signal(0);            // un état
+  const nom = signal("");
+  const taches = signal<string[]>([]);
+
+  return (
+    <Col gap={16} padding={24}>
+      {/* Ce qui change s'écrit avec une fonction : seul ce texte est mis à jour. */}
+      <Text size={32} bold>{() => `Total : ${total.get()}`}</Text>
+      <Row gap={12}>
+        <Button onClick={() => total.update((n) => n + 1)}>+1</Button>
+        <Button variant="tonal" onClick={() => total.set(0)}>Zéro</Button>
+      </Row>
+
+      <TextInput value={nom} placeholder="Ton prénom" />
+      <Show when={() => nom.get() !== ""} fallback={<Text>Qui es-tu ?</Text>}>
+        <Text>{() => `Bonjour ${nom.get()} 👋`}</Text>
+      </Show>
+
+      <For each={() => taches.get()}>{(t, i) => <Text>{`${i + 1}. ${t}`}</Text>}</For>
+    </Col>
+  );
+}
+```
+
+**À retenir** (le modèle de SolidJS) :
+- un composant s'exécute **une seule fois** ; il n'y a pas de « re-render » comme dans React ;
+- ce qui doit changer à l'écran s'écrit avec une **fonction** (`{() => …}`) ou un **signal**
+  (`size={taille}`) ;
+- `signal(v)` crée un état : `get()`, `set(v)`, `update(f)`, `peek()` (lecture sans
+  abonnement). `effect`, `memo`, `batch`, `untrack`, `onCleanup` sont aussi disponibles ;
+- **pas de balises HTML** : `<div>` est refusé, et TypeScript le signale dès l'éditeur.
+
+## Les composants
+
+| Composant | Rôle |
+|---|---|
+| `Col`, `Row`, `Stack` | Colonne, ligne, superposition |
+| `Card` | Fond, coins arrondis, ombre |
+| `Scroll` | Zone qui défile, avec inertie et rebond |
+| `Text` | Texte ; ses enfants peuvent être des fonctions ou des signaux |
+| `Button` | Bouton (`variant="tonal"` pour un bouton secondaire) |
+| `TextInput` | Champ lié à un signal (`value`, `placeholder`, `onSubmit`) |
+| `Spacer`, `Divider` | Espace extensible, trait |
+| `Show`, `For` | Affichage conditionnel, listes |
+
+**Propriétés communes** : `gap`, `padding` (et `paddingX`…), `margin`, `width`, `height`,
+`grow`, `fill`, `center`, `alignCenter`, `justifyBetween`… ; `bg`, `color` (`#RRGGBB`),
+`radius`, `opacity`, `elevation` ; `size`, `bold`, `semibold` ; `label` (pour les tests) ;
+`onClick`. Chacune accepte une valeur, une fonction ou un signal. Les types sont complets :
+l'éditeur propose et vérifie tout.
+
+## Journaux et erreurs
+
+- `console.log(…)` arrive dans les journaux de l'app : le terminal sur l'ordinateur,
+  `naflow run android --journaux` ou `adb logcat` sur Android, préfixé par `[js]`.
+- Une exception JavaScript affiche un **écran d'erreur lisible** (message et pile d'appels)
+  au lieu de fermer l'app. Une erreur de syntaxe TypeScript est signalée par
+  `naflow dev`/`build`, avec le fichier et la ligne.
+
+## Ce qui est vérifié
+
+L'exemple [`examples/typescript`](../../examples/typescript) est passé en CI à chaque push :
+- vérification des types (`tsc`) ;
+- compilation par esbuild ;
+- exécution par QuickJS et rendu par le vrai noyau, avec des taps et des saisies simulés ;
+- APK Android.
+
+Voir [verification.md](../verification.md) pour ce qui a été lancé sur émulateur ou
+téléphone.
+
+## Ce qui arrive ensuite
+
+| Fonction | Backlog |
+|---|---|
+| Plusieurs écrans : `app/<route>/page.tsx`, navigation, retour | B-076 |
+| Modules natifs depuis TypeScript (`naflow.haptics…`) | B-100 |
+| Images, polices, icônes | B-091 |
+| Rechargement à chaud (`naflow dev` sans recompiler) | B-089 |
+| Bytecode précompilé, comparaison avec Hermes | RFC 0004 P3 |

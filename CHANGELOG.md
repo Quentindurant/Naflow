@@ -10,6 +10,22 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Apps en TypeScript/JSX rendues en natif** (RFC 0004 P0–P1, [ADR 0012](docs/adr/0012-typescript-quickjs-reactivite-cote-js.md),
+  B-016) : pas de WebView ; le noyau Rust dessine de vrais éléments.
+  - Crate `naflow-js` : QuickJS embarqué. La description JSON de l'interface devient des
+    éléments natifs, et les valeurs réactives des cellules : seul le nœud concerné est
+    mis à jour. Aucun code `unsafe` ; une erreur JS affiche un écran d'erreur lisible.
+  - Paquet `@naflow/ui` (`packages/naflow-ui`) : signaux, effets, mémos (façon SolidJS) ;
+    `Col`, `Row`, `Text`, `Button`, `TextInput`, `Show`, `For`… ; runtime JSX ; types
+    complets (`<div>` et les fautes de frappe sont signalés dès l'éditeur).
+  - Structure imposée, calquée sur Next.js : `app/page.tsx`, `app/layout.tsx`,
+    `components/`, `lib/`.
+  - CLI : `naflow new --typescript`, `naflow dev`, compilation esbuild (version épinglée)
+    avant chaque build, en-têtes du NDK pour QuickJS sur Android, Node et libclang
+    vérifiés par `doctor`.
+  - Exemple `examples/typescript` : types, exécution de bout en bout (taps et saisies) et
+    APK vérifiés en CI ; lancé sur émulateur Android 14.
+  - Guide : [docs/guide/typescript.md](docs/guide/typescript.md).
 - **Bouton retour d'Android dans le noyau** (B-005) : `on_back(|| -> bool)` (dans le
   prélude), `Event::Back`, `App::back()`, `Headless::back()`. Le champ de saisie actif
   perd d'abord le focus, puis les gestionnaires sont essayés du plus récent au plus ancien

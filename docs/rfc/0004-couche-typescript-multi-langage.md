@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Proposée |
+| **Statut** | Acceptée, P0 et P1 réalisées ([ADR 0012](../adr/0012-typescript-quickjs-reactivite-cote-js.md) : la réactivité vit côté JS, le noyau reçoit des cellules) |
 | **Date** | 2026-12-09 |
 | **Version cible** | 0.5 → 0.8 |
 | **Décision liée** | [ADR 0010](../adr/0010-noyau-rust-langages-en-couches.md) : le noyau reste en Rust |

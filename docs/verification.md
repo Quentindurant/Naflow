@@ -71,6 +71,11 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Action GitHub Naflow (`action.yml`) : APK de la démo, sorties `apk` et `signature` | ✅ | Job CI « APK Android » (`uses: ./`) ; étape de build simulée en local avec et sans clé (clé temporaire supprimée) |
 | Action utilisée depuis un autre dépôt (`uses: Quentindurant/Naflow@main`) | ⏳ | Pas encore de dépôt d'app de test |
 | Commit git et date du build gravés dans l'app (`naflow build`) | ✅ | Tests CLI et façade ; vérifié dans un vrai binaire (chaîne présente, recompilation de la seule app quand le commit change) |
+| Apps TypeScript : exemple compilé (esbuild), exécuté (QuickJS) et rendu par le noyau ; compteur, saisie, `Show`, `For` | ✅ | `cargo test -p naflow-js --release -- --ignored` (CI, job Tests) ; capture GPU `typescript.png` jointe ; 7 tests du pont (protocole) |
+| Types de `@naflow/ui` et de l'exemple | ✅ | `tsc` en CI ; `<div>`, mauvais types et fautes de frappe refusés (vérifié à la main) |
+| App TypeScript : APK Android ARM64 (QuickJS compilé avec les en-têtes du NDK) | ✅ build | `naflow build android` en local et en CI ; code JS présent dans la bibliothèque |
+| App TypeScript lancée sur Android | ⏳ émulateur | Job CI « Coque web sur émulateur » : démarrage, JavaScript exécuté sur l'appareil (`[js] Accueil affiché` dans logcat), sans erreur, retour qui ferme l'app. **Jamais lancée sur un téléphone physique ni sur iOS** (iOS : bindgen a besoin du SDK d'Apple, donc d'un Mac) |
+| App TypeScript sur le bureau (`naflow dev`) | 🟡 | Compile et démarre ; pas de fenêtre dans le conteneur de la CI (rendu vérifié par la capture headless) |
 
 ## Comment mettre à jour ce document
 
