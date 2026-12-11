@@ -1,0 +1,41 @@
+# Généré par naflow : le moteur natif de l'app. Le code de l'app est dans app/ (TypeScript).
+[package]
+name = "naflow-typescript"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "naflow_typescript"
+path = ".naflow/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "naflow-typescript"
+path = ".naflow/main.rs"
+
+[dependencies]
+naflow = { path = "../../crates/naflow" }
+naflow-js = { path = "../../crates/naflow-js" }
+
+# Projet autonome (pas membre de l'espace de travail du dépôt).
+[workspace]
+
+# --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
+[package.metadata.android]
+apk_name = "naflow-typescript"
+build_targets = ["aarch64-linux-android"]
+package = "dev.naflow.typescript"
+
+[package.metadata.android.application]
+label = "Naflow TypeScript"
+theme = "@android:style/Theme.DeviceDefault.Light.NoActionBar"
+uses_cleartext_traffic = false
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
+orientation = "unspecified"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34

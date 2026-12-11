@@ -1,0 +1,15 @@
+# Exemple : une app écrite en TypeScript/JSX (app/, components/), rendue en natif par le
+# noyau Rust. Voir docs/guide/typescript.md.
+
+[app]
+nom = "Naflow TypeScript"
+identifiant = "dev.naflow.typescript"
+version = "0.1.0"
+orientation = "auto"
+
+[ecran_de_lancement]
+fond = "#FBFAF8"
+
+[android]
+sdk_min = 26
+architectures = ["arm64"]
