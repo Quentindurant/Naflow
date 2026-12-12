@@ -23,6 +23,20 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - À faire par le propriétaire : régler le paiement ou le plafond de dépenses (*Billing &
   plans*), ou passer le dépôt en public (Actions gratuites).
 - Prochain passage : relancer la CI de #25, fusionner si vert, puis B-100b, B-073 ou B-006.
+## 2026-12-12 (2) — Modules natifs depuis TypeScript (B-100a)
+- Élément : priorité n° 2 → B-100, découpé (a : modules synchrones existants ; b :
+  demande de permission asynchrone, puis chaque nouveau module de B-073).
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Fait : `crates/naflow-js/src/modules.rs` (pont `__naflow.native(nom, json)` vers
+  `naflow-modules`, réponses `{ok}`/`{error}`, champs en camelCase) ; dans `@naflow/ui`,
+  `device`, `application`, `permissions.status` typés (types `DeviceInfo`, `AppInfo`,
+  `Permission`, `PermissionStatus`), une erreur devient une exception ; guide TypeScript.
+- Vérifié en local : 2 tests du pont, 1 test TSX compilé par esbuild (téléphone simulé,
+  exception sur erreur), `tsc`, tests complets, fmt, clippy.
+- Résultat : bloqué deux jours par la facturation de GitHub Actions (aucun job ne démarrait). Dépôt passé en public par le propriétaire le 2026-12-14, puis 12 jobs verts.
+- PR : #25, fusionnée.
+- Prochain passage : B-006 (safe area) ou B-073 (haptique, presse-papiers… en Rust et
+  TypeScript).
 
 ## 2026-12-12 — Mesures de la couche TypeScript (B-016b)
 - Élément : priorité n° 2 → B-016b (la couche TypeScript venait d'arriver, PR #22, sans

@@ -101,3 +101,52 @@ fn couleurs() {
     assert!(color_from_str("F5A524").is_none());
     assert!(color_from_str("#12345").is_none());
 }
+
+/// Modules natifs (B-100) : le protocole `__naflow.native`, avec le téléphone simulé.
+const MODULES: &str = r#"
+const appel = (nom, arg) => JSON.parse(__naflow.native(nom, JSON.stringify(arg ?? null)));
+const d = appel("device.info").ok;
+const a = appel("application.info").ok;
+const camera = appel("permissions.status", "camera").ok;
+const micro = appel("permissions.status", "microphone").ok;
+const inconnue = appel("permissions.status", "telepathie").error;
+const module = appel("lampe.allumer").error;
+globalThis.__naflow_dispatch = () => {};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: `Appareil : ${d.displayName} (${d.platform} ${d.osVersion}, API ${d.androidApiLevel}, émulateur ${d.isEmulator})` } },
+  { k: "text", p: { content: `App : ${a.id} ${a.version} ${a.commit}` } },
+  { k: "text", p: { content: `Caméra : ${camera}, micro : ${micro}` } },
+  { k: "text", p: { content: `Erreurs : ${inconnue} / ${module}` } },
+] });
+"#;
+
+#[test]
+fn modules_natifs_depuis_le_javascript() {
+    use naflow::modules::{mock::MockBackend, AppInfo, DeviceInfo, Permission, PermissionStatus, Platform};
+    let mut appareil = DeviceInfo::new(Platform::Android);
+    appareil.manufacturer = Some("Google".into());
+    appareil.model = Some("Pixel 8".into());
+    appareil.os_version = Some("14".into());
+    appareil.android_api_level = Some(34);
+    appareil.is_emulator = Some(false);
+    let telephone = MockBackend::new()
+        .with_device(appareil)
+        .with_app(AppInfo::new().with_id("fr.exemple.app").with_version("1.2.0").with_commit("3f2a9c1b7d04"));
+    telephone.set_permission(Permission::Camera, PermissionStatus::Granted);
+    let _garde = telephone.install();
+
+    let h = ecran(MODULES);
+    assert!(h.has_text("Appareil : Google Pixel 8 (android 14, API 34, émulateur false)"));
+    assert!(h.has_text("App : fr.exemple.app 1.2.0 3f2a9c1b7d04"));
+    assert!(h.has_text("Caméra : granted, micro : undetermined"));
+    assert!(h.has_text("Erreurs : permission « telepathie » inconnue / module natif « lampe.allumer » inconnu"));
+}
+
+#[test]
+fn reponses_du_pont_en_json() {
+    // Sans téléphone simulé : le backend du bureau répond.
+    let reponse: serde_json::Value = serde_json::from_str(&crate::modules::native("device.info", "null")).unwrap();
+    assert!(reponse["ok"]["platform"].is_string() && reponse["ok"]["arch"].is_string());
+    let reponse: serde_json::Value = serde_json::from_str(&crate::modules::native("permissions.status", "42")).unwrap();
+    assert_eq!(reponse["error"], "permissions.status attend le nom d'une permission (« camera »…)");
+}

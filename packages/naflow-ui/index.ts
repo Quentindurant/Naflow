@@ -223,6 +223,7 @@ declare const __naflow: {
   setInput(id: number, text: string): void;
   free(json: string): void;
   log(level: number, message: string): void;
+  native(name: string, argJson: string): string;
 };
 
 type HostNode = null | string | { k: string; p: Record<string, unknown>; c?: HostNode[] } | { $slot: number };
@@ -443,3 +444,79 @@ export function Show(p: { when: () => unknown; fallback?: Child; children?: Chil
 export function For<T>(p: { each: () => readonly T[]; children: (item: T, index: number) => Child }): Child {
   return () => p.each().map((item, i) => p.children(item, i));
 }
+
+// ---------------------------------------------------------------------------------------
+// Modules natifs (l'équivalent des paquets expo-*), servis par naflow-modules (Rust).
+// Appels synchrones ; une erreur (fonctionnalité absente, nom inconnu) lève une exception.
+// ---------------------------------------------------------------------------------------
+
+function native<T>(name: string, arg: unknown = null): T {
+  const reply = JSON.parse(__naflow.native(name, JSON.stringify(arg))) as { ok?: T; error?: string };
+  if (reply.error !== undefined) throw new Error(reply.error);
+  return reply.ok as T;
+}
+
+/** Système d'exploitation de l'appareil. */
+export type Platform = "android" | "ios" | "linux" | "macos" | "windows" | "other";
+
+/** Informations sur l'appareil. Un champ vaut `null` quand le système ne le fournit pas. */
+export interface DeviceInfo {
+  platform: Platform;
+  /** Version du système : `"14"` (Android), `"17.2"` (iOS). */
+  osVersion: string | null;
+  /** Niveau d'API Android (`34` pour Android 14) ; `null` ailleurs. */
+  androidApiLevel: number | null;
+  manufacturer: string | null;
+  model: string | null;
+  /** Architecture du processeur : `"aarch64"`, `"x86_64"`… */
+  arch: string;
+  /** `true` dans un émulateur ou un simulateur ; `null` si inconnu ou sans objet. */
+  isEmulator: boolean | null;
+  /** Nom lisible : « Google Pixel 8 ». */
+  displayName: string;
+}
+
+/** Module `device` (comme `expo-device`). */
+export const device = {
+  info: (): DeviceInfo => native<DeviceInfo>("device.info"),
+};
+
+/** Informations sur l'application. Un champ vaut `null` quand il est inconnu. */
+export interface AppInfo {
+  /** Identifiant : `"dev.naflow.demo"`. */
+  id: string | null;
+  /** Nom affiché sous l'icône. */
+  name: string | null;
+  /** Version lisible : `"1.4.0"`. */
+  version: string | null;
+  /** Numéro de build. */
+  build: string | null;
+  /** Commit git du build (fourni par `naflow build`). */
+  commit: string | null;
+  /** Date du build, `AAAA-MM-JJ` (fournie par `naflow build`). */
+  buildDate: string | null;
+}
+
+/** Module `application` (comme `expo-application`). */
+export const application = {
+  info: (): AppInfo => native<AppInfo>("application.info"),
+};
+
+/** Permission du système. */
+export type Permission =
+  | "camera"
+  | "microphone"
+  | "location"
+  | "locationBackground"
+  | "notifications"
+  | "contacts"
+  | "calendar"
+  | "mediaLibrary";
+
+/** État d'une permission. */
+export type PermissionStatus = "undetermined" | "granted" | "denied" | "deniedForever";
+
+/** Module `permissions` : état d'une permission (la demande arrive avec B-100b). */
+export const permissions = {
+  status: (permission: Permission): PermissionStatus => native<PermissionStatus>("permissions.status", permission),
+};
