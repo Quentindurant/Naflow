@@ -12,6 +12,18 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-12 (3) — Passage bloqué : GitHub Actions ne démarre plus (facturation)
+- Départ : `main` vert (dernier passage réussi), PR #25 (B-100a, modules natifs depuis
+  TypeScript, passage (2), vérifiée en local) ouverte.
+- Constat : aucun job de CI ne démarre depuis 06:41 UTC. GitHub Actions répond « recent
+  account payments have failed or your spending limit needs to be increased ». Relancé
+  deux fois (12:18 et 12:33), même refus. Le dépôt est toujours privé.
+- Décision : pas de nouvelle PR tant que la CI ne peut rien vérifier (fusion seulement
+  si tout est vert). PR #25 laissée ouverte, avec un commentaire qui explique le blocage.
+- À faire par le propriétaire : régler le paiement ou le plafond de dépenses (*Billing &
+  plans*), ou passer le dépôt en public (Actions gratuites).
+- Prochain passage : relancer la CI de #25, fusionner si vert, puis B-100b, B-073 ou B-006.
+
 ## 2026-12-12 — Mesures de la couche TypeScript (B-016b)
 - Élément : priorité n° 2 → B-016b (la couche TypeScript venait d'arriver, PR #22, sans
   mesure ; CLAUDE.md : « toute affirmation de performance a une mesure »).
