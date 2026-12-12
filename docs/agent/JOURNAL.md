@@ -24,7 +24,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Résultats : tap identique (≈ 0,01 ms) ; démarrage +0,3 ms (compteur), +2,5 ms (1 000
   éléments) ; APK +1,6 Mo. Mesure de mémoire par la mémoire résidente écartée (pas fiable
   sur ce serveur), notée à mesurer sur appareil.
-- PR : #24.
+- Résultat : 12 jobs verts du premier coup (#23 était une PR d'une autre session ; liens corrigés vers #24).
+- PR : #24, fusionnée.
 - Prochain passage : B-006 (safe area), ou B-100 (modules natifs depuis TypeScript).
 
 ## 2026-12-11 (4) — Bouton retour Android dans le noyau (B-005)
