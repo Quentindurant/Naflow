@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-12 — Mesures de la couche TypeScript (B-016b)
+- Élément : priorité n° 2 → B-016b (la couche TypeScript venait d'arriver, PR #22, sans
+  mesure ; CLAUDE.md : « toute affirmation de performance a une mesure »).
+- Départ : CI de `main` verte, aucune PR ouverte ; `main` a reçu la couche TypeScript
+  (naflow-js, @naflow/ui, ADR 0012) depuis le dernier passage.
+- Fait : `crates/naflow-js/examples/bench.rs`. Il compare le même écran en JS et en Rust
+  (démarrage d'un compteur et d'une liste de 1 000, tap → frame) et mesure aussi le vrai
+  bundle esbuild de l'exemple s'il est fourni. Section dans `docs/performance.md`, avec les
+  tailles d'APK tirées des artefacts de la CI.
+- Résultats : tap identique (≈ 0,01 ms) ; démarrage +0,3 ms (compteur), +2,5 ms (1 000
+  éléments) ; APK +1,6 Mo. Mesure de mémoire par la mémoire résidente écartée (pas fiable
+  sur ce serveur), notée à mesurer sur appareil.
+- PR : #23.
+- Prochain passage : B-006 (safe area), ou B-100 (modules natifs depuis TypeScript).
+
 ## 2026-12-11 (4) — Bouton retour Android dans le noyau (B-005)
 - Élément : B-005 (premier élément débloqué du backlog ; B-011b demanderait un client HTTP
   dans la CLI, choix à faire avant).
