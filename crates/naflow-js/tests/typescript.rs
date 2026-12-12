@@ -11,22 +11,34 @@ use naflow::headless::Headless;
 /// Version d'esbuild utilisée par la CLI (`naflow`), épinglée.
 const ESBUILD: &str = "esbuild@0.28.2";
 
+fn path(p: PathBuf) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+}
+
+/// Le bundle de examples/typescript (layout + page), comme le produit `naflow`.
 fn bundle() -> &'static str {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    let example = root.join("examples/typescript");
-    let out = std::env::temp_dir().join(format!("naflow-js-ts-{}", std::process::id()));
-    std::fs::create_dir_all(&out).unwrap();
-    let entry = out.join("entry.tsx");
-    let path = |p: PathBuf| p.to_string_lossy().replace('\\', "/");
-    std::fs::write(
-        &entry,
-        format!(
+    let example = root().join("examples/typescript");
+    compile(
+        "exemple",
+        &format!(
             "import {{ mount }} from \"@naflow/ui\";\nimport Layout from \"{}\";\nimport Page from \"{}\";\nmount(() => Layout({{ children: Page({{}}) }}));\n",
             path(example.join("app/layout")),
             path(example.join("app/page"))
         ),
     )
-    .unwrap();
+}
+
+/// Compile un point d'entrée TSX avec esbuild (mêmes options que `naflow`).
+fn compile(name: &str, source: &str) -> &'static str {
+    let root = root();
+    let out = std::env::temp_dir().join(format!("naflow-js-ts-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&out).unwrap();
+    let entry = out.join("entry.tsx");
+    std::fs::write(&entry, source).unwrap();
     let bundle = out.join("bundle.js");
     let status = Command::new("npx")
         .args(["--yes", ESBUILD])
@@ -39,6 +51,50 @@ fn bundle() -> &'static str {
         .expect("npx introuvable : ce test a besoin de Node");
     assert!(status.success(), "esbuild a échoué");
     Box::leak(std::fs::read_to_string(bundle).unwrap().into_boxed_str())
+}
+
+/// Modules natifs depuis TypeScript (B-100), avec le téléphone simulé.
+const MODULES_TSX: &str = r#"
+import { Col, Text, application, device, mount, permissions } from "@naflow/ui";
+import type { Permission } from "@naflow/ui";
+
+mount(() => {
+  const appareil = device.info();
+  let erreur = "";
+  try {
+    permissions.status("telepathie" as Permission);
+  } catch (e) {
+    erreur = (e as Error).message;
+  }
+  return (
+    <Col>
+      <Text>{`Sur ${appareil.displayName} (Android ${appareil.osVersion})`}</Text>
+      <Text>{`Version ${application.info().version}`}</Text>
+      <Text>{`Caméra : ${permissions.status("camera")}`}</Text>
+      <Text>{`Erreur : ${erreur}`}</Text>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn modules_natifs_depuis_typescript() {
+    use naflow::modules::{mock::MockBackend, AppInfo, DeviceInfo, Permission, PermissionStatus, Platform};
+    let js = compile("modules", MODULES_TSX);
+    let mut appareil = DeviceInfo::new(Platform::Android);
+    appareil.manufacturer = Some("Google".into());
+    appareil.model = Some("Pixel 8".into());
+    appareil.os_version = Some("14".into());
+    let telephone = MockBackend::new().with_device(appareil).with_app(AppInfo::new().with_version("2.1.0"));
+    telephone.set_permission(Permission::Camera, PermissionStatus::Denied);
+    let _garde = telephone.install();
+
+    let h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Sur Google Pixel 8 (Android 14)"));
+    assert!(h.has_text("Version 2.1.0"));
+    assert!(h.has_text("Caméra : denied"));
+    assert!(h.has_text("Erreur : permission « telepathie » inconnue"), "une erreur du pont devient une exception");
 }
 
 #[test]

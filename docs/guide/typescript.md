@@ -92,6 +92,32 @@ export default function Page() {
 `onClick`. Chacune accepte une valeur, une fonction ou un signal. Les types sont complets :
 l'éditeur propose et vérifie tout.
 
+## Modules natifs
+
+Les fonctionnalités du téléphone s'importent de `@naflow/ui`, typées. Elles passent par
+les mêmes modules Rust qu'une app en Rust (`naflow-modules`) :
+
+```tsx
+import { application, device, permissions } from "@naflow/ui";
+
+const appareil = device.info();        // { platform: "android", osVersion: "14", model: "Pixel 8", displayName, … }
+const version = application.info().version;
+if (permissions.status("camera") !== "granted") {
+  // …
+}
+```
+
+| Module | Fonctions |
+|---|---|
+| `device` | `info()` : plateforme, version du système, niveau d'API Android, fabricant, modèle, architecture, émulateur, nom lisible |
+| `application` | `info()` : identifiant, nom, version, build, commit et date du build |
+| `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` |
+
+Les appels sont synchrones. Une erreur, par exemple une fonctionnalité absente sur la
+plateforme ou une permission inconnue, lève une exception avec un message en français.
+Dans les tests, le téléphone simulé (`naflow::modules::mock::MockBackend`) répond aussi au
+TypeScript.
+
 ## Journaux et erreurs
 
 - `console.log(…)` arrive dans les journaux de l'app : le terminal sur l'ordinateur,
@@ -116,7 +142,7 @@ téléphone.
 | Fonction | Backlog |
 |---|---|
 | Plusieurs écrans : `app/<route>/page.tsx`, navigation, retour | B-076 |
-| Modules natifs depuis TypeScript (`naflow.haptics…`) | B-100 |
+| Demander une permission depuis TypeScript, haptique, presse-papiers… | B-100b, B-073 |
 | Images, polices, icônes | B-091 |
 | Rechargement à chaud (`naflow dev` sans recompiler) | B-089 |
 | Bytecode précompilé, comparaison avec Hermes | RFC 0004 P3 |

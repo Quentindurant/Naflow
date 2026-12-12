@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Modules natifs depuis TypeScript** (B-100a) : `device.info()`, `application.info()`
+  et `permissions.status(…)` s'importent de `@naflow/ui`, typés. Ils passent par les
+  mêmes modules Rust qu'une app en Rust (pont `__naflow.native`), et le téléphone simulé
+  des tests leur répond. Une erreur devient une exception JavaScript.
 - **Mesures de la couche TypeScript** (B-016b) : `cargo run -p naflow-js --release
   --example bench` compare le même écran en JavaScript (QuickJS) et en Rust. Un tap coûte
   le même temps dans les deux cas (≈ 0,01 ms). Le démarrage coûte +0,3 ms pour un

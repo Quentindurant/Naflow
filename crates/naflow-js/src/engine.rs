@@ -149,6 +149,10 @@ fn install_host(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
         })?,
     )?;
     host.set(
+        "native",
+        Function::new(ctx.clone(), |name: String, arg: String| -> String { crate::modules::native(&name, &arg) })?,
+    )?;
+    host.set(
         "log",
         Function::new(ctx.clone(), |level: u32, message: String| match level {
             2 => log::error!("[js] {message}"),

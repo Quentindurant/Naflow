@@ -33,6 +33,7 @@
 
 mod build;
 mod engine;
+mod modules;
 
 pub use build::color_from_str;
 
