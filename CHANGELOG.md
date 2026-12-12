@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Mesures de la couche TypeScript** (B-016b) : `cargo run -p naflow-js --release
+  --example bench` compare le même écran en JavaScript (QuickJS) et en Rust. Un tap coûte
+  le même temps dans les deux cas (≈ 0,01 ms). Le démarrage coûte +0,3 ms pour un
+  compteur et +2,5 ms pour 1 000 éléments. L'APK TypeScript pèse environ 1,6 Mo de plus.
+  Résultats et méthode dans `docs/performance.md`.
 - **Apps en TypeScript/JSX rendues en natif** (RFC 0004 P0–P1, [ADR 0012](docs/adr/0012-typescript-quickjs-reactivite-cote-js.md),
   B-016) : pas de WebView ; le noyau Rust dessine de vrais éléments.
   - Crate `naflow-js` : QuickJS embarqué. La description JSON de l'interface devient des

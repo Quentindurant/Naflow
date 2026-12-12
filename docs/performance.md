@@ -28,6 +28,43 @@ logiciel (llvmpipe/lavapipe).
 Repères : une frame dure 16,7 ms à 60 Hz et 8,3 ms à 120 Hz. Les écarts entre deux
 exécutions viennent de la machine partagée.
 
+## Couche TypeScript comparée à Rust (2026-12-12)
+
+Même machine (Xeon 2,3 GHz, 4 cœurs, sans GPU), même noyau, même écran écrit en
+JavaScript (exécuté par QuickJS) et en Rust. Binaire :
+`cargo run -p naflow-js --release --example bench` ; avec le vrai bundle de
+`examples/typescript` (produit par esbuild) : `… --example bench -- bundle.js`.
+Temps CPU (layout et peinture de la scène compris, rendu GPU exclu : il est identique).
+Deux exécutions, médianes :
+
+| Scénario | JavaScript | Rust | Écart |
+|---|---|---|---|
+| Démarrage d'un compteur (construction + 1re frame, 15 démarrages) | 3,6 – 3,9 ms | 3,3 – 3,6 ms | +0,3 ms |
+| Démarrage d'une liste de 1 000 textes | 11,5 – 12,9 ms | 9,3 – 10,1 ms | +2,3 – 2,7 ms |
+| Tap → écran mis à jour (relâchement + frame, 300 taps) | 0,009 ms (pire 0,046 – 0,058) | 0,008 ms (pire 0,041 – 0,047) | ≈ 0 |
+| Exemple `examples/typescript` (bundle de 9,5 Kio) : démarrage | 5,0 ms | — | — |
+| Exemple `examples/typescript` : tap « +1 » | 0,016 ms (pire 0,062) | — | — |
+
+| Taille de l'APK ARM64 (artefacts de la CI, `main` du 2026-12-11) | Octets |
+|---|---|
+| Démo Rust (`examples/demo`) | 4 440 427 (bibliothèque : 10,4 Mo non compressée) |
+| App TypeScript (`examples/typescript`) | 6 078 833 (bibliothèque : 17,7 Mo non compressée) |
+
+Lecture :
+
+- **Fluidité** : un tap coûte le même temps en JavaScript qu'en Rust (le JavaScript ne
+  tourne qu'au tap, puis seul le nœud concerné est mis à jour). Le défilement, la mise en
+  page et les animations ne passent jamais par le JavaScript (ADR 0012).
+- **Démarrage** : le JavaScript ajoute environ 0,3 ms pour un petit écran, et environ
+  2,5 ms pour 1 000 éléments (description JSON puis construction). C'est négligeable devant
+  le démarrage d'une app (à mesurer sur appareil).
+- **Taille** : l'APK TypeScript pèse environ 1,6 Mo de plus que la démo Rust. La
+  différence vient surtout de QuickJS et de serde_json. Les deux apps n'ont pas les mêmes
+  écrans, donc l'écart est un ordre de grandeur, pas une mesure exacte.
+- Non mesuré : la mémoire (à mesurer sur appareil avec `dumpsys meminfo` ; l'écart de
+  mémoire résidente du processus sur ce serveur n'est pas fiable) et le démarrage à froid
+  sur téléphone.
+
 ## À mesurer (nécessite des appareils)
 
 | Mesure | Outil prévu |
