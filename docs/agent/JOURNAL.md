@@ -26,7 +26,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   le script d'émulateur vérifie la ligne « zone sûre ».
 - Vérifié en local : 3 tests headless, compilation Android, captures de la démo identiques
   au pixel près, tests complets, fmt, clippy.
-- PR : #26.
+- Résultat : 12 jobs verts du premier coup ; sur l'émulateur Android 14 (1080×2400), marges transmises au noyau : haut 48,8, bas 48 (pixels logiques).
+- PR : #26, fusionnée.
 - Prochain passage : B-006b (iOS), B-073 (modules) ou B-100b.
 
 ## 2026-12-12 (3) — Passage bloqué : GitHub Actions ne démarre plus (facturation)
