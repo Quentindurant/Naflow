@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Zone sûre** (B-006a) : `safe_area(vue)` décale l'écran des bords cachés (encoche,
+  barre d'état, barre de navigation). `insets()` est un signal des marges, et
+  `Headless::set_safe_area` simule un téléphone dans les tests. Sur Android, les marges
+  viennent du rectangle de contenu de la fenêtre et sont mises à jour à chaque
+  redimensionnement. La démo s'en sert ; ses captures sont inchangées, puisque les marges
+  valent zéro sans téléphone. iOS reste à câbler (B-006b).
 - **Modules natifs depuis TypeScript** (B-100a) : `device.info()`, `application.info()`
   et `permissions.status(…)` s'importent de `@naflow/ui`, typés. Ils passent par les
   mêmes modules Rust qu'une app en Rust (pont `__naflow.native`), et le téléphone simulé

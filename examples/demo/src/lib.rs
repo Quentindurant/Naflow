@@ -39,7 +39,8 @@ pub fn app() -> impl View {
         ailleurs
     });
 
-    col((
+    // Le fond va jusqu'aux bords ; le contenu évite la barre d'état et la navigation.
+    safe_area(col((
         header(),
         col(dynamic(move || match tab.get() {
             Tab::Accueil => accueil().any(),
@@ -48,7 +49,7 @@ pub fn app() -> impl View {
         }))
         .grow(1.0),
         tab_bar(tab),
-    ))
+    )))
     .bg(theme::SURFACE)
 }
 

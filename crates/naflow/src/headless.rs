@@ -121,6 +121,12 @@ impl Headless {
         self.frame();
     }
 
+    /// Simule les marges de la zone sûre d'un téléphone (encoche, barres système).
+    pub fn set_safe_area(&mut self, insets: naflow_core::safe_area::Insets) {
+        self.app.set_safe_area(insets);
+        self.frame();
+    }
+
     /// Appui sur le bouton retour d'Android ; `true` s'il a été traité, `false` si l'app
     /// se serait fermée.
     pub fn back(&mut self) -> bool {

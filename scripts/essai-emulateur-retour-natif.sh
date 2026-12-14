@@ -6,7 +6,9 @@
 #  1. l'APK s'installe, l'app démarre et reste au premier plan (rendu GPU sans plantage) ;
 #  2. sur l'écran d'accueil, personne ne traite le retour : la touche retour ferme l'app
 #     (avant B-005, winit « avalait » la touche et l'app restait ouverte) ;
-#  3. aucun plantage, panique ni ANR dans les journaux.
+#  3. la zone sûre (barres système) est transmise au noyau : ligne « zone sûre » dans les
+#     journaux (B-006) ;
+#  4. aucun plantage, panique ni ANR dans les journaux.
 # Captures et journaux sont écrits dans le dossier de sortie.
 #
 # Usage : scripts/essai-emulateur-retour-natif.sh app.apk paquet [dossier-de-sortie]
@@ -49,6 +51,10 @@ sleep 10
 au_premier_plan || echec "l'app n'est pas au premier plan après le démarrage"
 adb exec-out screencap -p > "$SORTIE/accueil.png" || true
 echo "✅ app démarrée (pid $pid) et au premier plan"
+
+zone="$(adb logcat -d 2>/dev/null | grep -m1 "zone sûre :" || true)"
+[ -n "$zone" ] || echec "les marges de la zone sûre ne sont pas transmises au noyau (pas de ligne « zone sûre »)"
+echo "✅ zone sûre transmise : ${zone#*zone sûre : }"
 
 adb shell input keyevent KEYCODE_BACK
 ferme=""

@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-14 — Zone sûre (B-006a)
+- Élément : B-006, premier élément débloqué de « Maintenant ». Les modules de B-073 ont tous
+  besoin de JNI sur Android, ce qui est plus gros. Découpé : a (API, tests, Android),
+  b (iOS).
+- Départ : CI de `main` verte (dépôt public depuis le 2026-12-14, PR #25 fusionnée),
+  aucune PR ouverte.
+- Fait : module `naflow_core::safe_area` (`Insets`, signal `insets()`, widget
+  `safe_area` = `stack` avec marges réactives, `Insets::from_content_rect`) ;
+  `App::set_safe_area`, `Headless::set_safe_area` ; shell Android : marges tirées de
+  `content_rect()` au démarrage et à chaque redimensionnement (winit ignore l'événement
+  ContentRectChanged), avec une ligne de journal ; démo enveloppée dans `safe_area` ;
+  le script d'émulateur vérifie la ligne « zone sûre ».
+- Vérifié en local : 3 tests headless, compilation Android, captures de la démo identiques
+  au pixel près, tests complets, fmt, clippy.
+- PR : #26.
+- Prochain passage : B-006b (iOS), B-073 (modules) ou B-100b.
+
 ## 2026-12-12 (3) — Passage bloqué : GitHub Actions ne démarre plus (facturation)
 - Départ : `main` vert (dernier passage réussi), PR #25 (B-100a, modules natifs depuis
   TypeScript, passage (2), vérifiée en local) ouverte.

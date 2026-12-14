@@ -148,6 +148,21 @@ contient.
 | `on_mount(f(NodeId))` | Création du nœud |
 | `label("id")` | Identifiant pour les tests (et bientôt l'accessibilité) |
 
+### Zone sûre (encoche, barres système)
+
+`safe_area(vue)` décale son contenu des bords que le téléphone cache : encoche, barre
+d'état, barre de navigation. Il occupe la place disponible et y étire le contenu. Un
+`.bg(...)` posé dessus va jusqu'aux bords de l'écran.
+
+```rust
+safe_area(col((entete(), contenu(), barre_d_onglets()))).bg(theme::SURFACE)
+```
+
+`insets()` donne les marges (`top`, `right`, `bottom`, `left`, en pixels logiques). Le
+signal est suivi : `.padding_top(move || insets().top)` se met à jour à chaque rotation.
+Android fournit les marges ; sur ordinateur elles valent zéro ; iOS arrive ensuite (B-006b).
+Dans les tests : `Headless::set_safe_area(Insets { top: 47.0, bottom: 34.0, ..Default::default() })`.
+
 ### Bouton retour (Android)
 
 `on_back(f)` enregistre un gestionnaire du bouton (ou geste) retour. `f` renvoie `true`
