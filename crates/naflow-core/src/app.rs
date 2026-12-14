@@ -180,6 +180,13 @@ impl App {
         handled
     }
 
+    /// Marges de la zone sûre (encoche, barres système), en pixels logiques. Appelé par la
+    /// plateforme à chaque changement ; voir [`crate::safe_area`].
+    pub fn set_safe_area(&mut self, insets: crate::safe_area::Insets) {
+        crate::safe_area::set(insets);
+        with_tree(|t| t.needs_paint = true);
+    }
+
     /// `true` (une seule fois) si un retour n'a été traité par personne : la plateforme
     /// ferme alors l'app.
     pub fn take_exit_request(&mut self) -> bool {

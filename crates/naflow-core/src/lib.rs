@@ -10,6 +10,7 @@ pub mod back;
 pub mod event;
 pub mod geom;
 pub mod prop;
+pub mod safe_area;
 pub mod scene;
 pub mod text;
 pub mod theme;

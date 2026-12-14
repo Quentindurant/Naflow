@@ -220,6 +220,7 @@ pub fn with_tree<R>(f: impl FnOnce(&mut Tree) -> R) -> R {
 pub fn reset_tree() {
     TREE.with(|t| *t.borrow_mut() = None);
     crate::back::reset();
+    crate::safe_area::reset();
 }
 
 impl Default for Tree {

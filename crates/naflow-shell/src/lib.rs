@@ -137,6 +137,9 @@ where
         }
         let app = self.app.as_mut().unwrap();
         app.resize(size.width, size.height, window.scale_factor() as f32);
+        if let Some(insets) = safe_area_of(&window) {
+            app.set_safe_area(insets);
+        }
         naflow_core::anim::reset_clock();
         window.request_redraw();
         self.surface = Some(Surface { window, surface, config });
@@ -227,8 +230,12 @@ where
                     s.config.height = size.height.max(1);
                     s.surface.configure(&gpu.device, &s.config);
                     let scale = s.window.scale_factor() as f32;
+                    let insets = safe_area_of(&s.window);
                     if let Some(app) = self.app.as_mut() {
                         app.resize(size.width, size.height, scale);
+                        if let Some(insets) = insets {
+                            app.set_safe_area(insets);
+                        }
                     }
                     s.window.request_redraw();
                 }
@@ -348,6 +355,39 @@ impl<F> Shell<F> {
     fn ime_composing(&self) -> bool {
         false
     }
+}
+
+/// Marges de la zone sûre fournies par la plateforme, en pixels logiques ; `None` si elle
+/// n'en fournit pas.
+#[cfg(target_os = "android")]
+fn safe_area_of(window: &Window) -> Option<naflow_core::safe_area::Insets> {
+    use winit::platform::android::WindowExtAndroid;
+    // Le « rectangle de contenu » d'Android : la partie de la fenêtre que les barres système
+    // ne recouvrent pas.
+    let r = window.content_rect();
+    let size = window.inner_size();
+    let insets = naflow_core::safe_area::Insets::from_content_rect(
+        (r.left, r.top, r.right, r.bottom),
+        size.width,
+        size.height,
+        window.scale_factor() as f32,
+    );
+    log::info!(
+        "zone sûre : haut {}, droite {}, bas {}, gauche {} (fenêtre {}×{} px)",
+        insets.top,
+        insets.right,
+        insets.bottom,
+        insets.left,
+        size.width,
+        size.height
+    );
+    Some(insets)
+}
+
+/// Bureau : pas de zone cachée. iOS : à câbler (B-006b).
+#[cfg(not(target_os = "android"))]
+fn safe_area_of(_window: &Window) -> Option<naflow_core::safe_area::Insets> {
+    None
 }
 
 fn run_with_event_loop<F, V>(event_loop: EventLoop<()>, config: Config, build: F)
