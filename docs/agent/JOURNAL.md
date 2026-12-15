@@ -25,7 +25,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   à jour, donc un passage à part (B-073b). Ces plateformes renvoient « pas disponible ».
 - Vérifié : 3 tests du module, 1 du pont, 1 TSX compilé par esbuild ; `tsc` ; tests
   complets, fmt, clippy ; `naflow-modules` compile pour iOS et Android.
-- PR : #29
+- Résultat : 12 jobs verts du premier coup.
+- PR : #29, fusionnée.
 - Prochain passage : B-073b (ADR 0011 étendu + presse-papiers Android), ou B-006b.
 
 ## 2026-12-15 (2) — CI de main rouge : tests TypeScript en concurrence sur npx
