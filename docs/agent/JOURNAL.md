@@ -12,6 +12,18 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-15 (2) — CI de main rouge : tests TypeScript en concurrence sur npx
+- Départ : job « Tests » rouge sur `main` (après #27). Les 3 tests TypeScript lancent
+  chacun `npx --yes esbuild` en parallèle ; sur un cache npx vide, les installations se
+  marchent dessus (`spawn sh ENOENT`, `TAR_ENTRY_ERROR`). La course existait depuis #25 et
+  devient plus probable à chaque nouveau test.
+- Reproduit en local (cache npx vidé, 3e essai sans verrou : même erreur qu'en CI).
+- Fait : un verrou dans `crates/naflow-js/tests/typescript.rs` sérialise les
+  compilations. Aucun test retiré.
+- Vérifié : 3 exécutions à cache vide avec le verrou, aucune erreur ; fmt, clippy.
+- PR : #28.
+- Prochain passage : B-006b (zone sûre iOS) ou B-073.
+
 ## 2026-12-15 — Demande de permission depuis TypeScript (B-100b) et promesses
 - Élément : priorité n° 2 → B-100b.
 - Départ : CI de `main` verte, aucune PR ouverte, rien de changé.

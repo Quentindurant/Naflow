@@ -32,8 +32,14 @@ fn bundle() -> &'static str {
     )
 }
 
+/// Une seule compilation à la fois : les tests tournent en parallèle, et plusieurs
+/// `npx --yes esbuild` lancés ensemble sur un cache npx vide s'installent dans le même
+/// dossier et se marchent dessus (`spawn sh ENOENT`, vu en CI le 2026-12-15).
+static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Compile un point d'entrée TSX avec esbuild (mêmes options que `naflow`).
 fn compile(name: &str, source: &str) -> &'static str {
+    let _un_a_la_fois = NPX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let root = root();
     let out = std::env::temp_dir().join(format!("naflow-js-ts-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&out).unwrap();
