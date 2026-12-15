@@ -23,7 +23,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   l'interface) ; `permissions.request(): Promise<PermissionStatus>` dans `@naflow/ui`.
 - Vérifié en local : 2 tests du pont (le test des promesses échoue sans le correctif) ;
   test TSX par esbuild (promesse tenue puis rejetée) ; `tsc` ; tests complets, fmt, clippy.
-- PR : #27.
+- Résultat : 12 jobs verts du premier coup (dont les tests TypeScript compilés par esbuild).
+- PR : #27, fusionnée.
 - Prochain passage : B-006b (zone sûre iOS) ou B-073 (haptique, presse-papiers, liens).
 
 ## 2026-12-14 — Zone sûre (B-006a)
