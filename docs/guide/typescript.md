@@ -111,9 +111,18 @@ if (permissions.status("camera") !== "granted") {
 |---|---|
 | `device` | `info()` : plateforme, version du système, niveau d'API Android, fabricant, modèle, architecture, émulateur, nom lisible |
 | `application` | `info()` : identifiant, nom, version, build, commit et date du build |
-| `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` |
+| `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` ; `request(permission)` : affiche la demande du système si besoin, promesse tenue avec la réponse |
 
-Les appels sont synchrones. Une erreur, par exemple une fonctionnalité absente sur la
+```tsx
+<Button onClick={async () => {
+  if ((await permissions.request("camera")) === "granted") ouvrirLaCamera();
+}}>Scanner</Button>
+```
+
+`async`/`await` et les promesses fonctionnent partout (démarrage, gestionnaires de tap).
+Une promesse rejetée sans `catch` est signalée dans les journaux.
+
+Les autres appels sont synchrones. Une erreur, par exemple une fonctionnalité absente sur la
 plateforme ou une permission inconnue, lève une exception avec un message en français.
 Dans les tests, le téléphone simulé (`naflow::modules::mock::MockBackend`) répond aussi au
 TypeScript.
@@ -142,7 +151,7 @@ téléphone.
 | Fonction | Backlog |
 |---|---|
 | Plusieurs écrans : `app/<route>/page.tsx`, navigation, retour | B-076 |
-| Demander une permission depuis TypeScript, haptique, presse-papiers… | B-100b, B-073 |
+| Haptique, presse-papiers, liens… depuis TypeScript | B-073, puis B-100 |
 | Images, polices, icônes | B-091 |
 | Rechargement à chaud (`naflow dev` sans recompiler) | B-089 |
 | Bytecode précompilé, comparaison avec Hermes | RFC 0004 P3 |

@@ -224,6 +224,7 @@ declare const __naflow: {
   free(json: string): void;
   log(level: number, message: string): void;
   native(name: string, argJson: string): string;
+  nativeAsync(name: string, argJson: string, callback: number): void;
 };
 
 type HostNode = null | string | { k: string; p: Record<string, unknown>; c?: HostNode[] } | { $slot: number };
@@ -450,10 +451,33 @@ export function For<T>(p: { each: () => readonly T[]; children: (item: T, index:
 // Appels synchrones ; une erreur (fonctionnalité absente, nom inconnu) lève une exception.
 // ---------------------------------------------------------------------------------------
 
-function native<T>(name: string, arg: unknown = null): T {
-  const reply = JSON.parse(__naflow.native(name, JSON.stringify(arg))) as { ok?: T; error?: string };
+type Reply<T> = { ok?: T; error?: string };
+
+function unwrap<T>(reply: Reply<T>): T {
   if (reply.error !== undefined) throw new Error(reply.error);
   return reply.ok as T;
+}
+
+function native<T>(name: string, arg: unknown = null): T {
+  return unwrap(JSON.parse(__naflow.native(name, JSON.stringify(arg))) as Reply<T>);
+}
+
+/** Appel natif asynchrone : la promesse est tenue quand le système répond. */
+function nativeAsync<T>(name: string, arg: unknown = null): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    // Rappel à usage unique, indépendant de la portée réactive (il peut répondre après
+    // le démontage du composant qui l'a demandé).
+    const id = ++nextCallback;
+    callbacks.set(id, (json) => {
+      callbacks.delete(id);
+      try {
+        resolve(unwrap(JSON.parse(json ?? "{}") as Reply<T>));
+      } catch (e) {
+        reject(e);
+      }
+    });
+    __naflow.nativeAsync(name, JSON.stringify(arg), id);
+  });
 }
 
 /** Système d'exploitation de l'appareil. */
@@ -516,7 +540,16 @@ export type Permission =
 /** État d'une permission. */
 export type PermissionStatus = "undetermined" | "granted" | "denied" | "deniedForever";
 
-/** Module `permissions` : état d'une permission (la demande arrive avec B-100b). */
+/**
+ * Module `permissions`. `status` lit l'état sans rien afficher ; `request` affiche la demande
+ * du système si besoin et donne la réponse de l'utilisateur :
+ *
+ * ```ts
+ * if ((await permissions.request("camera")) === "granted") ouvrirLaCamera();
+ * ```
+ */
 export const permissions = {
   status: (permission: Permission): PermissionStatus => native<PermissionStatus>("permissions.status", permission),
+  request: (permission: Permission): Promise<PermissionStatus> =>
+    nativeAsync<PermissionStatus>("permissions.request", permission),
 };

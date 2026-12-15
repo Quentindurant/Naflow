@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Demande de permission depuis TypeScript** (B-100b) : `await permissions.request("camera")`
+  dans `@naflow/ui` affiche la demande du système et donne la réponse. Une erreur rejette la
+  promesse. Le pont est `__naflow.nativeAsync`, qui répond par un rappel sur le thread de
+  l'interface. Testé avec le téléphone simulé, y compris en TSX compilé par esbuild.
 - **Zone sûre** (B-006a) : `safe_area(vue)` décale l'écran des bords cachés (encoche,
   barre d'état, barre de navigation). `insets()` est un signal des marges, et
   `Headless::set_safe_area` simule un téléphone dans les tests. Sur Android, les marges
@@ -166,6 +170,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- Apps TypeScript : les suites de promesses (`.then`, `await`) ne s'exécutaient jamais. Une
+  fonction `async` s'arrêtait à son premier `await`, car le moteur ne lançait pas les tâches
+  en attente de QuickJS. Il le fait maintenant après chaque passage dans le JavaScript, et
+  une promesse rejetée sans gestionnaire est journalisée.
 - Coque web Android : rouverte après le bouton retour (ou relancée depuis une autre app),
   l'app affichait un **écran noir**. Android avait créé une nouvelle instance de l'activité
   dans le même processus, et la coque refusait de se relancer (« déjà lancée »). La

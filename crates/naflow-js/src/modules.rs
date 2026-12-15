@@ -80,11 +80,36 @@ fn call(name: &str, arg: &Value) -> Result<Value, String> {
     }
 }
 
-/// Point d'entrée de `__naflow.native` : nom de l'appel, argument en JSON ; réponse en JSON.
-pub(crate) fn native(name: &str, arg_json: &str) -> String {
-    let arg: Value = serde_json::from_str(arg_json).unwrap_or(Value::Null);
-    match call(name, &arg) {
+/// Réponse JSON d'un appel : `{"ok": …}` ou `{"error": …}`.
+fn reply(result: Result<Value, String>) -> String {
+    match result {
         Ok(value) => json!({ "ok": value }).to_string(),
         Err(message) => json!({ "error": message }).to_string(),
     }
+}
+
+/// Point d'entrée de `__naflow.nativeAsync` : la réponse (même format que [`native`])
+/// arrive plus tard, par le rappel JavaScript `callback`, sur le thread de l'interface.
+pub(crate) fn native_async(name: &str, arg_json: &str, callback: u32) {
+    let arg: Value = serde_json::from_str(arg_json).unwrap_or(Value::Null);
+    let answer = move |result: Result<Value, String>| crate::engine::dispatch(callback, Some(reply(result)));
+    match name {
+        "permissions.request" => {
+            let Some(permission) = arg.as_str().and_then(permission_from) else {
+                let name = arg.as_str().unwrap_or_default().to_string();
+                return answer(Err(format!("permission « {name} » inconnue")));
+            };
+            // `naflow-modules` rappelle sur le thread de l'interface, celui du moteur.
+            permissions::request(permission, move |result| {
+                answer(result.map(|s| json!(status_id(s))).map_err(|e| e.to_string()))
+            });
+        }
+        _ => answer(Err(format!("module natif « {name} » inconnu"))),
+    }
+}
+
+/// Point d'entrée de `__naflow.native` : nom de l'appel, argument en JSON ; réponse en JSON.
+pub(crate) fn native(name: &str, arg_json: &str) -> String {
+    let arg: Value = serde_json::from_str(arg_json).unwrap_or(Value::Null);
+    reply(call(name, &arg))
 }
