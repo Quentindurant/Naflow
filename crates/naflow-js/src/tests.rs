@@ -150,3 +150,60 @@ fn reponses_du_pont_en_json() {
     let reponse: serde_json::Value = serde_json::from_str(&crate::modules::native("permissions.status", "42")).unwrap();
     assert_eq!(reponse["error"], "permissions.status attend le nom d'une permission (« camera »…)");
 }
+
+/// Les suites de promesses (`.then`, `await`) s'exécutent : au démarrage et après un tap.
+const PROMESSES: &str = r#"
+const texte = __naflow.cell(JSON.stringify("départ"));
+const ecrire = (t) => __naflow.set(texte, JSON.stringify(t));
+async function charger() { await null; ecrire("chargé"); }
+globalThis.__naflow_dispatch = async () => { await Promise.resolve(); ecrire("tapé puis attendu"); };
+globalThis.__naflow_main = () => {
+  charger();
+  return JSON.stringify({ k: "col", p: {}, c: [
+    { k: "text", p: { content: { $cell: texte } } },
+    { k: "button", p: { content: "Taper", onClick: { $cb: 1 } } },
+  ] });
+};
+"#;
+
+#[test]
+fn les_promesses_avancent() {
+    let mut h = ecran(PROMESSES);
+    assert!(h.has_text("chargé"), "la suite de l'await du démarrage a tourné");
+    h.tap_text("Taper");
+    assert!(h.has_text("tapé puis attendu"), "la suite de l'await d'un gestionnaire a tourné");
+}
+
+/// Demande de permission (B-100b) : réponse asynchrone par un rappel.
+const DEMANDE: &str = r#"
+const texte = __naflow.cell(JSON.stringify("pas encore demandé"));
+globalThis.__naflow_dispatch = (id, json) => {
+  if (id === 1) __naflow.nativeAsync("permissions.request", JSON.stringify("camera"), 7);
+  if (id === 2) __naflow.nativeAsync("permissions.request", JSON.stringify("telepathie"), 8);
+  if (id === 7 || id === 8) {
+    const r = JSON.parse(json);
+    __naflow.set(texte, JSON.stringify(r.error ?? `Caméra : ${r.ok}`));
+  }
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: { $cell: texte } } },
+  { k: "button", p: { content: "Demander", onClick: { $cb: 1 } } },
+  { k: "button", p: { content: "Mauvaise demande", onClick: { $cb: 2 } } },
+] });
+"#;
+
+#[test]
+fn demande_de_permission_depuis_le_javascript() {
+    use naflow::modules::{mock::MockBackend, Permission, PermissionStatus};
+    let telephone = MockBackend::new();
+    telephone.answer_requests_with(Permission::Camera, PermissionStatus::Denied);
+    let _garde = telephone.install();
+
+    let mut h = ecran(DEMANDE);
+    assert!(h.has_text("pas encore demandé"));
+    h.tap_text("Demander");
+    assert_eq!(telephone.requests(), vec![Permission::Camera], "la fenêtre du système s'affiche");
+    assert!(h.has_text("Caméra : denied"), "la réponse de l'utilisateur arrive au JavaScript");
+    h.tap_text("Mauvaise demande");
+    assert!(h.has_text("permission « telepathie » inconnue"));
+}

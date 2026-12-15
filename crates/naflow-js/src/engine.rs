@@ -149,6 +149,12 @@ fn install_host(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
         })?,
     )?;
     host.set(
+        "nativeAsync",
+        Function::new(ctx.clone(), |name: String, arg: String, callback: u32| {
+            crate::modules::native_async(&name, &arg, callback)
+        })?,
+    )?;
+    host.set(
         "native",
         Function::new(ctx.clone(), |name: String, arg: String| -> String { crate::modules::native(&name, &arg) })?,
     )?;
@@ -191,6 +197,32 @@ fn exception(ctx: &Ctx<'_>, error: rquickjs::Error) -> String {
     value.get::<String>().unwrap_or_else(|_| "exception JavaScript".into())
 }
 
+/// Exécute les tâches en attente de QuickJS : suites des promesses (`.then`, `await`).
+/// Sans cela, une fonction `async` s'arrêterait à son premier `await`. Une tâche qui lève
+/// une exception est journalisée et n'empêche pas les suivantes.
+fn run_jobs(ctx: &Ctx<'_>) {
+    // Borne de sécurité : une chaîne de promesses infinie ne bloque pas l'interface.
+    for _ in 0..10_000 {
+        match ctx.drain_jobs() {
+            Ok(()) => return,
+            Err(job) => {
+                let message = job
+                    .into_value(ctx)
+                    .ok()
+                    .and_then(|v| {
+                        let obj = v.as_object()?.clone();
+                        let message: String = obj.get("message").ok()?;
+                        let name: String = obj.get("name").unwrap_or_else(|_| "Error".into());
+                        Some(format!("{name}: {message}"))
+                    })
+                    .unwrap_or_else(|| "exception dans une promesse".into());
+                log::error!("naflow-js : promesse rejetée sans gestionnaire : {message}");
+            }
+        }
+    }
+    log::error!("naflow-js : trop de tâches JavaScript enchaînées, arrêt");
+}
+
 /// Démarre le moteur de ce thread, exécute le bundle puis `__naflow_main()` ; renvoie la
 /// description de l'interface.
 pub(crate) fn start(bundle: &str) -> Result<Value, String> {
@@ -215,7 +247,9 @@ pub(crate) fn start(bundle: &str) -> Result<Value, String> {
         let main: Function = ctx.globals().get("__naflow_main").map_err(|_| {
             "le bundle n'appelle pas mount(App) de @naflow/ui (fonction __naflow_main absente)".to_string()
         })?;
-        main.call::<_, String>(()).map_err(|e| exception(&ctx, e))
+        let json = main.call::<_, String>(()).map_err(|e| exception(&ctx, e));
+        run_jobs(&ctx);
+        json
     });
     engine.busy.set(false);
     drain(&engine);
@@ -247,6 +281,7 @@ fn drain(engine: &Engine) {
             if let Err(message) = call {
                 log::error!("naflow-js : erreur dans un gestionnaire d'événement : {message}");
             }
+            run_jobs(&ctx);
         });
         engine.busy.set(false);
     }

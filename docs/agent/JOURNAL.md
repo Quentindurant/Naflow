@@ -12,6 +12,20 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-15 — Demande de permission depuis TypeScript (B-100b) et promesses
+- Élément : priorité n° 2 → B-100b.
+- Départ : CI de `main` verte, aucune PR ouverte, rien de changé.
+- Constat en chemin : le moteur n'exécutait jamais les tâches en attente de QuickJS. Une
+  fonction `async` s'arrêtait donc à son premier `await`, et aucun `.then` ne tournait.
+- Fait : `run_jobs` (`Ctx::drain_jobs`, rejets journalisés, borne de sécurité) après le
+  démarrage et après chaque événement ; `__naflow.nativeAsync(nom, json, rappel)` et
+  `permissions.request` côté Rust (réponse par `dispatch`, déjà sur le thread de
+  l'interface) ; `permissions.request(): Promise<PermissionStatus>` dans `@naflow/ui`.
+- Vérifié en local : 2 tests du pont (le test des promesses échoue sans le correctif) ;
+  test TSX par esbuild (promesse tenue puis rejetée) ; `tsc` ; tests complets, fmt, clippy.
+- PR : #27.
+- Prochain passage : B-006b (zone sûre iOS) ou B-073 (haptique, presse-papiers, liens).
+
 ## 2026-12-14 — Zone sûre (B-006a)
 - Élément : B-006, premier élément débloqué de « Maintenant ». Les modules de B-073 ont tous
   besoin de JNI sur Android, ce qui est plus gros. Découpé : a (API, tests, Android),

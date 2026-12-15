@@ -77,6 +77,48 @@ mount(() => {
 });
 "#;
 
+/// Demande de permission depuis TypeScript (B-100b) : `await` dans un gestionnaire de tap.
+const DEMANDE_TSX: &str = r#"
+import { Button, Col, Text, mount, permissions, signal } from "@naflow/ui";
+import type { Permission } from "@naflow/ui";
+
+mount(() => {
+  const etat = signal("pas encore demandé");
+  const demander = async (p: Permission) => {
+    try {
+      etat.set(`Caméra : ${await permissions.request(p)}`);
+    } catch (e) {
+      etat.set(`Erreur : ${(e as Error).message}`);
+    }
+  };
+  return (
+    <Col>
+      <Text>{() => etat.get()}</Text>
+      <Button onClick={() => demander("camera")}>Demander</Button>
+      <Button onClick={() => demander("telepathie" as Permission)}>Mauvaise demande</Button>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn demande_de_permission_depuis_typescript() {
+    use naflow::modules::{mock::MockBackend, Permission, PermissionStatus};
+    let js = compile("demande", DEMANDE_TSX);
+    let telephone = MockBackend::new();
+    telephone.answer_requests_with(Permission::Camera, PermissionStatus::Granted);
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("pas encore demandé"));
+    h.tap_text("Demander");
+    assert_eq!(telephone.requests(), vec![Permission::Camera]);
+    assert!(h.has_text("Caméra : granted"), "la promesse est tenue avec la réponse");
+    h.tap_text("Mauvaise demande");
+    assert!(h.has_text("Erreur : permission « telepathie » inconnue"), "la promesse est rejetée");
+}
+
 #[test]
 #[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
 fn modules_natifs_depuis_typescript() {
