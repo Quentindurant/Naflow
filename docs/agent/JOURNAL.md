@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   panique Rust restent détectés.
 - Vérifié : le logcat réel de l'échec ne déclenche plus le contrôle ; un plantage Java et un
   plantage natif simulés de l'app le déclenchent ; `bash -n`.
-- PR : #PR
+- PR : #30
 
 ## 2026-12-15 (3) — Presse-papiers en Rust et en TypeScript (B-073a)
 - Élément : B-073 (premier élément débloqué de « Maintenant » ; sert aussi la priorité n° 2).
