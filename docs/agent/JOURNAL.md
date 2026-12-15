@@ -26,7 +26,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   panique Rust restent détectés.
 - Vérifié : le logcat réel de l'échec ne déclenche plus le contrôle ; un plantage Java et un
   plantage natif simulés de l'app le déclenchent ; `bash -n`.
-- PR : #30
+- Résultat : 12 jobs verts, dont l'émulateur ; `main` de nouveau vert.
+- PR : #30, fusionnée.
+- Prochain passage : B-073b (ADR 0011 étendu + presse-papiers Android), ou B-006b.
 
 ## 2026-12-15 (3) — Presse-papiers en Rust et en TypeScript (B-073a)
 - Élément : B-073 (premier élément débloqué de « Maintenant » ; sert aussi la priorité n° 2).
