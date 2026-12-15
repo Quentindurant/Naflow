@@ -70,7 +70,9 @@ adb exec-out screencap -p > "$SORTIE/apres-retour.png" || true
 echo "✅ la touche retour ferme l'app"
 
 adb logcat -d > "$SORTIE/logcat.txt" || true
-if grep -E "FATAL EXCEPTION|ANR in $PAQUET|panicked at" "$SORTIE/logcat.txt"; then
+# Plantages de l'app seulement (Java : « Process: <paquet> », natif : « >>> <paquet> <<< ») ;
+# les outils de l'essai (uiautomator) plantent parfois en se fermant, sans rapport avec l'app.
+if grep -E "Process: $PAQUET, PID|>>> $PAQUET <<<|ANR in $PAQUET|panicked at" "$SORTIE/logcat.txt"; then
   echec "plantage, panique ou ANR dans les journaux"
 fi
 echo "✅ aucun plantage, panique ni ANR"
