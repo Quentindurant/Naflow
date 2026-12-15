@@ -207,3 +207,48 @@ fn demande_de_permission_depuis_le_javascript() {
     h.tap_text("Mauvaise demande");
     assert!(h.has_text("permission « telepathie » inconnue"));
 }
+
+/// Presse-papiers (B-073) : lecture et écriture asynchrones, avec le téléphone simulé.
+const PRESSE_PAPIERS: &str = r#"
+const texte = __naflow.cell(JSON.stringify("rien"));
+const montrer = (json) => {
+  const r = JSON.parse(json);
+  __naflow.set(texte, JSON.stringify(r.error ?? `Presse-papiers : ${r.ok}`));
+};
+globalThis.__naflow_dispatch = (id, json) => {
+  if (id === 1) __naflow.nativeAsync("clipboard.getString", "null", 7);
+  if (id === 2) __naflow.nativeAsync("clipboard.setString", JSON.stringify("copié par l'app"), 8);
+  if (id === 3) __naflow.nativeAsync("clipboard.setString", "42", 7);
+  if (id === 7) montrer(json);
+  if (id === 8) __naflow.set(texte, JSON.stringify("copié"));
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: { $cell: texte } } },
+  { k: "button", p: { content: "Coller", onClick: { $cb: 1 } } },
+  { k: "button", p: { content: "Copier", onClick: { $cb: 2 } } },
+  { k: "button", p: { content: "Copier un nombre", onClick: { $cb: 3 } } },
+] });
+"#;
+
+#[test]
+fn presse_papiers_depuis_le_javascript() {
+    use naflow::modules::mock::MockBackend;
+    let telephone = MockBackend::new();
+    telephone.set_clipboard(Some("venu d'ailleurs"));
+    let _garde = telephone.install();
+
+    let mut h = ecran(PRESSE_PAPIERS);
+    h.tap_text("Coller");
+    assert!(h.has_text("Presse-papiers : venu d'ailleurs"));
+    h.tap_text("Copier");
+    assert!(h.has_text("copié"));
+    assert_eq!(telephone.clipboard().as_deref(), Some("copié par l'app"));
+    h.tap_text("Coller");
+    assert!(h.has_text("Presse-papiers : copié par l'app"));
+    h.tap_text("Copier un nombre");
+    assert!(h.has_text("clipboard.setString attend du texte"));
+
+    telephone.set_clipboard(None);
+    h.tap_text("Coller");
+    assert!(h.has_text("Presse-papiers : null"), "un presse-papiers vide donne null");
+}

@@ -29,10 +29,11 @@
 //! ```
 //!
 //! Ce socle ne contient **aucun code `unsafe`** : Android passe par les propriétés système,
-//! iOS par Foundation (bindings `objc2` sûrs).
+//! iOS par Foundation et UIKit (bindings `objc2` sûrs).
 #![forbid(unsafe_code)]
 
 pub mod application;
+pub mod clipboard;
 pub mod device;
 pub mod mock;
 pub mod permissions;
@@ -169,6 +170,17 @@ pub trait Backend: Send + Sync {
     fn request_permission(&self, permission: Permission, done: permissions::Callback) {
         let _ = permission;
         done(Err(Error::unsupported("permissions")));
+    }
+
+    /// Texte du presse-papiers (`None` s'il est vide ou sans texte).
+    fn clipboard_get(&self) -> Result<Option<String>> {
+        Err(Error::unsupported("presse-papiers"))
+    }
+
+    /// Écrit du texte dans le presse-papiers.
+    fn clipboard_set(&self, text: &str) -> Result<()> {
+        let _ = text;
+        Err(Error::unsupported("presse-papiers"))
     }
 }
 

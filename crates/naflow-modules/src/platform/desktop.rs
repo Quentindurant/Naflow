@@ -3,6 +3,12 @@
 //! Un programme de bureau n'a pas de permissions à demander à l'exécution : elles sont
 //! considérées comme accordées (sauf sur macOS, où le système en demande certaines ; à
 //! brancher avec les modules concernés).
+//!
+//! Le presse-papiers est propre au programme (pas celui du système) : assez pour développer
+//! et tester une app sans dépendance de plus ; il sera relié au système si le besoin s'en fait
+//! sentir.
+
+use std::sync::{Mutex, PoisonError};
 
 use crate::application::{build_info, AppInfo};
 #[cfg(not(target_os = "macos"))]
@@ -38,7 +44,19 @@ impl Backend for DesktopBackend {
     fn request_permission(&self, _permission: Permission, done: Callback) {
         done(Ok(PermissionStatus::Granted));
     }
+
+    fn clipboard_get(&self) -> crate::Result<Option<String>> {
+        Ok(CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner).clone())
+    }
+
+    fn clipboard_set(&self, text: &str) -> crate::Result<()> {
+        *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(text.to_string());
+        Ok(())
+    }
 }
+
+/// Presse-papiers du programme, partagé par tous ses threads.
+static CLIPBOARD: Mutex<Option<String>> = Mutex::new(None);
 
 /// Version de la distribution, fabricant et modèle de la machine.
 #[cfg(target_os = "linux")]

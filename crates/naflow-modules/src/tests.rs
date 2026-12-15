@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::mock::MockBackend;
 use crate::{
-    application, backend, device, permissions, set_thread_backend, AppInfo, DeviceInfo, Error, Permission,
-    PermissionStatus, Platform,
+    application, backend, clipboard, device, native_backend, permissions, set_thread_backend, AppInfo, DeviceInfo,
+    Error, Permission, PermissionStatus, Platform,
 };
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
@@ -234,4 +234,48 @@ fn resume_lisible_d_une_fiche() {
     let complete = AppInfo::new().with_id("x.y").or(AppInfo::new().with_commit("abc").with_build_date("2026-01-01"));
     assert_eq!(complete.commit.as_deref(), Some("abc"));
     assert_eq!(complete.build_date.as_deref(), Some("2026-01-01"));
+}
+
+#[test]
+fn presse_papiers_simule() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    assert_eq!(clipboard::get_string(), Ok(None), "vide au départ");
+
+    simule.set_clipboard(Some("copié dans une autre app"));
+    assert_eq!(clipboard::get_string().unwrap().as_deref(), Some("copié dans une autre app"));
+
+    clipboard::set_string("Bonjour 👋").unwrap();
+    assert_eq!(simule.clipboard().as_deref(), Some("Bonjour 👋"), "le test voit ce que l'app a copié");
+    assert_eq!(clipboard::get_string().unwrap().as_deref(), Some("Bonjour 👋"));
+}
+
+#[test]
+fn presse_papiers_du_bureau() {
+    let _garde = set_thread_backend(native_backend());
+    clipboard::set_string("depuis le bureau").unwrap();
+    assert_eq!(clipboard::get_string().unwrap().as_deref(), Some("depuis le bureau"));
+}
+
+/// Un backend qui ne sait rien faire de plus que le minimum.
+struct Minimal;
+
+impl crate::Backend for Minimal {
+    fn name(&self) -> &str {
+        "minimal"
+    }
+    fn device(&self) -> DeviceInfo {
+        DeviceInfo::new(Platform::Ios)
+    }
+    fn application(&self) -> AppInfo {
+        AppInfo::new()
+    }
+}
+
+#[test]
+fn presse_papiers_absent_de_la_plateforme() {
+    let _garde = set_thread_backend(Arc::new(Minimal));
+    let attendu = Err(Error::Unsupported { feature: "presse-papiers", platform: Platform::current() });
+    assert_eq!(clipboard::get_string(), attendu);
+    assert_eq!(clipboard::set_string("x"), attendu.map(|_: Option<String>| ()));
 }

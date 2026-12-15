@@ -125,6 +125,46 @@ fn demande_de_permission_depuis_typescript() {
     assert!(h.has_text("Erreur : permission « telepathie » inconnue"), "la promesse est rejetée");
 }
 
+/// Presse-papiers (B-073) en TypeScript : promesses de `clipboard`.
+const PRESSE_PAPIERS_TSX: &str = r#"
+import { Button, Col, Text, clipboard, mount, signal } from "@naflow/ui";
+
+mount(() => {
+  const etat = signal("rien");
+  const coller = async () => etat.set(`Collé : ${(await clipboard.getString()) ?? "(vide)"}`);
+  const copier = async () => {
+    await clipboard.setString("Bonjour depuis TypeScript");
+    etat.set("Copié");
+  };
+  return (
+    <Col>
+      <Text>{() => etat.get()}</Text>
+      <Button onClick={coller}>Coller</Button>
+      <Button onClick={copier}>Copier</Button>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn presse_papiers_depuis_typescript() {
+    use naflow::modules::mock::MockBackend;
+    let js = compile("presse-papiers", PRESSE_PAPIERS_TSX);
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    h.tap_text("Coller");
+    assert!(h.has_text("Collé : (vide)"));
+    h.tap_text("Copier");
+    assert!(h.has_text("Copié"));
+    assert_eq!(telephone.clipboard().as_deref(), Some("Bonjour depuis TypeScript"));
+    telephone.set_clipboard(Some("venu d'une autre app"));
+    h.tap_text("Coller");
+    assert!(h.has_text("Collé : venu d'une autre app"));
+}
+
 #[test]
 #[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
 fn modules_natifs_depuis_typescript() {

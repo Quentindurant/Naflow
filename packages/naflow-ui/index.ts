@@ -553,3 +553,19 @@ export const permissions = {
   request: (permission: Permission): Promise<PermissionStatus> =>
     nativeAsync<PermissionStatus>("permissions.request", permission),
 };
+
+/**
+ * Module `clipboard` (comme `expo-clipboard` et `navigator.clipboard`) : texte du
+ * presse-papiers. `getString` donne `null` s'il est vide.
+ *
+ * ```ts
+ * await clipboard.setString(codePromo);
+ * const colle = await clipboard.getString();
+ * ```
+ *
+ * Disponible sur le bureau et avec le téléphone simulé ; Android et iOS arrivent (B-073).
+ */
+export const clipboard = {
+  getString: (): Promise<string | null> => nativeAsync<string | null>("clipboard.getString"),
+  setString: (text: string): Promise<void> => nativeAsync<void>("clipboard.setString", text),
+};
