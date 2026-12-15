@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-15 (4) — CI de main rouge : plantage d'uiautomator pris pour celui de l'app
+- Départ : job « Coque web sur émulateur » rouge sur `main` (commit de journal seul, après
+  #29 qui était vert). Tous les essais fonctionnels passaient. Seul échouait le contrôle
+  final « ni plantage ni ANR ».
+- Cause : `FATAL EXCEPTION: UiAutomation` dans le processus `app_process` de l'utilisateur
+  shell (uid 2000), c'est-à-dire `uiautomator dump` du script, qui plante parfois en se
+  fermant (`Bad file descriptor`). Les deux scripts d'émulateur cherchaient
+  `FATAL EXCEPTION` partout sur l'appareil.
+- Fait : ne compter que les plantages de l'app. En Java, `Process: <paquet>, PID` suit
+  `FATAL EXCEPTION`. En natif, la pierre tombale contient `>>> <paquet> <<<` : ce cas
+  n'était pas détecté avant, le contrôle est donc plus strict de ce côté. L'ANR et la
+  panique Rust restent détectés.
+- Vérifié : le logcat réel de l'échec ne déclenche plus le contrôle ; un plantage Java et un
+  plantage natif simulés de l'app le déclenchent ; `bash -n`.
+- PR : #PR
+
 ## 2026-12-15 (3) — Presse-papiers en Rust et en TypeScript (B-073a)
 - Élément : B-073 (premier élément débloqué de « Maintenant » ; sert aussi la priorité n° 2).
 - Départ : CI de `main` verte (12 jobs), aucune PR ouverte, PRIORITES inchangées.

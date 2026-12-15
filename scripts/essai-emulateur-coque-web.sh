@@ -141,7 +141,11 @@ attendre "$ACCUEIL"
 echo "✅ arrière-plan puis retour : même processus, page conservée"
 
 adb logcat -d > "$SORTIE/logcat.txt"
-if grep -E "FATAL EXCEPTION|ANR in $PAQUET" "$SORTIE/logcat.txt"; then
+# Plantages de l'app seulement : un plantage Java écrit « Process: <paquet> » juste après
+# « FATAL EXCEPTION », un plantage natif « >>> <paquet> <<< » dans la pierre tombale. Les
+# outils de l'essai (uiautomator, processus du shell) plantent parfois en se fermant : ce
+# n'est pas l'app (vu le 2026-12-15 : « FATAL EXCEPTION: UiAutomation », uid 2000).
+if grep -E "Process: $PAQUET, PID|>>> $PAQUET <<<|ANR in $PAQUET" "$SORTIE/logcat.txt"; then
   echec "plantage ou ANR dans les journaux"
 fi
 if grep -F "coque web :" "$SORTIE/logcat.txt"; then
