@@ -21,7 +21,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Fait : un verrou dans `crates/naflow-js/tests/typescript.rs` sérialise les
   compilations. Aucun test retiré.
 - Vérifié : 3 exécutions à cache vide avec le verrou, aucune erreur ; fmt, clippy.
-- PR : #28.
+- Résultat : 12 jobs verts, `main` de nouveau vert.
+- PR : #28, fusionnée.
 - Prochain passage : B-006b (zone sûre iOS) ou B-073.
 
 ## 2026-12-15 — Demande de permission depuis TypeScript (B-100b) et promesses
