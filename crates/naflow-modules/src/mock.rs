@@ -30,6 +30,7 @@ struct State {
     permissions: HashMap<Permission, PermissionStatus>,
     answers: HashMap<Permission, PermissionStatus>,
     requests: Vec<Permission>,
+    clipboard: Option<String>,
 }
 
 impl Default for MockBackend {
@@ -57,6 +58,7 @@ impl MockBackend {
                 permissions: HashMap::new(),
                 answers: HashMap::new(),
                 requests: Vec::new(),
+                clipboard: None,
             })),
         }
     }
@@ -91,6 +93,17 @@ impl MockBackend {
     /// Les permissions pour lesquelles une fenêtre de demande s'est affichée, dans l'ordre.
     pub fn requests(&self) -> Vec<Permission> {
         self.state().requests.clone()
+    }
+
+    /// Met du texte dans le presse-papiers simulé (`None` : le vide), comme si
+    /// l'utilisateur l'avait copié depuis une autre app.
+    pub fn set_clipboard(&self, text: Option<&str>) {
+        self.state().clipboard = text.map(str::to_string);
+    }
+
+    /// Le contenu actuel du presse-papiers simulé.
+    pub fn clipboard(&self) -> Option<String> {
+        self.state().clipboard.clone()
     }
 
     /// Installe ce téléphone simulé pour le thread courant, jusqu'à la destruction du garde.
@@ -133,5 +146,14 @@ impl Backend for MockBackend {
         };
         // Verrou relâché : le rappel peut rappeler le backend sans interblocage.
         done(Ok(status));
+    }
+
+    fn clipboard_get(&self) -> Result<Option<String>> {
+        Ok(self.state().clipboard.clone())
+    }
+
+    fn clipboard_set(&self, text: &str) -> Result<()> {
+        self.state().clipboard = Some(text.to_string());
+        Ok(())
     }
 }

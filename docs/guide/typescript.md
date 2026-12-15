@@ -112,6 +112,7 @@ if (permissions.status("camera") !== "granted") {
 | `device` | `info()` : plateforme, version du système, niveau d'API Android, fabricant, modèle, architecture, émulateur, nom lisible |
 | `application` | `info()` : identifiant, nom, version, build, commit et date du build |
 | `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` ; `request(permission)` : affiche la demande du système si besoin, promesse tenue avec la réponse |
+| `clipboard` | `getString()` : promesse du texte du presse-papiers (`null` s'il est vide) ; `setString(texte)` : promesse tenue une fois le texte copié. Bureau et téléphone simulé pour l'instant ; Android et iOS à venir |
 
 ```tsx
 <Button onClick={async () => {
@@ -122,7 +123,7 @@ if (permissions.status("camera") !== "granted") {
 `async`/`await` et les promesses fonctionnent partout (démarrage, gestionnaires de tap).
 Une promesse rejetée sans `catch` est signalée dans les journaux.
 
-Les autres appels sont synchrones. Une erreur, par exemple une fonctionnalité absente sur la
+`clipboard` est asynchrone comme `navigator.clipboard` du web. Les autres appels sont synchrones. Une erreur, par exemple une fonctionnalité absente sur la
 plateforme ou une permission inconnue, lève une exception avec un message en français.
 Dans les tests, le téléphone simulé (`naflow::modules::mock::MockBackend`) répond aussi au
 TypeScript.

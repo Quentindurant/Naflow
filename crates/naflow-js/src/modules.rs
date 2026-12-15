@@ -1,4 +1,5 @@
-//! Modules natifs depuis TypeScript (B-100) : `device`, `application` et `permissions` de
+//! Modules natifs depuis TypeScript (B-100) : `device`, `application`, `permissions` et
+//! `clipboard` de
 //! `@naflow/ui` appellent `__naflow.native(nom, argument)`, qui passe par `naflow-modules`
 //! (le même code que pour une app en Rust, et le même téléphone simulé dans les tests).
 //!
@@ -6,7 +7,7 @@
 //! lève alors une exception). Les noms des champs suivent les conventions JavaScript
 //! (`osVersion`, `buildDate`…).
 
-use naflow::modules::{application, device, permissions, Permission, PermissionStatus, Platform};
+use naflow::modules::{application, clipboard, device, permissions, Permission, PermissionStatus, Platform};
 use serde_json::{json, Value};
 
 /// Identifiant stable d'une plateforme, côté JavaScript.
@@ -104,6 +105,14 @@ pub(crate) fn native_async(name: &str, arg_json: &str, callback: u32) {
                 answer(result.map(|s| json!(status_id(s))).map_err(|e| e.to_string()))
             });
         }
+        // Réponse immédiate aujourd'hui ; asynchrone côté JavaScript (comme
+        // `navigator.clipboard` et `expo-clipboard`) pour que les backends natifs puissent
+        // attendre le système sans changer l'API.
+        "clipboard.getString" => answer(clipboard::get_string().map(|t| json!(t)).map_err(|e| e.to_string())),
+        "clipboard.setString" => match arg.as_str() {
+            Some(text) => answer(clipboard::set_string(text).map(|()| Value::Null).map_err(|e| e.to_string())),
+            None => answer(Err("clipboard.setString attend du texte".into())),
+        },
         _ => answer(Err(format!("module natif « {name} » inconnu"))),
     }
 }

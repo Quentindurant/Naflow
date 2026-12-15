@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Presse-papiers** (B-073a) : `naflow::modules::clipboard::{get_string, set_string}`
+  en Rust, `await clipboard.getString()` / `clipboard.setString(texte)` en TypeScript
+  (`@naflow/ui`). Le téléphone simulé a son presse-papiers (`set_clipboard`, `clipboard`).
+  Sur le bureau, le presse-papiers est propre au programme. **Android et iOS ne sont pas
+  encore branchés** : l'appel y renvoie « pas disponible ».
 - **Demande de permission depuis TypeScript** (B-100b) : `await permissions.request("camera")`
   dans `@naflow/ui` affiche la demande du système et donne la réponse. Une erreur rejette la
   promesse. Le pont est `__naflow.nativeAsync`, qui répond par un rappel sur le thread de

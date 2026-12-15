@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-15 (3) — Presse-papiers en Rust et en TypeScript (B-073a)
+- Élément : B-073 (premier élément débloqué de « Maintenant » ; sert aussi la priorité n° 2).
+- Départ : CI de `main` verte (12 jobs), aucune PR ouverte, PRIORITES inchangées.
+- Fait : module `clipboard` (`get_string`, `set_string`) dans `naflow-modules`, avec le
+  presse-papiers du téléphone simulé (`set_clipboard`, `clipboard`) et un presse-papiers
+  propre au programme sur le bureau ; `clipboard.getString()` / `setString()` dans
+  `@naflow/ui`, asynchrones (comme `navigator.clipboard`).
+- Pas fait, et pourquoi : Android (`ClipboardManager` passe par JNI) et iOS (les
+  liaisons `UIPasteboard` d'`objc2` sont `unsafe`). Toutes les crates sauf
+  `naflow-web-android` interdisent `unsafe` (ADR 0011) : l'étendre demande de mettre l'ADR
+  à jour, donc un passage à part (B-073b). Ces plateformes renvoient « pas disponible ».
+- Vérifié : 3 tests du module, 1 du pont, 1 TSX compilé par esbuild ; `tsc` ; tests
+  complets, fmt, clippy ; `naflow-modules` compile pour iOS et Android.
+- PR : #PR
+- Prochain passage : B-073b (ADR 0011 étendu + presse-papiers Android), ou B-006b.
+
 ## 2026-12-15 (2) — CI de main rouge : tests TypeScript en concurrence sur npx
 - Départ : job « Tests » rouge sur `main` (après #27). Les 3 tests TypeScript lancent
   chacun `npx --yes esbuild` en parallèle ; sur un cache npx vide, les installations se
