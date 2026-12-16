@@ -27,7 +27,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié en local : APK x86_64 construit ; clippy `-D warnings` pour la cible Android ;
   `cargo deny check` ; 3 tests de l'app d'essai ; tests complets, fmt, clippy. Pas
   d'émulateur ici (pas de KVM) : l'essai sur Android est fait par la CI.
-- PR : #31
+- Résultat : 12 jobs verts du premier coup ; sur l'émulateur Android 14, `essai modules : presse-papiers ok` (écriture puis relecture par JNI, accents et émoji compris).
+- PR : #31, fusionnée.
+- Prochain passage : `haptics` (vibreur Android par JNI dans `naflow-android`, sans nouveau bloc `unsafe`), ou B-073c (iOS) / B-006b.
 
 ## 2026-12-15 (4) — CI de main rouge : plantage d'uiautomator pris pour celui de l'app
 - Départ : job « Coque web sur émulateur » rouge sur `main` (commit de journal seul, après
