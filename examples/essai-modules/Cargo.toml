@@ -16,6 +16,10 @@ crate-type = ["cdylib", "rlib"]
 naflow.workspace = true
 log.workspace = true
 
+# Pour dire dans les journaux ce que l'appareil permet d'essayer (vibreur présent ou non).
+[target.'cfg(target_os = "android")'.dependencies]
+naflow-android.workspace = true
+
 # --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
 [package.metadata.android]
 apk_name = "naflow-essai-modules"

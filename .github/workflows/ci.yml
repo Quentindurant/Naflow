@@ -279,6 +279,7 @@ jobs:
           journal="$RUNNER_TEMP/essai/modules/logcat.txt"
           grep -F "essai modules : terminé" "$journal"
           grep -F "essai modules : presse-papiers ok" "$journal"
+          grep -F "essai modules : vibreur présent :" "$journal"
           grep -F "essai modules : haptique ok" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1

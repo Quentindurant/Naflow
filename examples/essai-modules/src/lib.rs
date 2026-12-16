@@ -44,6 +44,13 @@ fn presse_papiers() -> Result<(), String> {
 /// Joue chaque sorte de retour haptique : sur Android, vérifie les appels JNI et la
 /// permission `VIBRATE` du manifeste (sans elle, le système lève une `SecurityException`).
 fn retour_haptique() -> Result<(), String> {
+    // Sans vibreur (émulateur), `vibrate` n'est pas appelé : seuls le service, `hasVibrator`
+    // et `VibrationEffect.createWaveform` (qui vérifie les motifs) sont exercés.
+    #[cfg(target_os = "android")]
+    match naflow_android::has_vibrator() {
+        Ok(oui) => log::info!("essai modules : vibreur présent : {oui}"),
+        Err(e) => return Err(format!("vibreur : {e}")),
+    }
     haptics::selection().map_err(|e| format!("sélection : {e}"))?;
     for style in [Impact::Light, Impact::Medium, Impact::Heavy] {
         haptics::impact(style).map_err(|e| format!("choc {style:?} : {e}"))?;
