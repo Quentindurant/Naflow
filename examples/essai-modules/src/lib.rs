@@ -44,8 +44,9 @@ fn presse_papiers() -> Result<(), String> {
 /// Joue chaque sorte de retour haptique : sur Android, vérifie les appels JNI et la
 /// permission `VIBRATE` du manifeste (sans elle, le système lève une `SecurityException`).
 fn retour_haptique() -> Result<(), String> {
-    // Sans vibreur (émulateur), `vibrate` n'est pas appelé : seuls le service, `hasVibrator`
-    // et `VibrationEffect.createWaveform` (qui vérifie les motifs) sont exercés.
+    // Sans vibreur, `vibrate` n'est pas appelé (seuls le service et
+    // `VibrationEffect.createWaveform`, qui vérifie les motifs, sont exercés) : on journalise
+    // donc ce que l'appareil permet d'essayer. L'émulateur de la CI déclare un vibreur.
     #[cfg(target_os = "android")]
     match naflow_android::has_vibrator() {
         Ok(oui) => log::info!("essai modules : vibreur présent : {oui}"),
