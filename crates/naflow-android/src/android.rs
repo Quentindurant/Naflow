@@ -137,29 +137,38 @@ pub fn clipboard_set(text: &str) -> Result<(), Error> {
     })
 }
 
+/// Le service `Vibrator` (`null` s'il n'existe pas).
+fn vibrator<'local>(env: &mut Env<'local>, context: &JObject<'_>) -> Result<JObject<'local>, JniError> {
+    let name = env.new_string("vibrator")?;
+    env.call_method(
+        context,
+        jni_str!("getSystemService"),
+        jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+        &[JValue::Object(&name)],
+    )?
+    .l()
+}
+
+/// `true` si l'appareil a un vibreur.
+pub fn has_vibrator() -> Result<bool, Error> {
+    with_application(|env, context| {
+        let vibrator = vibrator(env, context)?;
+        if vibrator.is_null() {
+            return Ok(false);
+        }
+        env.call_method(&vibrator, jni_str!("hasVibrator"), jni_sig!("()Z"), &[])?.z()
+    })
+}
+
 /// Fait vibrer selon un motif : `timings` en millisecondes (en commençant par une pause),
 /// `amplitudes` de 0 à 255 pour chaque segment (`VibrationEffect.createWaveform`, API 26).
-/// Sans vibreur, ne fait rien. Demande la permission `VIBRATE` dans le manifeste.
+/// Sans vibreur, ne fait rien ; le motif est quand même vérifié par Android (un motif
+/// invalide est une erreur partout). Demande la permission `VIBRATE` dans le manifeste.
 pub fn vibrate(timings: &[i64], amplitudes: &[i32]) -> Result<(), Error> {
     if timings.len() != amplitudes.len() || timings.is_empty() {
         return Err(Error("motif de vibration invalide : durées et amplitudes de longueurs différentes".into()));
     }
     with_application(|env, context| {
-        let name = env.new_string("vibrator")?;
-        let vibrator = env
-            .call_method(
-                context,
-                jni_str!("getSystemService"),
-                jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
-                &[JValue::Object(&name)],
-            )?
-            .l()?;
-        if vibrator.is_null() {
-            return Ok(());
-        }
-        if !env.call_method(&vibrator, jni_str!("hasVibrator"), jni_sig!("()Z"), &[])?.z()? {
-            return Ok(());
-        }
         let java_timings = env.new_long_array(timings.len())?;
         java_timings.set_region(env, 0, timings)?;
         let java_amplitudes = env.new_int_array(amplitudes.len())?;
@@ -172,6 +181,10 @@ pub fn vibrate(timings: &[i64], amplitudes: &[i32]) -> Result<(), Error> {
                 &[JValue::Object(&java_timings), JValue::Object(&java_amplitudes), JValue::Int(-1)],
             )?
             .l()?;
+        let vibrator = vibrator(env, context)?;
+        if vibrator.is_null() || !env.call_method(&vibrator, jni_str!("hasVibrator"), jni_sig!("()Z"), &[])?.z()? {
+            return Ok(());
+        }
         env.call_method(
             &vibrator,
             jni_str!("vibrate"),

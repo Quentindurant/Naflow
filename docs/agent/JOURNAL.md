@@ -22,6 +22,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - `haptics` dans `@naflow/ui`.
   - L'app d'essai déclare `[modules] haptics = true` (permission `VIBRATE`) et joue les
     7 retours sur l'émulateur de la CI.
+- Correction après la première CI : l'émulateur n'a pas de vibreur, et le code sortait
+  avant `createWaveform` ; « haptique ok » affirmait donc plus que ce qui était vérifié.
+  Désormais l'effet est créé (et donc validé par Android) avant le test du vibreur. L'app
+  journalise `vibreur présent :`, et verification.md dit que `vibrate` n'est pas exercé.
 - Vérifié en local : 4 tests du module, 1 test du pont, 1 test TSX (esbuild) ; `tsc` ;
   clippy `-D warnings` pour Android et le workspace ; tests complets.
 - PR : #32

@@ -14,7 +14,8 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   `selection`) et `haptics` dans `@naflow/ui`, comme `expo-haptics`. Sur Android, il
   passe par `Vibrator` et `VibrationEffect` (JNI dans `naflow-android`, sans nouveau bloc
   `unsafe`), avec la permission `VIBRATE` ajoutée par `[modules] haptics = true`. Sur le
-  bureau, sans effet. Vérifié sur l'émulateur de la CI ; iOS à venir.
+  bureau, sans effet. Sur l'émulateur de la CI (sans vibreur), les motifs sont validés par
+  Android ; la vibration elle-même reste à vérifier sur un téléphone. iOS à venir.
 - **Presse-papiers sur Android** (B-073b) : `clipboard` (Rust et TypeScript) passe par le
   `ClipboardManager` d'Android. Le JNI des modules est confiné dans une nouvelle crate,
   `naflow-android`, avec un seul bloc `unsafe` justifié (amendement de l'ADR 0011) ;
