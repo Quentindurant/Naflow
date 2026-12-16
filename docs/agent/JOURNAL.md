@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-16 — Presse-papiers sur Android par JNI (B-073b), ADR 0011 amendé
+- Élément : B-073b (suite directe de B-073a ; priorités n° 2 et 6).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Décision (ADR 0011 amendé) : le JNI des modules est confiné dans une nouvelle crate,
+  `naflow-android` (`deny(unsafe_code)`, **un seul** bloc `unsafe` : l'emprunt de la
+  référence globale de l'`Application` qu'`android-activity` publie dans `ndk_context`).
+  `naflow-modules` garde `forbid(unsafe_code)`. Aucune nouvelle dépendance.
+- Fait : `clipboard_get` / `clipboard_set` (`ClipboardManager`, `ClipData`) ; backend
+  Android de `naflow-modules` branché ; app d'essai `examples/essai-modules`, qui écrit
+  puis relit le presse-papiers 3 s après le démarrage (lecture réservée à l'app qui a le
+  focus depuis Android 10) ; nouvelle étape du job CI sur émulateur ; SECURITY.md,
+  architecture, guides, verification.md, CHANGELOG.
+- Vérifié en local : APK x86_64 construit ; clippy `-D warnings` pour la cible Android ;
+  `cargo deny check` ; 3 tests de l'app d'essai ; tests complets, fmt, clippy. Pas
+  d'émulateur ici (pas de KVM) : l'essai sur Android est fait par la CI.
+- PR : #PR
+
 ## 2026-12-15 (4) — CI de main rouge : plantage d'uiautomator pris pour celui de l'app
 - Départ : job « Coque web sur émulateur » rouge sur `main` (commit de journal seul, après
   #29 qui était vert). Tous les essais fonctionnels passaient. Seul échouait le contrôle

@@ -1,0 +1,105 @@
+//! App d'essai des modules natifs sur un vrai téléphone (ou l'émulateur de la CI).
+//!
+//! Peu après le démarrage, chaque module est essayé ; une ligne par essai est écrite dans
+//! les journaux, préfixée par `essai modules :` (`ok` ou `ÉCHEC`), puis
+//! `essai modules : terminé`. La CI vérifie ces lignes dans logcat
+//! (`scripts/essai-emulateur-retour-natif.sh` puis `grep`).
+//!
+//! Les essais attendent que la fenêtre soit affichée : depuis Android 10, seule l'app qui a
+//! le focus peut lire le presse-papiers.
+
+use naflow::modules::clipboard;
+use naflow::prelude::*;
+
+/// Résultat d'un essai : nom et erreur éventuelle.
+pub struct Essai {
+    /// Nom de l'essai, par exemple `presse-papiers`.
+    pub nom: &'static str,
+    /// `None` si l'essai a réussi.
+    pub erreur: Option<String>,
+}
+
+impl Essai {
+    /// La ligne écrite à l'écran et dans les journaux.
+    pub fn ligne(&self) -> String {
+        match &self.erreur {
+            None => format!("essai modules : {} ok", self.nom),
+            Some(e) => format!("essai modules : {} ÉCHEC : {e}", self.nom),
+        }
+    }
+}
+
+/// Écrit dans le presse-papiers puis relit : le texte doit revenir identique (accents et
+/// émoji compris, pour vérifier l'encodage entre Java et Rust).
+fn presse_papiers() -> Result<(), String> {
+    let texte = "Naflow 🎉 essai du presse-papiers, é à ç";
+    clipboard::set_string(texte).map_err(|e| format!("écriture : {e}"))?;
+    match clipboard::get_string().map_err(|e| format!("lecture : {e}"))? {
+        Some(lu) if lu == texte => Ok(()),
+        autre => Err(format!("relu {autre:?} au lieu de {texte:?}")),
+    }
+}
+
+/// Lance tous les essais et les journalise.
+pub fn essais() -> Vec<Essai> {
+    let essais = vec![Essai { nom: "presse-papiers", erreur: presse_papiers().err() }];
+    for essai in &essais {
+        match essai.erreur {
+            None => log::info!("{}", essai.ligne()),
+            Some(_) => log::error!("{}", essai.ligne()),
+        }
+    }
+    essais
+}
+
+/// Délai avant les essais, le temps que la fenêtre soit affichée et ait le focus.
+const DELAI: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// L'écran ; les essais tournent sur un fil à part, après [`DELAI`], et leurs résultats
+/// vont dans les journaux.
+pub fn app() -> impl View {
+    std::thread::spawn(|| {
+        std::thread::sleep(DELAI);
+        essais();
+        log::info!("essai modules : terminé");
+    });
+    safe_area(
+        col((
+            text("Essai des modules natifs").font_size(22.0).weight(FontWeight::Bold),
+            text("Résultats dans les journaux : lignes « essai modules : »."),
+        ))
+        .gap(8.0)
+        .padding(16.0),
+    )
+}
+
+naflow::main!(app, "Naflow Essai modules");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use naflow::modules::mock::MockBackend;
+
+    #[test]
+    fn essais_reussis_avec_le_telephone_simule() {
+        let telephone = MockBackend::new();
+        let _garde = telephone.install();
+        for essai in essais() {
+            assert_eq!(essai.erreur, None, "{}", essai.ligne());
+        }
+        assert!(telephone.clipboard().unwrap().contains("🎉"));
+    }
+
+    #[test]
+    fn essais_reussis_sur_le_bureau() {
+        for essai in essais() {
+            assert_eq!(essai.erreur, None, "{}", essai.ligne());
+        }
+    }
+
+    #[test]
+    fn un_echec_est_lisible() {
+        let essai = Essai { nom: "presse-papiers", erreur: Some("lecture : refusée".into()) };
+        assert_eq!(essai.ligne(), "essai modules : presse-papiers ÉCHEC : lecture : refusée");
+    }
+}

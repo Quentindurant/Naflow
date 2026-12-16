@@ -1,0 +1,13 @@
+# App d'essai des modules natifs (B-073b) : chaque module est essayé au démarrage sur
+# l'appareil, et le résultat est écrit à l'écran et dans les journaux (« essai modules : »).
+# La CI la lance sur l'émulateur Android (job « Coque web sur émulateur »).
+
+[app]
+nom = "Naflow Essai modules"
+identifiant = "dev.naflow.essai.modules"
+version = "0.1.0"
+orientation = "auto"
+
+[android]
+sdk_min = 26
+sdk_cible = 34

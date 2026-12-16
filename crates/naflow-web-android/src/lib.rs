@@ -24,9 +24,9 @@
 //! chargée en mémoire (`InMemoryDexClassLoader`, Android 8+). Sa méthode native `decide`
 //! est implémentée ici.
 //!
-//! C'est la **seule crate de Naflow qui contient du code `unsafe`** : deux appels JNI,
-//! justifiés un par un (voir `src/android.rs`). Le reste du projet garde
-//! `#![forbid(unsafe_code)]`.
+//! C'est l'une des **deux crates de Naflow qui contiennent du code `unsafe`** (avec
+//! `naflow-android`, ADR 0011) : deux appels JNI, justifiés un par un (voir
+//! `src/android.rs`). Le reste du projet garde `#![forbid(unsafe_code)]`.
 #![deny(unsafe_code)]
 
 use naflow_web::Navigation;

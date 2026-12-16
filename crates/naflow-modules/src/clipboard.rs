@@ -13,7 +13,7 @@
 //!
 //! | Plateforme | Presse-papiers |
 //! |---|---|
-//! | Android | pas encore branché (`ClipboardManager` passe par JNI) : [`Error::Unsupported`](crate::Error::Unsupported) |
+//! | Android | `ClipboardManager` (JNI dans `naflow-android`) ; depuis Android 10, seule l'app qui a le focus peut lire |
 //! | iOS | pas encore branché (les liaisons `UIPasteboard` d'`objc2` sont `unsafe`) : [`Error::Unsupported`](crate::Error::Unsupported) |
 //! | bureau | presse-papiers **propre au programme**, pour le développement (pas celui du système) |
 

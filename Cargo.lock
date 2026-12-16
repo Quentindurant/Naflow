@@ -1223,6 +1223,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "naflow-android"
+version = "0.1.0"
+dependencies = [
+ "jni",
+ "ndk-context",
+]
+
+[[package]]
 name = "naflow-cli"
 version = "0.1.0"
 dependencies = [
@@ -1258,6 +1266,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "naflow-essai-modules"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "naflow",
+]
+
+[[package]]
 name = "naflow-js"
 version = "0.1.0"
 dependencies = [
@@ -1272,6 +1288,7 @@ name = "naflow-modules"
 version = "0.1.0"
 dependencies = [
  "android_system_properties",
+ "naflow-android",
  "naflow-config",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",

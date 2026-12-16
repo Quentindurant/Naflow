@@ -12,6 +12,8 @@ rust-version.workspace = true
 # Android : propriétés système (déjà présentes via wgpu), sans JNI ni code `unsafe` ici.
 [target.'cfg(target_os = "android")'.dependencies]
 android_system_properties = "0.1.7"
+# API Java (presse-papiers…) : tout le JNI est dans naflow-android, cette crate reste sans `unsafe`.
+naflow-android.workspace = true
 
 # iOS : Foundation (NSBundle, NSProcessInfo), déjà présent via wgpu/winit.
 [target.'cfg(target_os = "ios")'.dependencies]

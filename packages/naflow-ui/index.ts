@@ -563,7 +563,7 @@ export const permissions = {
  * const colle = await clipboard.getString();
  * ```
  *
- * Disponible sur le bureau et avec le téléphone simulé ; Android et iOS arrivent (B-073).
+ * Disponible sur Android, sur le bureau et avec le téléphone simulé ; iOS arrive (B-073).
  */
 export const clipboard = {
   getString: (): Promise<string | null> => nativeAsync<string | null>("clipboard.getString"),

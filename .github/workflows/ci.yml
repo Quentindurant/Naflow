@@ -268,6 +268,19 @@ jobs:
           if grep -F "naflow-js :" "$RUNNER_TEMP/essai/typescript/logcat.txt"; then
             echo "❌ erreur JavaScript sur l'appareil"; exit 1
           fi
+      # B-073b : les modules natifs appelés par JNI fonctionnent sur le vrai Android
+      # (presse-papiers : écriture puis relecture, accents et émoji compris).
+      - name: "Modules natifs sur l'appareil : presse-papiers par JNI"
+        run: |
+          naflow -C examples/essai-modules build android --architecture x86_64
+          scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-essai-modules.apk \
+            dev.naflow.essai.modules "$RUNNER_TEMP/essai/modules"
+          journal="$RUNNER_TEMP/essai/modules/logcat.txt"
+          grep -F "essai modules : terminé" "$journal"
+          grep -F "essai modules : presse-papiers ok" "$journal"
+          if grep -F "ÉCHEC" "$journal"; then
+            echo "❌ un module natif a échoué sur l'appareil"; exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

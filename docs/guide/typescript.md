@@ -112,7 +112,7 @@ if (permissions.status("camera") !== "granted") {
 | `device` | `info()` : plateforme, version du système, niveau d'API Android, fabricant, modèle, architecture, émulateur, nom lisible |
 | `application` | `info()` : identifiant, nom, version, build, commit et date du build |
 | `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` ; `request(permission)` : affiche la demande du système si besoin, promesse tenue avec la réponse |
-| `clipboard` | `getString()` : promesse du texte du presse-papiers (`null` s'il est vide) ; `setString(texte)` : promesse tenue une fois le texte copié. Bureau et téléphone simulé pour l'instant ; Android et iOS à venir |
+| `clipboard` | `getString()` : promesse du texte du presse-papiers (`null` s'il est vide) ; `setString(texte)` : promesse tenue une fois le texte copié. Android, bureau et téléphone simulé ; iOS à venir |
 
 ```tsx
 <Button onClick={async () => {

@@ -19,9 +19,10 @@ rétroportage sur les anciennes séries.
 
 ### Le code
 - **Pas d'`unsafe`** : `#![forbid(unsafe_code)]` dans toutes les crates de Naflow, sauf
-  `naflow-web-android` (pont JNI de la WebView, [ADR 0011](docs/adr/0011-coque-web-android-dex-embarque.md)) :
-  `deny(unsafe_code)` et **deux** blocs `unsafe` autorisés un par un, justifiés par un
-  commentaire `SAFETY`. Le reste du code non sûr est confiné aux dépendances éprouvées
+  deux, qui ont `deny(unsafe_code)` et des blocs `unsafe` autorisés un par un, chacun
+  justifié par un commentaire `SAFETY` ([ADR 0011](docs/adr/0011-coque-web-android-dex-embarque.md)) :
+  `naflow-web-android` (pont JNI de la WebView, **deux** blocs) et `naflow-android` (JNI
+  des modules natifs, **un** bloc : la référence de l'`Application`). Le reste du code non sûr est confiné aux dépendances éprouvées
   (wgpu, winit, ndk, jni).
 - **Coque web** (`naflow-web`, [RFC 0002](docs/rfc/0002-site-web-vers-app.md)) :
   - liste blanche de navigation : `javascript:`, `data:`, `file:`, `content:`, `intent:`
