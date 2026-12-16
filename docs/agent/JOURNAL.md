@@ -24,7 +24,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     7 retours sur l'émulateur de la CI.
 - Vérifié en local : 4 tests du module, 1 test du pont, 1 test TSX (esbuild) ; `tsc` ;
   clippy `-D warnings` pour Android et le workspace ; tests complets.
-- PR : #PR
+- PR : #32
 
 ## 2026-12-16 — Presse-papiers sur Android par JNI (B-073b), ADR 0011 amendé
 - Élément : B-073b (suite directe de B-073a ; priorités n° 2 et 6).
