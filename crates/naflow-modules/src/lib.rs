@@ -35,6 +35,7 @@
 pub mod application;
 pub mod clipboard;
 pub mod device;
+pub mod haptics;
 pub mod mock;
 pub mod permissions;
 
@@ -181,6 +182,12 @@ pub trait Backend: Send + Sync {
     fn clipboard_set(&self, text: &str) -> Result<()> {
         let _ = text;
         Err(Error::unsupported("presse-papiers"))
+    }
+
+    /// Joue un retour haptique ; un appareil sans vibreur l'ignore sans erreur.
+    fn haptic(&self, feedback: haptics::Feedback) -> Result<()> {
+        let _ = feedback;
+        Err(Error::unsupported("retour haptique"))
     }
 }
 

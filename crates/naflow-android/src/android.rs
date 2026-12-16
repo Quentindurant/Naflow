@@ -1,4 +1,4 @@
-//! JNI : contexte de l'application et presse-papiers.
+//! JNI : contexte de l'application, presse-papiers et vibreur.
 
 use std::fmt;
 
@@ -132,6 +132,51 @@ pub fn clipboard_set(text: &str) -> Result<(), Error> {
             jni_str!("setPrimaryClip"),
             jni_sig!("(Landroid/content/ClipData;)V"),
             &[JValue::Object(&clip)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Fait vibrer selon un motif : `timings` en millisecondes (en commençant par une pause),
+/// `amplitudes` de 0 à 255 pour chaque segment (`VibrationEffect.createWaveform`, API 26).
+/// Sans vibreur, ne fait rien. Demande la permission `VIBRATE` dans le manifeste.
+pub fn vibrate(timings: &[i64], amplitudes: &[i32]) -> Result<(), Error> {
+    if timings.len() != amplitudes.len() || timings.is_empty() {
+        return Err(Error("motif de vibration invalide : durées et amplitudes de longueurs différentes".into()));
+    }
+    with_application(|env, context| {
+        let name = env.new_string("vibrator")?;
+        let vibrator = env
+            .call_method(
+                context,
+                jni_str!("getSystemService"),
+                jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        if vibrator.is_null() {
+            return Ok(());
+        }
+        if !env.call_method(&vibrator, jni_str!("hasVibrator"), jni_sig!("()Z"), &[])?.z()? {
+            return Ok(());
+        }
+        let java_timings = env.new_long_array(timings.len())?;
+        java_timings.set_region(env, 0, timings)?;
+        let java_amplitudes = env.new_int_array(amplitudes.len())?;
+        java_amplitudes.set_region(env, 0, amplitudes)?;
+        let effect = env
+            .call_static_method(
+                jni_str!("android/os/VibrationEffect"),
+                jni_str!("createWaveform"),
+                jni_sig!("([J[II)Landroid/os/VibrationEffect;"),
+                &[JValue::Object(&java_timings), JValue::Object(&java_amplitudes), JValue::Int(-1)],
+            )?
+            .l()?;
+        env.call_method(
+            &vibrator,
+            jni_str!("vibrate"),
+            jni_sig!("(Landroid/os/VibrationEffect;)V"),
+            &[JValue::Object(&effect)],
         )?;
         Ok(())
     })

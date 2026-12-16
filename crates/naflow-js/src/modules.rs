@@ -1,5 +1,5 @@
-//! Modules natifs depuis TypeScript (B-100) : `device`, `application`, `permissions` et
-//! `clipboard` de
+//! Modules natifs depuis TypeScript (B-100) : `device`, `application`, `permissions`,
+//! `clipboard` et `haptics` de
 //! `@naflow/ui` appellent `__naflow.native(nom, argument)`, qui passe par `naflow-modules`
 //! (le même code que pour une app en Rust, et le même téléphone simulé dans les tests).
 //!
@@ -7,7 +7,8 @@
 //! lève alors une exception). Les noms des champs suivent les conventions JavaScript
 //! (`osVersion`, `buildDate`…).
 
-use naflow::modules::{application, clipboard, device, permissions, Permission, PermissionStatus, Platform};
+use naflow::modules::haptics::{Impact, Notification};
+use naflow::modules::{application, clipboard, device, haptics, permissions, Permission, PermissionStatus, Platform};
 use serde_json::{json, Value};
 
 /// Identifiant stable d'une plateforme, côté JavaScript.
@@ -77,6 +78,25 @@ fn call(name: &str, arg: &Value) -> Result<Value, String> {
             let permission = permission_from(name).ok_or_else(|| format!("permission « {name} » inconnue"))?;
             permissions::status(permission).map(|s| json!(status_id(s))).map_err(|e| e.to_string())
         }
+        "haptics.impact" => {
+            let style = match arg.as_str() {
+                None | Some("medium") => Impact::Medium,
+                Some("light") => Impact::Light,
+                Some("heavy") => Impact::Heavy,
+                Some(autre) => return Err(format!("choc « {autre} » inconnu (light, medium, heavy)")),
+            };
+            haptics::impact(style).map(|()| Value::Null).map_err(|e| e.to_string())
+        }
+        "haptics.notification" => {
+            let kind = match arg.as_str() {
+                None | Some("success") => Notification::Success,
+                Some("warning") => Notification::Warning,
+                Some("error") => Notification::Error,
+                Some(autre) => return Err(format!("notification « {autre} » inconnue (success, warning, error)")),
+            };
+            haptics::notification(kind).map(|()| Value::Null).map_err(|e| e.to_string())
+        }
+        "haptics.selection" => haptics::selection().map(|()| Value::Null).map_err(|e| e.to_string()),
         _ => Err(format!("module natif « {name} » inconnu")),
     }
 }

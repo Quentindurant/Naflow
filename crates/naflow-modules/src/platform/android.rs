@@ -48,4 +48,9 @@ impl Backend for AndroidBackend {
     fn clipboard_set(&self, text: &str) -> Result<()> {
         naflow_android::clipboard_set(text).map_err(|e| Error::Platform(e.to_string()))
     }
+
+    fn haptic(&self, feedback: crate::haptics::Feedback) -> Result<()> {
+        let (timings, amplitudes) = feedback.android_waveform();
+        naflow_android::vibrate(timings, amplitudes).map_err(|e| Error::Platform(e.to_string()))
+    }
 }

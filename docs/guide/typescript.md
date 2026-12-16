@@ -113,6 +113,7 @@ if (permissions.status("camera") !== "granted") {
 | `application` | `info()` : identifiant, nom, version, build, commit et date du build |
 | `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` ; `request(permission)` : affiche la demande du système si besoin, promesse tenue avec la réponse |
 | `clipboard` | `getString()` : promesse du texte du presse-papiers (`null` s'il est vide) ; `setString(texte)` : promesse tenue une fois le texte copié. Android, bureau et téléphone simulé ; iOS à venir |
+| `haptics` | `impact("light" \| "medium" \| "heavy")`, `notification("success" \| "warning" \| "error")`, `selection()` : vibration brève, ignorée sans vibreur. Android (ajoute `haptics = true` sous `[modules]`) et bureau ; iOS à venir |
 
 ```tsx
 <Button onClick={async () => {

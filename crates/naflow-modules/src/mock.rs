@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::haptics::Feedback;
 use crate::permissions::Callback;
 use crate::{AppInfo, Backend, BackendGuard, DeviceInfo, Permission, PermissionStatus, Platform, Result};
 
@@ -31,6 +32,7 @@ struct State {
     answers: HashMap<Permission, PermissionStatus>,
     requests: Vec<Permission>,
     clipboard: Option<String>,
+    haptics: Vec<Feedback>,
 }
 
 impl Default for MockBackend {
@@ -59,6 +61,7 @@ impl MockBackend {
                 answers: HashMap::new(),
                 requests: Vec::new(),
                 clipboard: None,
+                haptics: Vec::new(),
             })),
         }
     }
@@ -104,6 +107,11 @@ impl MockBackend {
     /// Le contenu actuel du presse-papiers simulé.
     pub fn clipboard(&self) -> Option<String> {
         self.state().clipboard.clone()
+    }
+
+    /// Les retours haptiques joués, dans l'ordre.
+    pub fn haptics(&self) -> Vec<Feedback> {
+        self.state().haptics.clone()
     }
 
     /// Installe ce téléphone simulé pour le thread courant, jusqu'à la destruction du garde.
@@ -154,6 +162,11 @@ impl Backend for MockBackend {
 
     fn clipboard_set(&self, text: &str) -> Result<()> {
         self.state().clipboard = Some(text.to_string());
+        Ok(())
+    }
+
+    fn haptic(&self, feedback: Feedback) -> Result<()> {
+        self.state().haptics.push(feedback);
         Ok(())
     }
 }
