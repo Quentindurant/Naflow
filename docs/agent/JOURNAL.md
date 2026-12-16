@@ -32,7 +32,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   verification.md le dit, et précise que le vibreur y est simulé.
 - Vérifié en local : 4 tests du module, 1 test du pont, 1 test TSX (esbuild) ; `tsc` ;
   clippy `-D warnings` pour Android et le workspace ; tests complets.
-- PR : #32
+- Résultat : 12 jobs verts. Sur l'émulateur Android 14 : `vibreur présent : true`, `haptique ok`, `presse-papiers ok`.
+- PR : #32, fusionnée.
+- Prochain passage : B-073e `linking` (ouvrir une URL dans le navigateur par JNI, lien de lancement), ou B-073c (iOS) / B-006b.
 
 ## 2026-12-16 — Presse-papiers sur Android par JNI (B-073b), ADR 0011 amendé
 - Élément : B-073b (suite directe de B-073a ; priorités n° 2 et 6).
