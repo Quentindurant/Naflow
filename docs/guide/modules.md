@@ -28,7 +28,7 @@ permissions::request(Permission::Camera, |reponse| {
 | `device` | `expo-device` | système, version, niveau d'API Android, fabricant, modèle, architecture, émulateur ou non | ✅ propriétés système | ✅ version, fabricant, simulateur ; modèle : simulateur seulement pour l'instant | ✅ (Linux : distribution, machine) |
 | `application` | `expo-application` | identifiant, nom affiché, version, build, **commit git et date du build** (gravés par `naflow build`) | identifiant (nom du processus) + version du `Cargo.toml` | ✅ `Info.plist` | version du `Cargo.toml` |
 | `permissions` | `expo-*` (`requestPermissionsAsync`) | état et demande, résultat typé | ⏳ (B-098) | ⏳ avec chaque module | accordées (Linux, Windows) |
-| `clipboard` | `expo-clipboard` | lire (`get_string`) et écrire (`set_string`) du texte | ⏳ (JNI, B-073) | ⏳ (`UIPasteboard`, B-073) | presse-papiers propre au programme (pas celui du système) |
+| `clipboard` | `expo-clipboard` | lire (`get_string`) et écrire (`set_string`) du texte | ✅ `ClipboardManager` (JNI dans `naflow-android`) ; lecture réservée à l'app qui a le focus (Android 10+) | ⏳ (`UIPasteboard`, B-073) | presse-papiers propre au programme (pas celui du système) |
 
 Les autres modules (haptique, stockage, position, caméra,
 notifications…) suivent : voir le [backlog](../agent/BACKLOG.md), section « Parité Expo ».

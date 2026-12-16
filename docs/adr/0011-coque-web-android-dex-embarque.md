@@ -2,7 +2,7 @@
 
 | Statut | Date |
 |---|---|
-| Acceptée | 2026-12-09 |
+| Acceptée, amendée (crate `naflow-android`) | 2026-12-09, amendement du 2026-12-16 |
 
 ## Contexte
 La coque web ([RFC 0002](../rfc/0002-site-web-vers-app.md), backlog B-004) doit afficher un
@@ -31,7 +31,7 @@ Trois options étaient ouvertes : JNI pur, petite classe Java compilée sans Gra
 3. `decide` est implémentée en Rust et enregistrée par `RegisterNatives`. Les codes sont
    choisis pour **échouer fermé** : une erreur ou une panique côté Rust fait renvoyer 0
    par JNI, et 0 signifie « refusé ».
-4. Le JNI est **confiné à une seule crate**, `naflow-web-android`, qui remplace
+4. Le JNI est **confiné à une seule crate** (une deuxième s'y ajoute : voir l'amendement), `naflow-web-android`, qui remplace
    `forbid(unsafe_code)` par `deny(unsafe_code)` et n'autorise que **deux** blocs `unsafe`,
    chacun avec son commentaire `SAFETY` : la lecture de la référence de l'activité fournie
    par `android-activity`, et `RegisterNatives` (méthode construite par `native_method!`,
@@ -52,6 +52,28 @@ Trois options étaient ouvertes : JNI pur, petite classe Java compilée sans Gra
 - ➖ Du code `unsafe` existe désormais dans Naflow ; il est limité, justifié, et toute
   extension demande de mettre à jour cet ADR et [SECURITY.md](../../SECURITY.md).
 - ➖ Rien n'est encore vérifié sur un appareil (voir [verification.md](../verification.md)).
+
+## Amendement du 2026-12-16 : `naflow-android`, le JNI des modules natifs (B-073b)
+Les modules natifs (`naflow-modules`) ont besoin d'API Android réservées à Java, à
+commencer par le presse-papiers (`ClipboardManager`). Plutôt que de lever le
+`forbid(unsafe_code)` de `naflow-modules`, le JNI des modules est confiné dans une
+**deuxième** crate, `naflow-android` :
+- `deny(unsafe_code)` et **un seul** bloc `unsafe`, avec son commentaire `SAFETY` : la
+  lecture de la référence globale de l'`Application` qu'`android-activity` publie dans
+  `ndk_context`. Elle est créée une fois par processus et jamais libérée, donc valide
+  pour toute la vie du processus, et seulement empruntée le temps d'un appel ;
+- aucune nouvelle dépendance : `jni` 0.22 et `ndk-context` 0.1 sont déjà dans l'arbre
+  (via `android-activity`) ;
+- les appels Java eux-mêmes passent par l'API sûre de `jni` ; une exception Java est
+  journalisée, effacée et devient une erreur Rust ;
+- vérifié sur le vrai Android : l'app `examples/essai-modules` écrit puis relit le
+  presse-papiers sur l'émulateur de la CI, à chaque push.
+
+Les crates qui contiennent du code `unsafe` sont donc **deux** : `naflow-web-android`
+(deux blocs) et `naflow-android` (un bloc). Toutes les autres gardent `forbid(unsafe_code)`.
+Les prochains modules Android (vibreur, liens, écran allumé…) ajoutent leurs appels JNI
+dans `naflow-android` **sans nouveau bloc `unsafe`** ; en ajouter un demande d'amender cet
+ADR et [SECURITY.md](../../SECURITY.md).
 
 ## Alternatives écartées
 - **JNI pur (sans Java)** : impossible de redéfinir `shouldOverrideUrlLoading` ni de créer

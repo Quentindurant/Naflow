@@ -1,4 +1,5 @@
-//! Android : propriétés système (`ro.*`) et nom du processus ; pas de JNI ici.
+//! Android : propriétés système (`ro.*`) et nom du processus ; les API Java (presse-papiers)
+//! passent par `naflow-android`, où le JNI est confiné.
 //!
 //! Les demandes de permission ne sont pas encore branchées : `NativeActivity` ne reçoit pas
 //! `onRequestPermissionsResult` (voir B-098 dans le backlog).
@@ -7,7 +8,7 @@ use android_system_properties::AndroidSystemProperties;
 
 use crate::application::{build_info, AppInfo};
 use crate::parse::{is_android_emulator, non_empty, package_from_cmdline};
-use crate::{Backend, DeviceInfo, Platform};
+use crate::{Backend, DeviceInfo, Error, Platform, Result};
 
 pub(crate) struct AndroidBackend;
 
@@ -38,5 +39,13 @@ impl Backend for AndroidBackend {
         let mut systeme = AppInfo::new();
         systeme.id = id;
         systeme.or(build_info())
+    }
+
+    fn clipboard_get(&self) -> Result<Option<String>> {
+        naflow_android::clipboard_get().map_err(|e| Error::Platform(e.to_string()))
+    }
+
+    fn clipboard_set(&self, text: &str) -> Result<()> {
+        naflow_android::clipboard_set(text).map_err(|e| Error::Platform(e.to_string()))
     }
 }

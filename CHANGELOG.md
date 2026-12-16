@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Presse-papiers sur Android** (B-073b) : `clipboard` (Rust et TypeScript) passe par le
+  `ClipboardManager` d'Android. Le JNI des modules est confiné dans une nouvelle crate,
+  `naflow-android`, avec un seul bloc `unsafe` justifié (amendement de l'ADR 0011) ;
+  `naflow-modules` reste sans `unsafe`. Une app d'essai, `examples/essai-modules`, vérifie
+  les modules sur l'émulateur Android de la CI à chaque push.
 - **Presse-papiers** (B-073a) : `naflow::modules::clipboard::{get_string, set_string}`
   en Rust, `await clipboard.getString()` / `clipboard.setString(texte)` en TypeScript
   (`@naflow/ui`). Le téléphone simulé a son presse-papiers (`set_clipboard`, `clipboard`).
