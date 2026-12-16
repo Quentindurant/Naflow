@@ -27,7 +27,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié en local : APK x86_64 construit ; clippy `-D warnings` pour la cible Android ;
   `cargo deny check` ; 3 tests de l'app d'essai ; tests complets, fmt, clippy. Pas
   d'émulateur ici (pas de KVM) : l'essai sur Android est fait par la CI.
-- PR : #PR
+- PR : #31
 
 ## 2026-12-15 (4) — CI de main rouge : plantage d'uiautomator pris pour celui de l'app
 - Départ : job « Coque web sur émulateur » rouge sur `main` (commit de journal seul, après
