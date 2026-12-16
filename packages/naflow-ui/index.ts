@@ -569,3 +569,34 @@ export const clipboard = {
   getString: (): Promise<string | null> => nativeAsync<string | null>("clipboard.getString"),
   setString: (text: string): Promise<void> => nativeAsync<void>("clipboard.setString", text),
 };
+
+/** Force d'un choc. */
+export type ImpactStyle = "light" | "medium" | "heavy";
+
+/** Issue d'une action. */
+export type NotificationFeedback = "success" | "warning" | "error";
+
+/**
+ * Module `haptics` (comme `expo-haptics`) : retour haptique, une vibration brève.
+ *
+ * ```ts
+ * <Button onClick={() => { haptics.impact("light"); valider(); }}>OK</Button>
+ * ```
+ *
+ * Un appareil sans vibreur (et le bureau) l'ignore sans erreur. Android et bureau ; iOS
+ * arrive (B-073). Sur Android, ajoute `haptics = true` sous `[modules]` dans `naflow.toml`.
+ */
+export const haptics = {
+  /** Un choc : bouton pressé, objet qui se pose (`"medium"` par défaut). */
+  impact: (style: ImpactStyle = "medium"): void => {
+    native<null>("haptics.impact", style);
+  },
+  /** L'issue d'une action (`"success"` par défaut). */
+  notification: (kind: NotificationFeedback = "success"): void => {
+    native<null>("haptics.notification", kind);
+  },
+  /** Le changement d'une sélection : un cran de sélecteur, une case cochée. */
+  selection: (): void => {
+    native<null>("haptics.selection");
+  },
+};

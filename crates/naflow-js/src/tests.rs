@@ -252,3 +252,35 @@ fn presse_papiers_depuis_le_javascript() {
     h.tap_text("Coller");
     assert!(h.has_text("Presse-papiers : null"), "un presse-papiers vide donne null");
 }
+
+/// Retour haptique (B-073) : appels synchrones, style par défaut, style inconnu.
+const HAPTIQUE: &str = r#"
+const appel = (nom, arg) => JSON.parse(__naflow.native(nom, JSON.stringify(arg ?? null)));
+appel("haptics.impact", "heavy");
+appel("haptics.impact");
+appel("haptics.notification", "warning");
+appel("haptics.selection");
+const erreur = appel("haptics.impact", "enorme").error;
+globalThis.__naflow_dispatch = () => {};
+globalThis.__naflow_main = () => JSON.stringify({ k: "text", p: { content: `Erreur : ${erreur}` } });
+"#;
+
+#[test]
+fn retour_haptique_depuis_le_javascript() {
+    use naflow::modules::haptics::{Feedback, Impact, Notification};
+    use naflow::modules::mock::MockBackend;
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let h = ecran(HAPTIQUE);
+    assert_eq!(
+        telephone.haptics(),
+        vec![
+            Feedback::Impact(Impact::Heavy),
+            Feedback::Impact(Impact::Medium),
+            Feedback::Notification(Notification::Warning),
+            Feedback::Selection,
+        ]
+    );
+    assert!(h.has_text("Erreur : choc « enorme » inconnu (light, medium, heavy)"));
+}

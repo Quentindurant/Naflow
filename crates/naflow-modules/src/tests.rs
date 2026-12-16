@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::mock::MockBackend;
 use crate::{
-    application, backend, clipboard, device, native_backend, permissions, set_thread_backend, AppInfo, DeviceInfo,
-    Error, Permission, PermissionStatus, Platform,
+    application, backend, clipboard, device, haptics, native_backend, permissions, set_thread_backend, AppInfo,
+    DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
@@ -278,4 +278,59 @@ fn presse_papiers_absent_de_la_plateforme() {
     let attendu = Err(Error::Unsupported { feature: "presse-papiers", platform: Platform::current() });
     assert_eq!(clipboard::get_string(), attendu);
     assert_eq!(clipboard::set_string("x"), attendu.map(|_: Option<String>| ()));
+}
+
+#[test]
+fn retours_haptiques_simules() {
+    use haptics::{Feedback, Impact, Notification};
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    haptics::impact(Impact::Heavy).unwrap();
+    haptics::notification(Notification::Error).unwrap();
+    haptics::selection().unwrap();
+    assert_eq!(
+        simule.haptics(),
+        vec![Feedback::Impact(Impact::Heavy), Feedback::Notification(Notification::Error), Feedback::Selection]
+    );
+}
+
+#[test]
+fn retour_haptique_sans_effet_sur_le_bureau() {
+    let _garde = set_thread_backend(native_backend());
+    assert_eq!(haptics::impact(haptics::Impact::Light), Ok(()));
+}
+
+#[test]
+fn retour_haptique_absent_de_la_plateforme() {
+    let _garde = set_thread_backend(Arc::new(Minimal));
+    assert_eq!(
+        haptics::selection(),
+        Err(Error::Unsupported { feature: "retour haptique", platform: Platform::current() })
+    );
+}
+
+#[test]
+fn motifs_de_vibration_android_valides() {
+    use haptics::{Feedback, Impact, Notification};
+    let tous = [
+        Feedback::Selection,
+        Feedback::Impact(Impact::Light),
+        Feedback::Impact(Impact::Medium),
+        Feedback::Impact(Impact::Heavy),
+        Feedback::Notification(Notification::Success),
+        Feedback::Notification(Notification::Warning),
+        Feedback::Notification(Notification::Error),
+    ];
+    for f in tous {
+        let (durees, amplitudes) = f.android_waveform();
+        assert_eq!(durees.len(), amplitudes.len(), "{f:?}");
+        assert_eq!((durees[0], amplitudes[0]), (0, 0), "{f:?} commence sans pause ni vibration");
+        assert!(durees.iter().all(|&d| d >= 0) && durees.iter().sum::<i64>() <= 300, "{f:?} reste bref");
+        assert!(amplitudes.iter().all(|a| (0..=255).contains(a)), "{f:?}");
+        assert!(amplitudes.iter().any(|&a| a > 0), "{f:?} vibre");
+    }
+    // Plus fort = plus intense.
+    let max = |f: Feedback| *f.android_waveform().1.iter().max().unwrap();
+    assert!(max(Feedback::Impact(Impact::Light)) < max(Feedback::Impact(Impact::Medium)));
+    assert!(max(Feedback::Impact(Impact::Medium)) < max(Feedback::Impact(Impact::Heavy)));
 }

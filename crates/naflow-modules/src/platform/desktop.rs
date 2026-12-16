@@ -53,6 +53,11 @@ impl Backend for DesktopBackend {
         *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(text.to_string());
         Ok(())
     }
+
+    /// Pas de vibreur : sans effet, comme un téléphone qui n'en a pas.
+    fn haptic(&self, _feedback: crate::haptics::Feedback) -> crate::Result<()> {
+        Ok(())
+    }
 }
 
 /// Presse-papiers du programme, partagé par tous ses threads.

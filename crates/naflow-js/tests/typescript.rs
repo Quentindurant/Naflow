@@ -165,6 +165,45 @@ fn presse_papiers_depuis_typescript() {
     assert!(h.has_text("Collé : venu d'une autre app"));
 }
 
+/// Retour haptique (B-073) en TypeScript.
+const HAPTIQUE_TSX: &str = r#"
+import { Button, Col, Text, haptics, mount } from "@naflow/ui";
+
+mount(() => (
+  <Col>
+    <Text>Haptique</Text>
+    <Button onClick={() => haptics.impact("light")}>Léger</Button>
+    <Button onClick={() => haptics.impact()}>Moyen</Button>
+    <Button onClick={() => haptics.notification("error")}>Erreur</Button>
+    <Button onClick={() => haptics.selection()}>Cran</Button>
+  </Col>
+));
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn retour_haptique_depuis_typescript() {
+    use naflow::modules::haptics::{Feedback, Impact, Notification};
+    use naflow::modules::mock::MockBackend;
+    let js = compile("haptique", HAPTIQUE_TSX);
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    for bouton in ["Léger", "Moyen", "Erreur", "Cran"] {
+        h.tap_text(bouton);
+    }
+    assert_eq!(
+        telephone.haptics(),
+        vec![
+            Feedback::Impact(Impact::Light),
+            Feedback::Impact(Impact::Medium),
+            Feedback::Notification(Notification::Error),
+            Feedback::Selection,
+        ]
+    );
+}
+
 #[test]
 #[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
 fn modules_natifs_depuis_typescript() {

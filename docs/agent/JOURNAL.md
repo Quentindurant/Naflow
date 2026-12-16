@@ -12,6 +12,20 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-16 (2) — Retour haptique en Rust et en TypeScript, Android par JNI (B-073d)
+- Élément : B-073 (suite) ; priorités n° 2 et 6.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait : module `haptics` (`impact`, `notification`, `selection`, comme `expo-haptics`).
+  - Android : motifs `VibrationEffect.createWaveform`, testés en Rust ; JNI
+    `naflow_android::vibrate`, sans nouveau bloc `unsafe`.
+  - Bureau : sans effet. Téléphone simulé : `haptics()` donne les retours joués.
+  - `haptics` dans `@naflow/ui`.
+  - L'app d'essai déclare `[modules] haptics = true` (permission `VIBRATE`) et joue les
+    7 retours sur l'émulateur de la CI.
+- Vérifié en local : 4 tests du module, 1 test du pont, 1 test TSX (esbuild) ; `tsc` ;
+  clippy `-D warnings` pour Android et le workspace ; tests complets.
+- PR : #PR
+
 ## 2026-12-16 — Presse-papiers sur Android par JNI (B-073b), ADR 0011 amendé
 - Élément : B-073b (suite directe de B-073a ; priorités n° 2 et 6).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

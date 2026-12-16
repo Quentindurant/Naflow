@@ -9,6 +9,7 @@
 //! le focus peut lire le presse-papiers.
 
 use naflow::modules::clipboard;
+use naflow::modules::haptics::{self, Impact, Notification};
 use naflow::prelude::*;
 
 /// Résultat d'un essai : nom et erreur éventuelle.
@@ -40,9 +41,25 @@ fn presse_papiers() -> Result<(), String> {
     }
 }
 
+/// Joue chaque sorte de retour haptique : sur Android, vérifie les appels JNI et la
+/// permission `VIBRATE` du manifeste (sans elle, le système lève une `SecurityException`).
+fn retour_haptique() -> Result<(), String> {
+    haptics::selection().map_err(|e| format!("sélection : {e}"))?;
+    for style in [Impact::Light, Impact::Medium, Impact::Heavy] {
+        haptics::impact(style).map_err(|e| format!("choc {style:?} : {e}"))?;
+    }
+    for kind in [Notification::Success, Notification::Warning, Notification::Error] {
+        haptics::notification(kind).map_err(|e| format!("notification {kind:?} : {e}"))?;
+    }
+    Ok(())
+}
+
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
-    let essais = vec![Essai { nom: "presse-papiers", erreur: presse_papiers().err() }];
+    let essais = vec![
+        Essai { nom: "presse-papiers", erreur: presse_papiers().err() },
+        Essai { nom: "haptique", erreur: retour_haptique().err() },
+    ];
     for essai in &essais {
         match essai.erreur {
             None => log::info!("{}", essai.ligne()),
@@ -88,6 +105,7 @@ mod tests {
             assert_eq!(essai.erreur, None, "{}", essai.ligne());
         }
         assert!(telephone.clipboard().unwrap().contains("🎉"));
+        assert_eq!(telephone.haptics().len(), 7, "les 7 retours haptiques sont joués");
     }
 
     #[test]

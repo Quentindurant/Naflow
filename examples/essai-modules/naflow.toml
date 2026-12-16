@@ -11,3 +11,8 @@ orientation = "auto"
 [android]
 sdk_min = 26
 sdk_cible = 34
+
+# Modules essayés : leurs permissions sont ajoutées au manifeste (VIBRATE pour haptics).
+[modules]
+clipboard = true
+haptics = true
