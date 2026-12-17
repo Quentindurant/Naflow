@@ -25,7 +25,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   MAIN/LAUNCHER (ajouté par `cargo-apk`) ; tests du module, du pont, TSX ; `tsc` ; clippy
   pour Android et le workspace ; tests complets.
 - Non couvert : un lien reçu quand l'app tourne déjà (`onNewIntent`), noté B-073e3.
-- PR : #PR
+- PR : #37
 
 ## 2026-12-17 (3) — Écran allumé sur Android par le thread UI Java (B-073f2)
 - Élément : B-073f2, suite directe de #35 ; priorités n° 2 et 6.
