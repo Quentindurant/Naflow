@@ -31,7 +31,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
     quitter l'app.
 - Vérifié en local : tests du module (schémas acceptés et refusés), du pont, TSX ; `tsc` ;
   clippy pour Android et le workspace ; compilation iOS et Windows ; tests complets.
-- PR : #34
+- Résultat : 12 jobs verts du premier coup ; sur l'émulateur Android 14, `liens ok` (l'`ActivityNotFoundException` d'un schéma inconnu est reconnue), en plus du presse-papiers et du retour haptique.
+- PR : #34, fusionnée (et #33, Dependabot).
+- Prochain passage : B-073f `keep_awake` (Android : `FLAG_KEEP_SCREEN_ON` de la fenêtre), B-073e2 (lien de lancement), ou B-073c (iOS) / B-006b.
 
 ## 2026-12-16 (2) — Retour haptique en Rust et en TypeScript, Android par JNI (B-073d)
 - Élément : B-073 (suite) ; priorités n° 2 et 6.
