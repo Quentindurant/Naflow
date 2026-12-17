@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::haptics::Feedback;
 use crate::permissions::Callback;
-use crate::{AppInfo, Backend, BackendGuard, DeviceInfo, Permission, PermissionStatus, Platform, Result};
+use crate::{AppInfo, Backend, BackendGuard, DeviceInfo, Error, Permission, PermissionStatus, Platform, Result};
 
 /// Un téléphone simulé, entièrement réglable. Les clones partagent le même état : garde
 /// un clone pour inspecter ce que le code testé a fait.
@@ -33,6 +33,8 @@ struct State {
     requests: Vec<Permission>,
     clipboard: Option<String>,
     haptics: Vec<Feedback>,
+    opened_urls: Vec<String>,
+    url_handlers: bool,
 }
 
 impl Default for MockBackend {
@@ -62,6 +64,8 @@ impl MockBackend {
                 requests: Vec::new(),
                 clipboard: None,
                 haptics: Vec::new(),
+                opened_urls: Vec::new(),
+                url_handlers: true,
             })),
         }
     }
@@ -114,6 +118,16 @@ impl MockBackend {
         self.state().haptics.clone()
     }
 
+    /// Les liens ouverts, dans l'ordre.
+    pub fn opened_urls(&self) -> Vec<String> {
+        self.state().opened_urls.clone()
+    }
+
+    /// `false` : aucune app ne sait ouvrir les liens ([`Error::NoHandler`]). `true` par défaut.
+    pub fn set_url_handlers(&self, present: bool) {
+        self.state().url_handlers = present;
+    }
+
     /// Installe ce téléphone simulé pour le thread courant, jusqu'à la destruction du garde.
     #[must_use = "le backend simulé est retiré dès que le garde est détruit"]
     pub fn install(&self) -> BackendGuard {
@@ -162,6 +176,15 @@ impl Backend for MockBackend {
 
     fn clipboard_set(&self, text: &str) -> Result<()> {
         self.state().clipboard = Some(text.to_string());
+        Ok(())
+    }
+
+    fn open_url(&self, url: &str) -> Result<()> {
+        let mut state = self.state();
+        if !state.url_handlers {
+            return Err(Error::NoHandler(url.to_string()));
+        }
+        state.opened_urls.push(url.to_string());
         Ok(())
     }
 

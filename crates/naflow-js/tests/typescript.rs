@@ -204,6 +204,46 @@ fn retour_haptique_depuis_typescript() {
     );
 }
 
+/// Ouverture de liens (B-073) en TypeScript.
+const LIENS_TSX: &str = r#"
+import { Button, Col, Text, linking, mount, signal } from "@naflow/ui";
+
+mount(() => {
+  const etat = signal("rien");
+  const ouvrir = async (url: string) => {
+    try {
+      await linking.openURL(url);
+      etat.set(`Ouvert : ${url}`);
+    } catch (e) {
+      etat.set(`Erreur : ${(e as Error).message}`);
+    }
+  };
+  return (
+    <Col>
+      <Text>{() => etat.get()}</Text>
+      <Button onClick={() => ouvrir("https://naflow.dev")}>Site</Button>
+      <Button onClick={() => ouvrir("file:///secret")}>Fichier</Button>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn liens_depuis_typescript() {
+    use naflow::modules::mock::MockBackend;
+    let js = compile("liens", LIENS_TSX);
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    h.tap_text("Site");
+    assert!(h.has_text("Ouvert : https://naflow.dev"));
+    h.tap_text("Fichier");
+    assert!(h.has_text("Erreur : lien « file:///secret » refusé : schéma interdit"));
+    assert_eq!(telephone.opened_urls(), vec!["https://naflow.dev"]);
+}
+
 #[test]
 #[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
 fn modules_natifs_depuis_typescript() {

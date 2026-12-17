@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Ouverture de liens** (B-073e) : `naflow::modules::linking::open_url` en Rust et
+  `await linking.openURL(url)` en TypeScript, comme `Linking.openURL` d'Expo. Un lien est
+  vérifié avant d'atteindre le système : `javascript:`, `file:`, `content:`, `intent:`,
+  `data:` et quelques autres schémas sont refusés. Sur Android, `Intent.ACTION_VIEW` par JNI
+  (sans nouveau bloc `unsafe`), avec l'erreur « aucune app ne sait ouvrir » quand rien ne
+  traite le lien. Bureau : `xdg-open`, `open`, `rundll32`. iOS à venir. Les exceptions Java
+  gardent désormais leur classe (`naflow_android::Error::java_exception`).
 - **Retour haptique** (B-073d) : `naflow::modules::haptics` (`impact`, `notification`,
   `selection`) et `haptics` dans `@naflow/ui`, comme `expo-haptics`. Sur Android, il
   passe par `Vibrator` et `VibrationEffect` (JNI dans `naflow-android`, sans nouveau bloc

@@ -270,8 +270,9 @@ jobs:
           fi
       # B-073 : les modules natifs appelés par JNI fonctionnent sur le vrai Android
       # (presse-papiers : écriture puis relecture, accents et émoji compris ; vibreur : chaque
-      # retour haptique, avec la permission VIBRATE du manifeste).
-      - name: "Modules natifs sur l'appareil : presse-papiers et vibreur par JNI"
+      # retour haptique, avec la permission VIBRATE du manifeste ; liens : Intent ACTION_VIEW,
+      # « aucune app » pour un schéma inconnu).
+      - name: "Modules natifs sur l'appareil : presse-papiers, vibreur et liens par JNI"
         run: |
           naflow -C examples/essai-modules build android --architecture x86_64
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-essai-modules.apk \
@@ -281,6 +282,7 @@ jobs:
           grep -F "essai modules : presse-papiers ok" "$journal"
           grep -F "essai modules : vibreur présent :" "$journal"
           grep -F "essai modules : haptique ok" "$journal"
+          grep -F "essai modules : liens ok" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1
           fi
