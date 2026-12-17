@@ -627,7 +627,7 @@ export const linking = {
  * onCleanup(() => keepAwake.deactivate());
  * ```
  *
- * Sans effet sur le bureau ; Android et iOS arrivent (B-073) : l'appel y lève « pas disponible ».
+ * Android ; sans effet sur le bureau ; iOS arrive (B-073).
  */
 export const keepAwake = {
   activate: (): void => {

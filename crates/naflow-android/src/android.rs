@@ -1,9 +1,13 @@
-//! JNI : contexte de l'application, presse-papiers, vibreur et liens.
+//! JNI : contexte de l'application, presse-papiers, vibreur et liens ; fenêtre de l'activité
+//! (écran allumé) par une petite classe Java compilée en dex (`java/`, ADR 0011).
 
 use std::fmt;
+use std::sync::{OnceLock, PoisonError, RwLock};
+
+use android_activity::AndroidApp;
 
 use jni::errors::Error as JniError;
-use jni::objects::{JObject, JString, JValue};
+use jni::objects::{JClass, JObject, JString, JValue};
 use jni::refs::{Global, Reference};
 use jni::sys::jobject;
 use jni::{jni_sig, jni_str, Env, JavaVM};
@@ -254,4 +258,130 @@ pub fn open_url(url: &str) -> Result<(), Error> {
         )?;
         Ok(())
     })
+}
+
+/// Classes Java de `java/`, compilées en dex par `build.rs` (vide si les outils manquaient).
+static DEX: &[u8] = include_bytes!(env!("NAFLOW_ANDROID_DEX"));
+/// Pourquoi le dex est vide, le cas échéant.
+const DEX_ERROR: &str = include_str!(env!("NAFLOW_ANDROID_DEX_ERREUR"));
+/// La classe `dev.naflow.android.Fenetre`, chargée une fois par processus.
+static FENETRE: OnceLock<Global<JClass<'static>>> = OnceLock::new();
+
+/// L'activité en cours, confiée par la coque native au démarrage, et l'état voulu de
+/// l'écran (réappliqué si Android recrée l'activité dans le même processus).
+static ACTIVITY: RwLock<Activity> = RwLock::new(Activity { app: None, keep_screen_on: false });
+
+struct Activity {
+    app: Option<AndroidApp>,
+    keep_screen_on: bool,
+}
+
+/// Confie l'activité à cette crate (appelé par `naflow-shell` au démarrage de chaque
+/// instance de l'activité). Réapplique l'écran allumé s'il avait été demandé.
+pub fn set_activity(app: &AndroidApp) {
+    let keep_screen_on = {
+        let mut activity = ACTIVITY.write().unwrap_or_else(PoisonError::into_inner);
+        activity.app = Some(app.clone());
+        activity.keep_screen_on
+    };
+    if keep_screen_on {
+        if let Err(e) = apply_keep_screen_on(app, true) {
+            log::error!("écran allumé : {e}");
+        }
+    }
+}
+
+/// Appelle `f` avec l'activité Java de `app`, sur le thread courant (attaché à la JVM le
+/// temps de l'appel). Une exception Java devient une [`Error`], comme pour
+/// [`with_application`].
+fn with_activity<T>(
+    app: &AndroidApp,
+    f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> Result<T, JniError>,
+) -> Result<T, Error> {
+    let raw = app.activity_as_ptr() as jobject;
+    if raw.is_null() {
+        return Err(Error::new("activité Android absente"));
+    }
+    let vm = JavaVM::singleton()?;
+    vm.attach_current_thread(|env| -> Result<T, Error> {
+        env.with_local_frame(32, |env| -> Result<T, Error> {
+            // SAFETY : `activity_as_ptr` renvoie une référence **globale** JNI à l'activité,
+            // valide tant que `app` existe (doc d'`android-activity`) ; `app` est un clone
+            // gardé dans `ACTIVITY` pendant tout l'appel. La référence est seulement
+            // empruntée (aucun `Global` possédé ne la libère), exactement comme dans
+            // `naflow-web-android` (ADR 0011, amendement du 2026-12-17).
+            #[allow(unsafe_code)]
+            let activity = unsafe { env.as_cast_raw::<Global<JObject>>(&raw)? };
+            let result = f(env, &activity);
+            if env.exception_check() {
+                env.exception_catch()?;
+            }
+            result.map_err(Error::from)
+        })
+    })
+}
+
+/// Charge la classe `Fenetre` depuis le dex embarqué (une fois par processus), avec le
+/// chargeur de classes de l'app comme parent.
+fn fenetre_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<&'static Global<JClass<'static>>, JniError> {
+    if let Some(class) = FENETRE.get() {
+        return Ok(class);
+    }
+    let bytes = env.byte_array_from_slice(DEX)?;
+    let buffer = env
+        .call_static_method(
+            jni_str!("java/nio/ByteBuffer"),
+            jni_str!("wrap"),
+            jni_sig!("([B)Ljava/nio/ByteBuffer;"),
+            &[JValue::Object(&bytes)],
+        )?
+        .l()?;
+    let parent =
+        env.call_method(activity, jni_str!("getClassLoader"), jni_sig!("()Ljava/lang/ClassLoader;"), &[])?.l()?;
+    let loader = env.new_object(
+        jni_str!("dalvik/system/InMemoryDexClassLoader"),
+        jni_sig!("(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
+        &[JValue::Object(&buffer), JValue::Object(&parent)],
+    )?;
+    let name = env.new_string("dev.naflow.android.Fenetre")?;
+    let class = env
+        .call_method(
+            &loader,
+            jni_str!("loadClass"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
+            &[JValue::Object(&name)],
+        )?
+        .l()?;
+    let class = env.cast_local::<JClass>(class)?;
+    let global = env.new_global_ref(&class)?;
+    let _ = FENETRE.set(global);
+    FENETRE.get().ok_or(JniError::NullPtr("classe Fenetre"))
+}
+
+fn apply_keep_screen_on(app: &AndroidApp, on: bool) -> Result<(), Error> {
+    if DEX.is_empty() {
+        return Err(Error::new(format!("classes Java absentes de l'app : {DEX_ERROR}")));
+    }
+    with_activity(app, |env, activity| {
+        let class = fenetre_class(env, activity)?;
+        env.call_static_method(
+            class,
+            jni_str!("garderEcranAllume"),
+            jni_sig!("(Landroid/app/Activity;Z)V"),
+            &[JValue::Object(activity), JValue::Bool(on)],
+        )?;
+        Ok(())
+    })
+}
+
+/// Garde l'écran allumé (`FLAG_KEEP_SCREEN_ON` de la fenêtre, posé sur le thread UI) tant
+/// que l'app est au premier plan, ou rend la main au système. Aucune permission.
+pub fn keep_screen_on(on: bool) -> Result<(), Error> {
+    let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
+    let Some(app) = app else {
+        return Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)"));
+    };
+    apply_keep_screen_on(&app, on)?;
+    ACTIVITY.write().unwrap_or_else(PoisonError::into_inner).keep_screen_on = on;
+    Ok(())
 }

@@ -31,7 +31,7 @@ permissions::request(Permission::Camera, |reponse| {
 | `clipboard` | `expo-clipboard` | lire (`get_string`) et écrire (`set_string`) du texte | ✅ `ClipboardManager` (JNI dans `naflow-android`) ; lecture réservée à l'app qui a le focus (Android 10+) | ⏳ (`UIPasteboard`, B-073) | presse-papiers propre au programme (pas celui du système) |
 | `haptics` | `expo-haptics` | retour haptique : `impact` (léger, moyen, fort), `notification` (réussite, avertissement, erreur), `selection` | ✅ `Vibrator` + `VibrationEffect` (JNI) ; permission `VIBRATE` via `[modules] haptics = true` | ⏳ (B-073c) | sans effet (pas de vibreur) |
 | `linking` | `Linking.openURL` | `open_url` : ouvre un lien dans l'app qui sait le traiter ; schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) refusés | ✅ `Intent.ACTION_VIEW` (JNI) ; `NoHandler` si aucune app | ⏳ (B-073c) | `xdg-open`, `open`, `rundll32 url.dll` |
-| `keep_awake` | `expo-keep-awake` | `activate`, `deactivate` : garde l'écran allumé tant que l'app est affichée ; aucune permission | ⏳ (B-073f2 : `AndroidApp::set_window_flags` se bloque sous winit, il faut `Window.addFlags` sur le thread UI Java) | ⏳ (B-073c) | sans effet |
+| `keep_awake` | `expo-keep-awake` | `activate`, `deactivate` : garde l'écran allumé tant que l'app est affichée ; aucune permission | ✅ `FLAG_KEEP_SCREEN_ON` posé sur le thread UI Java (classe Java de `naflow-android`), réappliqué si l'activité est recréée | ⏳ (B-073c) | sans effet |
 
 Les autres modules ( stockage, position, caméra,
 notifications…) suivent : voir le [backlog](../agent/BACKLOG.md), section « Parité Expo ».

@@ -19,3 +19,5 @@ log.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, features = ["android-native-activity"] }
 android_logger = "0.15"
+# Activité confiée aux modules natifs (écran allumé…).
+naflow-android.workspace = true

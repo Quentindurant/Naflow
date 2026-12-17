@@ -2,7 +2,7 @@
 
 | Statut | Date |
 |---|---|
-| Acceptée, amendée (crate `naflow-android`) | 2026-12-09, amendement du 2026-12-16 |
+| Acceptée, amendée (crate `naflow-android`) | 2026-12-09, amendements des 2026-12-16 et 2026-12-17 |
 
 ## Contexte
 La coque web ([RFC 0002](../rfc/0002-site-web-vers-app.md), backlog B-004) doit afficher un
@@ -74,6 +74,24 @@ Les crates qui contiennent du code `unsafe` sont donc **deux** : `naflow-web-and
 Les prochains modules Android (vibreur, liens, écran allumé…) ajoutent leurs appels JNI
 dans `naflow-android` **sans nouveau bloc `unsafe`** ; en ajouter un demande d'amender cet
 ADR et [SECURITY.md](../../SECURITY.md).
+
+## Amendement du 2026-12-17 : fenêtre de l'activité dans `naflow-android` (B-073f2)
+Garder l'écran allumé demande `Window.addFlags(FLAG_KEEP_SCREEN_ON)` **sur le thread UI
+Java** : Android refuse qu'un autre thread modifie une fenêtre affichée.
+- L'API sûre d'`android-activity` (`AndroidApp::set_window_flags`) **est écartée** : elle
+  prend le verrou d'écriture de l'app, que `poll_events` garde en lecture pendant
+  l'attente et pendant tous les rappels de winit. Elle se bloque donc toujours, et
+  l'émulateur de la CI l'a montré (PR #35).
+- `naflow-android` reçoit à son tour une **petite classe Java** (`java/dev/naflow/android/Fenetre.java`),
+  compilée en dex au build et chargée en mémoire, comme la coque web. Elle ne fait que
+  `runOnUiThread` puis `addFlags`/`clearFlags`, sans aucune règle métier.
+- Il faut pour cela la référence de l'**activité** : `naflow-shell` confie l'`AndroidApp`
+  à `naflow-android` au démarrage, et un **deuxième** bloc `unsafe` emprunte la référence
+  globale renvoyée par `activity_as_ptr`. C'est le même emprunt, avec la même
+  justification, que dans `naflow-web-android`.
+
+Les crates avec du code `unsafe` restent deux : `naflow-web-android` (deux blocs) et
+`naflow-android` (**deux** blocs : l'`Application` et l'activité).
 
 ## Alternatives écartées
 - **JNI pur (sans Java)** : impossible de redéfinir `shouldOverrideUrlLoading` ni de créer
