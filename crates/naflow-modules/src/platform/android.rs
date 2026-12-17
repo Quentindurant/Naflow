@@ -49,6 +49,13 @@ impl Backend for AndroidBackend {
         naflow_android::clipboard_set(text).map_err(|e| Error::Platform(e.to_string()))
     }
 
+    fn open_url(&self, url: &str) -> Result<()> {
+        naflow_android::open_url(url).map_err(|e| match e.java_exception() {
+            Some("android.content.ActivityNotFoundException") => Error::NoHandler(url.to_string()),
+            _ => Error::Platform(e.to_string()),
+        })
+    }
+
     fn haptic(&self, feedback: crate::haptics::Feedback) -> Result<()> {
         let (timings, amplitudes) = feedback.android_waveform();
         naflow_android::vibrate(timings, amplitudes).map_err(|e| Error::Platform(e.to_string()))

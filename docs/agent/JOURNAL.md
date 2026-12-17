@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-17 — Ouverture de liens (B-073e), Dependabot #33
+- Départ : trois passages planifiés en attente (session arrêtée entre-temps), traités en
+  un seul. CI de `main` verte, PRIORITES inchangées.
+- Répare d'abord : PR Dependabot #33 (`dtolnay/rust-toolchain`, `softprops/action-gh-release`
+  3.0.6). Les actions restent épinglées par SHA et les 12 jobs étaient verts : fusionnée.
+- Élément : B-073 (suite), priorités n° 2 et 6.
+- Fait : `linking::open_url` et `check_url`. Les schémas dangereux sont refusés avant le
+  système (`javascript:`, `file:`, `content:`, `intent:`, `data:`…), et
+  `Error::InvalidArgument` et `Error::NoHandler` sont ajoutés.
+  - Android : `Intent.ACTION_VIEW` par JNI, sans nouveau bloc `unsafe`. Les exceptions
+    Java sont attrapées avec leur classe (`exception_catch`), ce qui permet de reconnaître
+    `ActivityNotFoundException`.
+  - Bureau : `xdg-open`, `open`, `rundll32`, sans shell.
+  - Téléphone simulé : `opened_urls`, `set_url_handlers`.
+  - `linking.openURL` dans `@naflow/ui`.
+  - App d'essai : un schéma qu'aucune app ne traite, pour exercer tout le chemin JNI sans
+    quitter l'app.
+- Vérifié en local : tests du module (schémas acceptés et refusés), du pont, TSX ; `tsc` ;
+  clippy pour Android et le workspace ; compilation iOS et Windows ; tests complets.
+- PR : #PR
+
 ## 2026-12-16 (2) — Retour haptique en Rust et en TypeScript, Android par JNI (B-073d)
 - Élément : B-073 (suite) ; priorités n° 2 et 6.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

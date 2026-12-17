@@ -1,4 +1,4 @@
-//! JNI : contexte de l'application, presse-papiers et vibreur.
+//! JNI : contexte de l'application, presse-papiers, vibreur et liens.
 
 use std::fmt;
 
@@ -10,11 +10,26 @@ use jni::{jni_sig, jni_str, Env, JavaVM};
 
 /// Erreur d'un appel à Android.
 #[derive(Debug)]
-pub struct Error(String);
+pub struct Error {
+    message: String,
+    java_exception: Option<String>,
+}
+
+impl Error {
+    fn new(message: impl Into<String>) -> Self {
+        Error { message: message.into(), java_exception: None }
+    }
+
+    /// Classe de l'exception Java levée, s'il y en a eu une
+    /// (`"android.content.ActivityNotFoundException"`).
+    pub fn java_exception(&self) -> Option<&str> {
+        self.java_exception.as_deref()
+    }
+}
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -22,16 +37,23 @@ impl std::error::Error for Error {}
 
 impl From<JniError> for Error {
     fn from(e: JniError) -> Self {
-        Error(e.to_string())
+        match e {
+            JniError::CaughtJavaException { name, msg, .. } => {
+                let message = format!("{name} : {msg}");
+                Error { message, java_exception: Some(name) }
+            }
+            other => Error::new(other.to_string()),
+        }
     }
 }
 
 /// Appelle `f` avec l'`Application` Java, sur le thread courant (attaché à la JVM le temps
-/// de l'appel). Une exception Java est journalisée puis effacée : elle devient une [`Error`].
+/// de l'appel). Une exception Java est attrapée et effacée : elle devient une [`Error`] qui
+/// garde la classe de l'exception ([`Error::java_exception`]).
 pub fn with_application<T>(f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> Result<T, JniError>) -> Result<T, Error> {
     let context = ndk_context::android_context();
     if context.context().is_null() {
-        return Err(Error("contexte Android absent (android-activity n'a pas démarré)".into()));
+        return Err(Error::new("contexte Android absent (android-activity n'a pas démarré)"));
     }
     let raw = context.context() as jobject;
     let vm = JavaVM::singleton()?;
@@ -46,8 +68,8 @@ pub fn with_application<T>(f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> Result<
             let application = unsafe { env.as_cast_raw::<Global<JObject>>(&raw)? };
             let result = f(env, &application);
             if env.exception_check() {
-                env.exception_describe();
-                env.exception_clear();
+                // Convertit l'exception en erreur Rust (classe, message) et l'efface.
+                env.exception_catch()?;
             }
             result.map_err(Error::from)
         })
@@ -166,7 +188,7 @@ pub fn has_vibrator() -> Result<bool, Error> {
 /// invalide est une erreur partout). Demande la permission `VIBRATE` dans le manifeste.
 pub fn vibrate(timings: &[i64], amplitudes: &[i32]) -> Result<(), Error> {
     if timings.len() != amplitudes.len() || timings.is_empty() {
-        return Err(Error("motif de vibration invalide : durées et amplitudes de longueurs différentes".into()));
+        return Err(Error::new("motif de vibration invalide : durées et amplitudes de longueurs différentes"));
     }
     with_application(|env, context| {
         let java_timings = env.new_long_array(timings.len())?;
@@ -190,6 +212,45 @@ pub fn vibrate(timings: &[i64], amplitudes: &[i32]) -> Result<(), Error> {
             jni_str!("vibrate"),
             jni_sig!("(Landroid/os/VibrationEffect;)V"),
             &[JValue::Object(&effect)],
+        )?;
+        Ok(())
+    })
+}
+
+/// `Intent.FLAG_ACTIVITY_NEW_TASK` : obligatoire pour démarrer une activité depuis le
+/// contexte de l'`Application` (et non d'une activité).
+const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
+
+/// Ouvre `url` avec `Intent.ACTION_VIEW` dans l'app qui sait la traiter. Sans app capable,
+/// l'erreur porte l'exception `android.content.ActivityNotFoundException`.
+pub fn open_url(url: &str) -> Result<(), Error> {
+    with_application(|env, context| {
+        let text = env.new_string(url)?;
+        let uri = env
+            .call_static_method(
+                jni_str!("android/net/Uri"),
+                jni_str!("parse"),
+                jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
+                &[JValue::Object(&text)],
+            )?
+            .l()?;
+        let action = env.new_string("android.intent.action.VIEW")?;
+        let intent = env.new_object(
+            jni_str!("android/content/Intent"),
+            jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"),
+            &[JValue::Object(&action), JValue::Object(&uri)],
+        )?;
+        env.call_method(
+            &intent,
+            jni_str!("addFlags"),
+            jni_sig!("(I)Landroid/content/Intent;"),
+            &[JValue::Int(FLAG_ACTIVITY_NEW_TASK)],
+        )?;
+        env.call_method(
+            context,
+            jni_str!("startActivity"),
+            jni_sig!("(Landroid/content/Intent;)V"),
+            &[JValue::Object(&intent)],
         )?;
         Ok(())
     })

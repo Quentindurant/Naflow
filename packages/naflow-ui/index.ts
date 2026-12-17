@@ -600,3 +600,20 @@ export const haptics = {
     native<null>("haptics.selection");
   },
 };
+
+/**
+ * Module `linking` (comme `Linking.openURL` d'Expo) : ouvre un lien dans l'app qui sait le
+ * traiter (navigateur, téléphone, messagerie, autre app).
+ *
+ * ```ts
+ * await linking.openURL("https://naflow.dev");
+ * await linking.openURL("tel:+33123456789");
+ * ```
+ *
+ * Les schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) sont
+ * refusés : la promesse est rejetée, comme quand aucune app ne sait ouvrir le lien.
+ * Android et bureau ; iOS arrive (B-073).
+ */
+export const linking = {
+  openURL: (url: string): Promise<void> => nativeAsync<null>("linking.openURL", url).then(() => undefined),
+};

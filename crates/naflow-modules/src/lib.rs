@@ -36,6 +36,7 @@ pub mod application;
 pub mod clipboard;
 pub mod device;
 pub mod haptics;
+pub mod linking;
 pub mod mock;
 pub mod permissions;
 
@@ -65,6 +66,10 @@ pub enum Error {
     PermissionDenied(Permission),
     /// Erreur renvoyée par le système.
     Platform(String),
+    /// Argument refusé avant d'atteindre le système (lien interdit…), avec la raison.
+    InvalidArgument(String),
+    /// Aucune app du système ne sait traiter la demande (lien d'un schéma inconnu…).
+    NoHandler(String),
 }
 
 impl Error {
@@ -82,6 +87,8 @@ impl fmt::Display for Error {
             }
             Error::PermissionDenied(p) => write!(f, "permission refusée : {}", p.label()),
             Error::Platform(message) => write!(f, "erreur du système : {message}"),
+            Error::InvalidArgument(message) => f.write_str(message),
+            Error::NoHandler(what) => write!(f, "aucune app ne sait ouvrir « {what} »"),
         }
     }
 }
@@ -182,6 +189,12 @@ pub trait Backend: Send + Sync {
     fn clipboard_set(&self, text: &str) -> Result<()> {
         let _ = text;
         Err(Error::unsupported("presse-papiers"))
+    }
+
+    /// Ouvre un lien déjà vérifié par [`linking::check_url`] dans l'app qui sait le traiter.
+    fn open_url(&self, url: &str) -> Result<()> {
+        let _ = url;
+        Err(Error::unsupported("ouverture de liens"))
     }
 
     /// Joue un retour haptique ; un appareil sans vibreur l'ignore sans erreur.

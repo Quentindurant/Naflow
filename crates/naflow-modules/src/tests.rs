@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::mock::MockBackend;
 use crate::{
-    application, backend, clipboard, device, haptics, native_backend, permissions, set_thread_backend, AppInfo,
-    DeviceInfo, Error, Permission, PermissionStatus, Platform,
+    application, backend, clipboard, device, haptics, linking, native_backend, permissions, set_thread_backend,
+    AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
@@ -333,4 +333,73 @@ fn motifs_de_vibration_android_valides() {
     let max = |f: Feedback| *f.android_waveform().1.iter().max().unwrap();
     assert!(max(Feedback::Impact(Impact::Light)) < max(Feedback::Impact(Impact::Medium)));
     assert!(max(Feedback::Impact(Impact::Medium)) < max(Feedback::Impact(Impact::Heavy)));
+}
+
+#[test]
+fn liens_verifies_avant_le_systeme() {
+    for ok in [
+        "https://naflow.dev/docs?x=1#ancre",
+        "http://localhost:8080/",
+        "mailto:contact@exemple.fr",
+        "tel:+33123456789",
+        "sms:0612345678",
+        "geo:48.85,2.35",
+        "whatsapp://send?text=Bonjour",
+        "HTTPS://EXEMPLE.FR/",
+        "mon-app+test.v2://ecran",
+    ] {
+        assert!(linking::check_url(ok).is_ok(), "{ok} devrait être accepté");
+    }
+    assert_eq!(linking::check_url("HTTPS://EXEMPLE.FR/").unwrap(), "https");
+    for refuse in [
+        "",
+        "javascript:alert(1)",
+        "JavaScript:alert(1)",
+        "vbscript:x",
+        "data:text/html,<b>x</b>",
+        "file:///data/data/dev.naflow/secret",
+        "content://com.android.contacts/data",
+        "intent://scan#Intent;scheme=zxing;end",
+        "android-app://com.example",
+        "about:blank",
+        "blob:https://exemple.fr/1",
+        "exemple.fr",
+        "https:",
+        "1http://x",
+        "ht tp://x",
+        "https://exemple.fr/ espace",
+        "https://exemple.fr/\nligne",
+    ] {
+        assert!(matches!(linking::check_url(refuse), Err(Error::InvalidArgument(_))), "{refuse:?} devrait être refusé");
+    }
+    assert!(linking::check_url(&format!("https://x.fr/{}", "a".repeat(linking::MAX_URL_LEN))).is_err());
+}
+
+#[test]
+fn liens_ouverts_avec_le_telephone_simule() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    linking::open_url("https://naflow.dev").unwrap();
+    linking::open_url("tel:+33123456789").unwrap();
+    assert!(linking::open_url("javascript:alert(1)").is_err());
+    assert_eq!(
+        simule.opened_urls(),
+        vec!["https://naflow.dev", "tel:+33123456789"],
+        "le lien refusé n'atteint pas le système"
+    );
+
+    simule.set_url_handlers(false);
+    let e = linking::open_url("whatsapp://send").unwrap_err();
+    assert_eq!(e, Error::NoHandler("whatsapp://send".into()));
+    assert_eq!(e.to_string(), "aucune app ne sait ouvrir « whatsapp://send »");
+    assert_eq!(linking::open_url("file:///x").unwrap_err().to_string(), "lien « file:///x » refusé : schéma interdit");
+}
+
+#[test]
+fn liens_absents_de_la_plateforme() {
+    let _garde = set_thread_backend(Arc::new(Minimal));
+    assert_eq!(
+        linking::open_url("https://naflow.dev"),
+        Err(Error::Unsupported { feature: "ouverture de liens", platform: Platform::current() })
+    );
 }

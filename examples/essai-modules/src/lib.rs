@@ -8,8 +8,8 @@
 //! Les essais attendent que la fenêtre soit affichée : depuis Android 10, seule l'app qui a
 //! le focus peut lire le presse-papiers.
 
-use naflow::modules::clipboard;
 use naflow::modules::haptics::{self, Impact, Notification};
+use naflow::modules::{clipboard, linking, Error};
 use naflow::prelude::*;
 
 /// Résultat d'un essai : nom et erreur éventuelle.
@@ -62,11 +62,32 @@ fn retour_haptique() -> Result<(), String> {
     Ok(())
 }
 
+/// Ouvre un lien d'un schéma qu'aucune app ne traite : tout le chemin JNI est exercé
+/// (`Uri.parse`, `Intent`, `startActivity`) et Android répond `ActivityNotFoundException`,
+/// qui doit devenir [`Error::NoHandler`]. Un vrai lien ferait passer l'app en arrière-plan
+/// et fausserait la suite de l'essai. Vérifie aussi qu'un lien dangereux est refusé.
+fn liens() -> Result<(), String> {
+    if linking::open_url("javascript:alert(1)").is_ok() {
+        return Err("javascript: accepté".into());
+    }
+    // Ailleurs (bureau, tests), ouvrir un lien lancerait vraiment un programme : seul le
+    // refus est essayé.
+    if !cfg!(target_os = "android") {
+        return Ok(());
+    }
+    let url = "naflow-essai-sans-app://essai";
+    match linking::open_url(url) {
+        Err(Error::NoHandler(_)) => Ok(()),
+        autre => Err(format!("{url} : {autre:?} au lieu de « aucune app »")),
+    }
+}
+
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
     let essais = vec![
         Essai { nom: "presse-papiers", erreur: presse_papiers().err() },
         Essai { nom: "haptique", erreur: retour_haptique().err() },
+        Essai { nom: "liens", erreur: liens().err() },
     ];
     for essai in &essais {
         match essai.erreur {

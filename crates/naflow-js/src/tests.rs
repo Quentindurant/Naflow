@@ -284,3 +284,35 @@ fn retour_haptique_depuis_le_javascript() {
     );
     assert!(h.has_text("Erreur : choc « enorme » inconnu (light, medium, heavy)"));
 }
+
+/// Ouverture de liens (B-073) : promesse tenue, lien refusé, aucune app.
+const LIENS: &str = r#"
+const texte = __naflow.cell(JSON.stringify("rien"));
+globalThis.__naflow_dispatch = (id, json) => {
+  if (id === 1) __naflow.nativeAsync("linking.openURL", JSON.stringify("https://naflow.dev"), 7);
+  if (id === 2) __naflow.nativeAsync("linking.openURL", JSON.stringify("javascript:alert(1)"), 7);
+  if (id === 7) {
+    const r = JSON.parse(json);
+    __naflow.set(texte, JSON.stringify(r.error ?? "ouvert"));
+  }
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: { $cell: texte } } },
+  { k: "button", p: { content: "Ouvrir", onClick: { $cb: 1 } } },
+  { k: "button", p: { content: "Piège", onClick: { $cb: 2 } } },
+] });
+"#;
+
+#[test]
+fn liens_depuis_le_javascript() {
+    use naflow::modules::mock::MockBackend;
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = ecran(LIENS);
+    h.tap_text("Ouvrir");
+    assert!(h.has_text("ouvert"));
+    h.tap_text("Piège");
+    assert!(h.has_text("lien « javascript:alert(1) » refusé : schéma interdit"));
+    assert_eq!(telephone.opened_urls(), vec!["https://naflow.dev"]);
+}

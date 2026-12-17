@@ -54,6 +54,26 @@ impl Backend for DesktopBackend {
         Ok(())
     }
 
+    /// Le programme du système qui ouvre les liens ; le lien a été vérifié par `check_url`
+    /// (pas d'espace ni de caractère de contrôle) et passe en un seul argument, sans shell.
+    fn open_url(&self, url: &str) -> crate::Result<()> {
+        #[cfg(target_os = "macos")]
+        let mut command = std::process::Command::new("open");
+        #[cfg(target_os = "windows")]
+        let mut command = {
+            let mut c = std::process::Command::new("rundll32");
+            c.arg("url.dll,FileProtocolHandler");
+            c
+        };
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let mut command = std::process::Command::new("xdg-open");
+        command
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| crate::Error::Platform(format!("ouverture de « {url} » : {e}")))
+    }
+
     /// Pas de vibreur : sans effet, comme un téléphone qui n'en a pas.
     fn haptic(&self, _feedback: crate::haptics::Feedback) -> crate::Result<()> {
         Ok(())

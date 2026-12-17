@@ -1,6 +1,6 @@
 //! # naflow-android
 //!
-//! Les API d'Android qui n'existent qu'en Java (presse-papiers, vibreur, et demain liens…),
+//! Les API d'Android qui n'existent qu'en Java (presse-papiers, vibreur, liens…),
 //! appelées par JNI pour les modules natifs de Naflow (`naflow-modules`).
 //!
 //! Tout le JNI des modules est ici, pour que `naflow-modules` garde

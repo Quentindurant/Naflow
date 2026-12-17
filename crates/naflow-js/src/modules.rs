@@ -1,5 +1,5 @@
 //! Modules natifs depuis TypeScript (B-100) : `device`, `application`, `permissions`,
-//! `clipboard` et `haptics` de
+//! `clipboard`, `haptics` et `linking` de
 //! `@naflow/ui` appellent `__naflow.native(nom, argument)`, qui passe par `naflow-modules`
 //! (le même code que pour une app en Rust, et le même téléphone simulé dans les tests).
 //!
@@ -8,7 +8,9 @@
 //! (`osVersion`, `buildDate`…).
 
 use naflow::modules::haptics::{Impact, Notification};
-use naflow::modules::{application, clipboard, device, haptics, permissions, Permission, PermissionStatus, Platform};
+use naflow::modules::{
+    application, clipboard, device, haptics, linking, permissions, Permission, PermissionStatus, Platform,
+};
 use serde_json::{json, Value};
 
 /// Identifiant stable d'une plateforme, côté JavaScript.
@@ -132,6 +134,10 @@ pub(crate) fn native_async(name: &str, arg_json: &str, callback: u32) {
         "clipboard.setString" => match arg.as_str() {
             Some(text) => answer(clipboard::set_string(text).map(|()| Value::Null).map_err(|e| e.to_string())),
             None => answer(Err("clipboard.setString attend du texte".into())),
+        },
+        "linking.openURL" => match arg.as_str() {
+            Some(url) => answer(linking::open_url(url).map(|()| Value::Null).map_err(|e| e.to_string())),
+            None => answer(Err("linking.openURL attend un lien".into())),
         },
         _ => answer(Err(format!("module natif « {name} » inconnu"))),
     }

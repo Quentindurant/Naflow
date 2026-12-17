@@ -16,3 +16,4 @@ sdk_cible = 34
 [modules]
 clipboard = true
 haptics = true
+linking = true
