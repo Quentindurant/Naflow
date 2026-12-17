@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Écran allumé sur Android** (B-073f2) : `keep_awake` (Rust) et `keepAwake`
+  (TypeScript) posent `FLAG_KEEP_SCREEN_ON` sur la fenêtre, sur le thread UI Java, par une
+  petite classe Java compilée en dex dans `naflow-android` (comme la coque web). La coque
+  native confie son activité à `naflow-android` au démarrage, et l'état est réappliqué si
+  Android recrée l'activité. ADR 0011 amendé : deuxième bloc `unsafe` de `naflow-android`
+  (référence de l'activité). Vérifié sur l'émulateur de la CI.
 - **Écran allumé** (B-073f) : `naflow::modules::keep_awake::{activate, deactivate}` en Rust
   et `keepAwake` dans `@naflow/ui`, comme `expo-keep-awake`, avec le téléphone simulé.
   Bureau : sans effet. **Android et iOS ne sont pas encore branchés** (« pas disponible »).

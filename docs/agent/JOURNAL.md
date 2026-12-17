@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-17 (3) — Écran allumé sur Android par le thread UI Java (B-073f2)
+- Élément : B-073f2, suite directe de #35 ; priorités n° 2 et 6.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - Petite classe Java `dev.naflow.android.Fenetre` (`runOnUiThread` puis
+    `addFlags`/`clearFlags`), compilée en dex par le `build.rs` de `naflow-android` (copié
+    de la coque web) et chargée en mémoire.
+  - `naflow-shell` confie l'`AndroidApp` à `naflow-android`. Un deuxième bloc `unsafe`
+    emprunte la référence de l'activité, comme la coque web. L'état est réappliqué si
+    l'activité est recréée.
+  - ADR 0011 amendé, SECURITY.md et architecture à jour.
+  - CI : contrôle facultatif `CONTROLE_AVANT_RETOUR` du script natif. Il lit le bloc
+    complet de la fenêtre de l'app dans `dumpsys window`, puisque les drapeaux `fl=` sont
+    sur une ligne à part sous Android 14 : c'est ce qui avait fait échouer la première
+    tentative.
+- Vérifié en local :
+  - le contrôle, essayé tel quel avec un faux `adb` au format d'Android 14 : il réussit
+    avec le drapeau, échoue sans, et ignore les autres fenêtres qui l'ont ;
+  - l'APK de l'app d'essai contient bien `Fenetre` ;
+  - clippy pour Android (shell, démo, coque, essai) et le workspace ; iOS ; `cargo deny` ;
+    tests complets ; TSX ; `tsc`.
+- PR : #PR
+
 ## 2026-12-17 (2) — Écran allumé (B-073f) : API, et un blocage Android trouvé par l'émulateur
 - Élément : B-073 (suite), priorités n° 2 et 6.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
