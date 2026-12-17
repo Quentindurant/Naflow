@@ -316,3 +316,30 @@ fn liens_depuis_le_javascript() {
     assert!(h.has_text("lien « javascript:alert(1) » refusé : schéma interdit"));
     assert_eq!(telephone.opened_urls(), vec!["https://naflow.dev"]);
 }
+
+/// Écran allumé (B-073) : appels synchrones.
+const ECRAN_ALLUME: &str = r#"
+const appel = (nom) => JSON.parse(__naflow.native(nom, "null"));
+appel("keepAwake.activate");
+const actif = __naflow.cell(JSON.stringify("activé"));
+globalThis.__naflow_dispatch = () => {
+  appel("keepAwake.deactivate");
+  __naflow.set(actif, JSON.stringify("désactivé"));
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: { $cell: actif } } },
+  { k: "button", p: { content: "Éteindre", onClick: { $cb: 1 } } },
+] });
+"#;
+
+#[test]
+fn ecran_allume_depuis_le_javascript() {
+    use naflow::modules::mock::MockBackend;
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = ecran(ECRAN_ALLUME);
+    assert!(h.has_text("activé") && telephone.keep_awake());
+    h.tap_text("Éteindre");
+    assert!(h.has_text("désactivé") && !telephone.keep_awake());
+}

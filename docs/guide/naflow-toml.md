@@ -80,7 +80,7 @@ Une permission n'est déclarée **que** si le module qui en a besoin est actif.
 |---|---|---|---|
 | `device`, `application`, `linking`, `clipboard`, `battery`, `localization` | — | — | non |
 | `haptics` | `VIBRATE` | — | non |
-| `keep_awake` | `WAKE_LOCK` | — | non |
+| `keep_awake` | — (drapeau de la fenêtre) | — | non |
 | `network` | `ACCESS_NETWORK_STATE` | — | non |
 | `status_bar`, `splash_screen`, `screen_orientation`, `system_ui`, `brightness` | — | — | non |
 | `storage`, `secure_store`, `file_system`, `sqlite` | — | — | non |

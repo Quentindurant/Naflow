@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-17 (2) — Écran allumé (B-073f), sans JNI ni `unsafe`
+- Élément : B-073 (suite), priorités n° 2 et 6.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait : `keep_awake::{activate, deactivate}`, comme `expo-keep-awake`.
+  - Android : `AndroidApp::set_window_flags(KEEP_SCREEN_ON)`, API sûre d'`android-activity`.
+    `naflow-shell` confie l'activité à `naflow-android` au démarrage, et l'état voulu est
+    réappliqué si Android recrée l'activité.
+  - Bureau : sans effet. Téléphone simulé : `keep_awake()`.
+  - `keepAwake` dans `@naflow/ui`.
+  - Découvert en chemin : `[modules] keep_awake` ajoutait la permission `WAKE_LOCK`, inutile
+    pour un drapeau de fenêtre. Elle est retirée (moindre privilège), avec un test.
+  - CI : le script natif accepte un contrôle facultatif avant la touche retour
+    (`CONTROLE_AVANT_RETOUR`). L'app d'essai l'utilise pour lire `KEEP_SCREEN_ON` sur sa
+    fenêtre dans `dumpsys window`. La commande a été essayée avec un faux `adb`, avec et
+    sans le drapeau.
+- Vérifié en local : tests du module, du pont, TSX, `naflow-config` ; `tsc` ; clippy pour
+  Android (shell, démo, essai) et le workspace ; iOS ; `cargo deny` ; tests complets.
+- PR : #PR
+
 ## 2026-12-17 — Ouverture de liens (B-073e), Dependabot #33
 - Départ : trois passages planifiés en attente (session arrêtée entre-temps), traités en
   un seul. CI de `main` verte, PRIORITES inchangées.

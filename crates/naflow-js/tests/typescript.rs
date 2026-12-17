@@ -244,6 +244,35 @@ fn liens_depuis_typescript() {
     assert_eq!(telephone.opened_urls(), vec!["https://naflow.dev"]);
 }
 
+/// Écran allumé (B-073) en TypeScript.
+const ECRAN_ALLUME_TSX: &str = r#"
+import { Button, Col, Text, keepAwake, mount } from "@naflow/ui";
+
+mount(() => {
+  keepAwake.activate();
+  return (
+    <Col>
+      <Text>Lecture</Text>
+      <Button onClick={() => keepAwake.deactivate()}>Pause</Button>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn ecran_allume_depuis_typescript() {
+    use naflow::modules::mock::MockBackend;
+    let js = compile("ecran-allume", ECRAN_ALLUME_TSX);
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(telephone.keep_awake(), "activé au montage");
+    h.tap_text("Pause");
+    assert!(!telephone.keep_awake());
+}
+
 #[test]
 #[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
 fn modules_natifs_depuis_typescript() {

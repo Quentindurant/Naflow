@@ -35,6 +35,7 @@ struct State {
     haptics: Vec<Feedback>,
     opened_urls: Vec<String>,
     url_handlers: bool,
+    keep_awake: bool,
 }
 
 impl Default for MockBackend {
@@ -66,6 +67,7 @@ impl MockBackend {
                 haptics: Vec::new(),
                 opened_urls: Vec::new(),
                 url_handlers: true,
+                keep_awake: false,
             })),
         }
     }
@@ -128,6 +130,11 @@ impl MockBackend {
         self.state().url_handlers = present;
     }
 
+    /// `true` si l'app a demandé de garder l'écran allumé.
+    pub fn keep_awake(&self) -> bool {
+        self.state().keep_awake
+    }
+
     /// Installe ce téléphone simulé pour le thread courant, jusqu'à la destruction du garde.
     #[must_use = "le backend simulé est retiré dès que le garde est détruit"]
     pub fn install(&self) -> BackendGuard {
@@ -185,6 +192,11 @@ impl Backend for MockBackend {
             return Err(Error::NoHandler(url.to_string()));
         }
         state.opened_urls.push(url.to_string());
+        Ok(())
+    }
+
+    fn keep_awake(&self, on: bool) -> Result<()> {
+        self.state().keep_awake = on;
         Ok(())
     }
 

@@ -9,7 +9,7 @@
 //! le focus peut lire le presse-papiers.
 
 use naflow::modules::haptics::{self, Impact, Notification};
-use naflow::modules::{clipboard, linking, Error};
+use naflow::modules::{clipboard, keep_awake, linking, Error};
 use naflow::prelude::*;
 
 /// Résultat d'un essai : nom et erreur éventuelle.
@@ -82,12 +82,20 @@ fn liens() -> Result<(), String> {
     }
 }
 
+/// Garde l'écran allumé, et le laisse ainsi : la CI lit ensuite le drapeau
+/// `KEEP_SCREEN_ON` de la fenêtre dans `dumpsys window`, avant de fermer l'app.
+fn ecran_allume() -> Result<(), String> {
+    keep_awake::deactivate().map_err(|e| format!("désactivation : {e}"))?;
+    keep_awake::activate().map_err(|e| format!("activation : {e}"))
+}
+
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
     let essais = vec![
         Essai { nom: "presse-papiers", erreur: presse_papiers().err() },
         Essai { nom: "haptique", erreur: retour_haptique().err() },
         Essai { nom: "liens", erreur: liens().err() },
+        Essai { nom: "écran allumé", erreur: ecran_allume().err() },
     ];
     for essai in &essais {
         match essai.erreur {
@@ -135,6 +143,7 @@ mod tests {
         }
         assert!(telephone.clipboard().unwrap().contains("🎉"));
         assert_eq!(telephone.haptics().len(), 7, "les 7 retours haptiques sont joués");
+        assert!(telephone.keep_awake(), "l'écran reste allumé pour le contrôle de la CI");
     }
 
     #[test]

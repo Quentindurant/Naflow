@@ -1,5 +1,5 @@
 //! Modules natifs depuis TypeScript (B-100) : `device`, `application`, `permissions`,
-//! `clipboard`, `haptics` et `linking` de
+//! `clipboard`, `haptics`, `linking` et `keepAwake` de
 //! `@naflow/ui` appellent `__naflow.native(nom, argument)`, qui passe par `naflow-modules`
 //! (le même code que pour une app en Rust, et le même téléphone simulé dans les tests).
 //!
@@ -9,7 +9,7 @@
 
 use naflow::modules::haptics::{Impact, Notification};
 use naflow::modules::{
-    application, clipboard, device, haptics, linking, permissions, Permission, PermissionStatus, Platform,
+    application, clipboard, device, haptics, keep_awake, linking, permissions, Permission, PermissionStatus, Platform,
 };
 use serde_json::{json, Value};
 
@@ -99,6 +99,8 @@ fn call(name: &str, arg: &Value) -> Result<Value, String> {
             haptics::notification(kind).map(|()| Value::Null).map_err(|e| e.to_string())
         }
         "haptics.selection" => haptics::selection().map(|()| Value::Null).map_err(|e| e.to_string()),
+        "keepAwake.activate" => keep_awake::activate().map(|()| Value::Null).map_err(|e| e.to_string()),
+        "keepAwake.deactivate" => keep_awake::deactivate().map(|()| Value::Null).map_err(|e| e.to_string()),
         _ => Err(format!("module natif « {name} » inconnu")),
     }
 }

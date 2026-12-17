@@ -36,6 +36,7 @@ pub mod application;
 pub mod clipboard;
 pub mod device;
 pub mod haptics;
+pub mod keep_awake;
 pub mod linking;
 pub mod mock;
 pub mod permissions;
@@ -195,6 +196,12 @@ pub trait Backend: Send + Sync {
     fn open_url(&self, url: &str) -> Result<()> {
         let _ = url;
         Err(Error::unsupported("ouverture de liens"))
+    }
+
+    /// Garde l'écran allumé (`true`) ou rend la main au système (`false`).
+    fn keep_awake(&self, on: bool) -> Result<()> {
+        let _ = on;
+        Err(Error::unsupported("écran allumé"))
     }
 
     /// Joue un retour haptique ; un appareil sans vibreur l'ignore sans erreur.

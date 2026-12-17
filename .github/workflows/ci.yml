@@ -271,10 +271,13 @@ jobs:
       # B-073 : les modules natifs appelés par JNI fonctionnent sur le vrai Android
       # (presse-papiers : écriture puis relecture, accents et émoji compris ; vibreur : chaque
       # retour haptique, avec la permission VIBRATE du manifeste ; liens : Intent ACTION_VIEW,
-      # « aucune app » pour un schéma inconnu).
-      - name: "Modules natifs sur l'appareil : presse-papiers, vibreur et liens par JNI"
+      # « aucune app » pour un schéma inconnu ; écran allumé : drapeau KEEP_SCREEN_ON lu dans
+      # dumpsys window).
+      - name: "Modules natifs sur l'appareil : presse-papiers, vibreur, liens, écran allumé"
         run: |
           naflow -C examples/essai-modules build android --architecture x86_64
+          # Écran allumé : le drapeau KEEP_SCREEN_ON doit être sur la fenêtre de l'app.
+          export CONTROLE_AVANT_RETOUR='adb shell dumpsys window windows | awk "/Window\\{.*dev\\.naflow\\.essai\\.modules/{f=1} f && /mAttrs/{print; exit}" | tee /dev/stderr | grep -q KEEP_SCREEN_ON'
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-essai-modules.apk \
             dev.naflow.essai.modules "$RUNNER_TEMP/essai/modules"
           journal="$RUNNER_TEMP/essai/modules/logcat.txt"
@@ -283,6 +286,7 @@ jobs:
           grep -F "essai modules : vibreur présent :" "$journal"
           grep -F "essai modules : haptique ok" "$journal"
           grep -F "essai modules : liens ok" "$journal"
+          grep -F "essai modules : écran allumé ok" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1
           fi

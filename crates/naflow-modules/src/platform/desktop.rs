@@ -74,6 +74,11 @@ impl Backend for DesktopBackend {
             .map_err(|e| crate::Error::Platform(format!("ouverture de « {url} » : {e}")))
     }
 
+    /// Sans effet sur le bureau.
+    fn keep_awake(&self, _on: bool) -> crate::Result<()> {
+        Ok(())
+    }
+
     /// Pas de vibreur : sans effet, comme un téléphone qui n'en a pas.
     fn haptic(&self, _feedback: crate::haptics::Feedback) -> crate::Result<()> {
         Ok(())
