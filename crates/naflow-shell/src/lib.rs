@@ -431,8 +431,6 @@ where
 {
     use winit::platform::android::EventLoopBuilderExtAndroid;
     android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info));
-    // Les modules natifs agissent sur la fenêtre de cette activité (écran allumé…).
-    naflow_android::set_activity(&android_app);
     let event_loop = EventLoop::builder().with_android_app(android_app).build().expect("boucle d'événements");
     run_with_event_loop(event_loop, config, build);
 }

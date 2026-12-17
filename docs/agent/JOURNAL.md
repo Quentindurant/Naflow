@@ -12,23 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
-## 2026-12-17 (2) — Écran allumé (B-073f), sans JNI ni `unsafe`
+## 2026-12-17 (2) — Écran allumé (B-073f) : API, et un blocage Android trouvé par l'émulateur
 - Élément : B-073 (suite), priorités n° 2 et 6.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
 - Fait : `keep_awake::{activate, deactivate}`, comme `expo-keep-awake`.
-  - Android : `AndroidApp::set_window_flags(KEEP_SCREEN_ON)`, API sûre d'`android-activity`.
-    `naflow-shell` confie l'activité à `naflow-android` au démarrage, et l'état voulu est
-    réappliqué si Android recrée l'activité.
-  - Bureau : sans effet. Téléphone simulé : `keep_awake()`.
-  - `keepAwake` dans `@naflow/ui`.
+  - Téléphone simulé : `keep_awake()`. Bureau : sans effet. `keepAwake` dans `@naflow/ui`.
   - Découvert en chemin : `[modules] keep_awake` ajoutait la permission `WAKE_LOCK`, inutile
     pour un drapeau de fenêtre. Elle est retirée (moindre privilège), avec un test.
-  - CI : le script natif accepte un contrôle facultatif avant la touche retour
-    (`CONTROLE_AVANT_RETOUR`). L'app d'essai l'utilise pour lire `KEEP_SCREEN_ON` sur sa
-    fenêtre dans `dumpsys window`. La commande a été essayée avec un faux `adb`, avec et
-    sans le drapeau.
+- Essai Android (première version de la PR) : `AndroidApp::set_window_flags`, API sûre
+  d'`android-activity`. Sur l'émulateur, les essais se sont arrêtés net après le vibreur.
+  Cause, lue dans les sources : `poll_events` garde le verrou de l'app pendant l'attente,
+  et winit appelle tous les rappels à l'intérieur. `set_window_flags` attend donc ce
+  verrou indéfiniment, depuis n'importe quel thread. Ma vérification locale (faux `adb`)
+  ne pouvait pas le voir.
+- Correction (n° 1) : le branchement Android est retiré. Android répond « pas disponible »
+  au lieu de bloquer. L'analyse et les deux pistes sont notées en B-073f2 :
+  `Window.addFlags` sur le thread UI Java, ou `ANativeActivity_setWindowFlags` avec un
+  ADR. Le contrôle CI correspondant est retiré avec le code qu'il vérifiait.
 - Vérifié en local : tests du module, du pont, TSX, `naflow-config` ; `tsc` ; clippy pour
-  Android (shell, démo, essai) et le workspace ; iOS ; `cargo deny` ; tests complets.
+  Android et le workspace ; tests complets.
 - PR : #35
 
 ## 2026-12-17 — Ouverture de liens (B-073e), Dependabot #33

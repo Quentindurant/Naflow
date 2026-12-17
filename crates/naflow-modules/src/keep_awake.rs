@@ -16,7 +16,7 @@
 //!
 //! | Plateforme | Écran allumé |
 //! |---|---|
-//! | Android | `FLAG_KEEP_SCREEN_ON` de la fenêtre (API sûre d'`android-activity`), réappliqué si l'activité est recréée |
+//! | Android | pas encore branché : [`Error::Unsupported`](crate::Error::Unsupported). `AndroidApp::set_window_flags` se bloque tant que winit attend des évènements (verrou tenu par `poll_events`) ; il faudra `Window.addFlags` sur le thread UI Java (B-073f2) |
 //! | iOS | pas encore branché : [`Error::Unsupported`](crate::Error::Unsupported) |
 //! | bureau | sans effet |
 

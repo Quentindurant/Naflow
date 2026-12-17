@@ -11,11 +11,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 
 ### Ajouté
 - **Écran allumé** (B-073f) : `naflow::modules::keep_awake::{activate, deactivate}` en Rust
-  et `keepAwake` dans `@naflow/ui`, comme `expo-keep-awake`. Sur Android, le drapeau
-  `FLAG_KEEP_SCREEN_ON` de la fenêtre est posé par l'API sûre d'`android-activity` : pas de
-  JNI ni d'`unsafe`. Il est réappliqué si Android recrée l'activité. La coque native
-  confie maintenant son activité à `naflow-android` au démarrage. Bureau : sans effet ; iOS
-  à venir.
+  et `keepAwake` dans `@naflow/ui`, comme `expo-keep-awake`, avec le téléphone simulé.
+  Bureau : sans effet. **Android et iOS ne sont pas encore branchés** (« pas disponible »).
+  Sur Android, `AndroidApp::set_window_flags` se bloque tant que winit attend des
+  évènements ; il faudra passer par le thread UI Java (B-073f2).
 - **Ouverture de liens** (B-073e) : `naflow::modules::linking::open_url` en Rust et
   `await linking.openURL(url)` en TypeScript, comme `Linking.openURL` d'Expo. Un lien est
   vérifié avant d'atteindre le système : `javascript:`, `file:`, `content:`, `intent:`,
