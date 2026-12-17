@@ -31,7 +31,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     quitter l'app.
 - Vérifié en local : tests du module (schémas acceptés et refusés), du pont, TSX ; `tsc` ;
   clippy pour Android et le workspace ; compilation iOS et Windows ; tests complets.
-- PR : #PR
+- PR : #34
 
 ## 2026-12-16 (2) — Retour haptique en Rust et en TypeScript, Android par JNI (B-073d)
 - Élément : B-073 (suite) ; priorités n° 2 et 6.
