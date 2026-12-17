@@ -29,7 +29,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     sans le drapeau.
 - Vérifié en local : tests du module, du pont, TSX, `naflow-config` ; `tsc` ; clippy pour
   Android (shell, démo, essai) et le workspace ; iOS ; `cargo deny` ; tests complets.
-- PR : #PR
+- PR : #35
 
 ## 2026-12-17 — Ouverture de liens (B-073e), Dependabot #33
 - Départ : trois passages planifiés en attente (session arrêtée entre-temps), traités en
