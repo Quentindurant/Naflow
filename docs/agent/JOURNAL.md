@@ -25,7 +25,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   MAIN/LAUNCHER (ajouté par `cargo-apk`) ; tests du module, du pont, TSX ; `tsc` ; clippy
   pour Android et le workspace ; tests complets.
 - Non couvert : un lien reçu quand l'app tourne déjà (`onNewIntent`), noté B-073e3.
-- PR : #37
+- Résultat : 12 jobs verts du premier coup. Sur l'émulateur Android 14, l'app lancée par une intention VIEW lit `naflow-essai://ecran/42?x=1`.
+- PR : #37, fusionnée.
+- Prochain passage : B-073c (iOS : presse-papiers, vibreur, liens, écran allumé ; compilation seulement), B-006b (zone sûre iOS), ou B-077 (barre d'état, orientation : même classe Java Android).
 
 ## 2026-12-17 (3) — Écran allumé sur Android par le thread UI Java (B-073f2)
 - Élément : B-073f2, suite directe de #35 ; priorités n° 2 et 6.
