@@ -33,7 +33,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - l'APK de l'app d'essai contient bien `Fenetre` ;
   - clippy pour Android (shell, démo, coque, essai) et le workspace ; iOS ; `cargo deny` ;
     tests complets ; TSX ; `tsc`.
-- PR : #36
+- Résultat : 12 jobs verts du premier coup. Sur l'émulateur Android 14, la fenêtre de l'app porte `fl=KEEP_SCREEN_ON …`, et tous les essais passent (`écran allumé ok`).
+- PR : #36, fusionnée.
+- Prochain passage : B-073e2 (lien de lancement : `getIntent().getData()` de l'activité, désormais accessible), puis B-073c (iOS) / B-006b, ou B-077 (barre d'état, orientation : même classe Java).
 
 ## 2026-12-17 (2) — Écran allumé (B-073f) : API, et un blocage Android trouvé par l'émulateur
 - Élément : B-073 (suite), priorités n° 2 et 6.
