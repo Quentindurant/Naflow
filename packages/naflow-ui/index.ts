@@ -612,10 +612,15 @@ export const haptics = {
  *
  * Les schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) sont
  * refusés : la promesse est rejetée, comme quand aucune app ne sait ouvrir le lien.
+ *
+ * `getInitialURL()` donne le lien qui a lancé l'app (`null` si elle a été ouverte
+ * normalement), pour afficher le bon écran au démarrage. Sur Android, l'app reçoit les
+ * liens de son schéma déclaré dans `naflow.toml` (`[liens] schema = "monapp"`).
  * Android et bureau ; iOS arrive (B-073).
  */
 export const linking = {
   openURL: (url: string): Promise<void> => nativeAsync<null>("linking.openURL", url).then(() => undefined),
+  getInitialURL: (): Promise<string | null> => nativeAsync<string | null>("linking.getInitialURL"),
 };
 
 /**

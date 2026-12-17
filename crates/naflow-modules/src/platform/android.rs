@@ -56,6 +56,10 @@ impl Backend for AndroidBackend {
         })
     }
 
+    fn initial_url(&self) -> Result<Option<String>> {
+        naflow_android::launch_url().map_err(|e| Error::Platform(e.to_string()))
+    }
+
     fn keep_awake(&self, on: bool) -> Result<()> {
         naflow_android::keep_screen_on(on).map_err(|e| Error::Platform(e.to_string()))
     }

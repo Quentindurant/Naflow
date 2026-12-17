@@ -430,3 +430,20 @@ fn ecran_allume_absent_de_la_plateforme() {
         Err(Error::Unsupported { feature: "écran allumé", platform: Platform::current() })
     );
 }
+
+#[test]
+fn lien_de_lancement() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    assert_eq!(linking::initial_url(), Ok(None), "ouverte normalement");
+    simule.set_initial_url(Some("monapp://commande/42"));
+    assert_eq!(linking::initial_url().unwrap().as_deref(), Some("monapp://commande/42"));
+
+    let _bureau = set_thread_backend(native_backend());
+    assert_eq!(linking::initial_url(), Ok(None), "pas de lien sur le bureau");
+    let _minimal = set_thread_backend(Arc::new(Minimal));
+    assert_eq!(
+        linking::initial_url(),
+        Err(Error::Unsupported { feature: "lien de lancement", platform: Platform::current() })
+    );
+}

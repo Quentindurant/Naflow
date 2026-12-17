@@ -1,5 +1,6 @@
-//! Module `linking` (équivalent de `Linking.openURL` d'Expo) : ouvrir un lien dans l'app
-//! qui sait le traiter (navigateur, téléphone, messagerie, autre app).
+//! Module `linking` (équivalent de `Linking.openURL` et `Linking.getInitialURL` d'Expo) :
+//! ouvrir un lien dans l'app qui sait le traiter (navigateur, téléphone, messagerie, autre
+//! app), et lire le lien qui a lancé l'app ([`initial_url`]).
 //!
 //! ```
 //! use naflow_modules::{linking, mock::MockBackend};
@@ -22,6 +23,10 @@
 //! | Android | `Intent.ACTION_VIEW` (JNI dans `naflow-android`) ; [`Error::NoHandler`](crate::Error::NoHandler) si aucune app ne sait l'ouvrir |
 //! | iOS | pas encore branché : [`Error::Unsupported`](crate::Error::Unsupported) |
 //! | bureau | `xdg-open` (Linux), `open` (macOS), `rundll32 url.dll` (Windows) |
+//!
+//! Le lien de lancement ([`initial_url`]) vient de l'intention de l'activité sur Android
+//! (`getIntent().getDataString()`) ; une app le reçoit si son schéma est déclaré dans
+//! `naflow.toml` (`[liens] schema = "monapp"`). Sur le bureau, il n'y en a pas (`None`).
 
 use crate::{backend, Error, Result};
 
@@ -70,4 +75,10 @@ pub fn check_url(url: &str) -> Result<String> {
 pub fn open_url(url: &str) -> Result<()> {
     check_url(url)?;
     backend().open_url(url)
+}
+
+/// Le lien qui a lancé l'app (`monapp://commande/42`, `https://monapp.fr/…`), ou `None` si
+/// elle a été ouverte normalement. À lire au démarrage, pour afficher le bon écran.
+pub fn initial_url() -> Result<Option<String>> {
+    backend().initial_url()
 }

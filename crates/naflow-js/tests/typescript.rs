@@ -244,6 +244,36 @@ fn liens_depuis_typescript() {
     assert_eq!(telephone.opened_urls(), vec!["https://naflow.dev"]);
 }
 
+/// Lien de lancement (B-073) en TypeScript.
+const LIEN_DE_LANCEMENT_TSX: &str = r#"
+import { Col, Text, linking, mount, signal } from "@naflow/ui";
+
+mount(() => {
+  const ecran = signal("accueil");
+  linking.getInitialURL().then((url) => {
+    if (url?.startsWith("monapp://commande/")) ecran.set(`commande ${url.split("/").pop()}`);
+  });
+  return (
+    <Col>
+      <Text>{() => `Écran : ${ecran.get()}`}</Text>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn lien_de_lancement_depuis_typescript() {
+    use naflow::modules::mock::MockBackend;
+    let js = compile("lien-de-lancement", LIEN_DE_LANCEMENT_TSX);
+    let telephone = MockBackend::new();
+    telephone.set_initial_url(Some("monapp://commande/42"));
+    let _garde = telephone.install();
+
+    let h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Écran : commande 42"), "l'app ouvre l'écran du lien au démarrage");
+}
+
 /// Écran allumé (B-073) en TypeScript.
 const ECRAN_ALLUME_TSX: &str = r#"
 import { Button, Col, Text, keepAwake, mount } from "@naflow/ui";

@@ -35,6 +35,13 @@ uses_cleartext_traffic = false
 config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
 orientation = "unspecified"
 
+[[package.metadata.android.application.activity.intent_filter]]
+actions = ["android.intent.action.VIEW"]
+categories = ["android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"]
+
+[[package.metadata.android.application.activity.intent_filter.data]]
+scheme = "naflow-essai"
+
 [package.metadata.android.sdk]
 min_sdk_version = 26
 target_sdk_version = 34

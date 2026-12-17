@@ -137,6 +137,7 @@ pub(crate) fn native_async(name: &str, arg_json: &str, callback: u32) {
             Some(text) => answer(clipboard::set_string(text).map(|()| Value::Null).map_err(|e| e.to_string())),
             None => answer(Err("clipboard.setString attend du texte".into())),
         },
+        "linking.getInitialURL" => answer(linking::initial_url().map(|u| json!(u)).map_err(|e| e.to_string())),
         "linking.openURL" => match arg.as_str() {
             Some(url) => answer(linking::open_url(url).map(|()| Value::Null).map_err(|e| e.to_string())),
             None => answer(Err("linking.openURL attend un lien".into())),

@@ -75,6 +75,12 @@ fn liens() -> Result<(), String> {
     if !cfg!(target_os = "android") {
         return Ok(());
     }
+    // Lien de lancement : la CI lance l'app par une intention VIEW sur
+    // `naflow-essai://ecran/42?x=1` (schéma déclaré dans naflow.toml) ; on le journalise.
+    match linking::initial_url() {
+        Ok(lien) => log::info!("essai modules : lien de lancement : {}", lien.as_deref().unwrap_or("aucun")),
+        Err(e) => return Err(format!("lien de lancement : {e}")),
+    }
     let url = "naflow-essai-sans-app://essai";
     match linking::open_url(url) {
         Err(Error::NoHandler(_)) => Ok(()),

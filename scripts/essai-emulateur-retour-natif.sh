@@ -12,6 +12,8 @@
 # Si la variable CONTROLE_AVANT_RETOUR contient une commande, elle est lancée pendant que
 # l'app est affichée, avant la touche retour ; son échec fait échouer l'essai (exemple :
 # lire un drapeau de la fenêtre dans `dumpsys window`).
+# Si la variable LIEN_DE_LANCEMENT contient un lien, l'app est lancée par une intention
+# VIEW sur ce lien (comme un lien cliqué ailleurs), résolue par le filtre du manifeste.
 # Captures et journaux sont écrits dans le dossier de sortie.
 #
 # Usage : scripts/essai-emulateur-retour-natif.sh app.apk paquet [dossier-de-sortie]
@@ -38,7 +40,12 @@ au_premier_plan() {
 
 adb logcat -c || true
 adb install -r "$APK" > /dev/null || echec "installation de $APK impossible"
-adb shell am start -W -n "$PAQUET/$ACTIVITE" > "$SORTIE/demarrage.txt" || echec "démarrage impossible"
+if [ -n "${LIEN_DE_LANCEMENT:-}" ]; then
+  adb shell am start -W -a android.intent.action.VIEW -d "'$LIEN_DE_LANCEMENT'" "$PAQUET" \
+    > "$SORTIE/demarrage.txt" || echec "démarrage par le lien $LIEN_DE_LANCEMENT impossible"
+else
+  adb shell am start -W -n "$PAQUET/$ACTIVITE" > "$SORTIE/demarrage.txt" || echec "démarrage impossible"
+fi
 
 pid=""
 for _ in $(seq 1 60); do
