@@ -17,4 +17,3 @@ sdk_cible = 34
 clipboard = true
 haptics = true
 linking = true
-keep_awake = true

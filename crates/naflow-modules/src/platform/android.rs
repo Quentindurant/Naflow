@@ -56,10 +56,6 @@ impl Backend for AndroidBackend {
         })
     }
 
-    fn keep_awake(&self, on: bool) -> Result<()> {
-        naflow_android::keep_screen_on(on).map_err(|e| Error::Platform(e.to_string()))
-    }
-
     fn haptic(&self, feedback: crate::haptics::Feedback) -> Result<()> {
         let (timings, amplitudes) = feedback.android_waveform();
         naflow_android::vibrate(timings, amplitudes).map_err(|e| Error::Platform(e.to_string()))
