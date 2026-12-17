@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Lien de lancement** (B-073e2) : `naflow::modules::linking::initial_url()` en Rust et
+  `await linking.getInitialURL()` en TypeScript, comme `Linking.getInitialURL` d'Expo. Une
+  app lancée par `monapp://commande/42` peut ouvrir le bon écran au démarrage. Sur
+  Android, il est lu par `getIntent().getDataString()`, et l'app reçoit les liens du
+  schéma déclaré par `[liens] schema` dans `naflow.toml`. Vérifié sur l'émulateur ; iOS à
+  venir.
 - **Écran allumé sur Android** (B-073f2) : `keep_awake` (Rust) et `keepAwake`
   (TypeScript) posent `FLAG_KEEP_SCREEN_ON` sur la fenêtre, sur le thread UI Java, par une
   petite classe Java compilée en dex dans `naflow-android` (comme la coque web). La coque

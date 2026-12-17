@@ -36,6 +36,7 @@ struct State {
     opened_urls: Vec<String>,
     url_handlers: bool,
     keep_awake: bool,
+    initial_url: Option<String>,
 }
 
 impl Default for MockBackend {
@@ -68,6 +69,7 @@ impl MockBackend {
                 opened_urls: Vec::new(),
                 url_handlers: true,
                 keep_awake: false,
+                initial_url: None,
             })),
         }
     }
@@ -128,6 +130,11 @@ impl MockBackend {
     /// `false` : aucune app ne sait ouvrir les liens ([`Error::NoHandler`]). `true` par défaut.
     pub fn set_url_handlers(&self, present: bool) {
         self.state().url_handlers = present;
+    }
+
+    /// Simule une app lancée par un lien (`Some("monapp://commande/42")`) ou normalement.
+    pub fn set_initial_url(&self, url: Option<&str>) {
+        self.state().initial_url = url.map(str::to_string);
     }
 
     /// `true` si l'app a demandé de garder l'écran allumé.
@@ -193,6 +200,10 @@ impl Backend for MockBackend {
         }
         state.opened_urls.push(url.to_string());
         Ok(())
+    }
+
+    fn initial_url(&self) -> Result<Option<String>> {
+        Ok(self.state().initial_url.clone())
     }
 
     fn keep_awake(&self, on: bool) -> Result<()> {

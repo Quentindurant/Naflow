@@ -198,6 +198,11 @@ pub trait Backend: Send + Sync {
         Err(Error::unsupported("ouverture de liens"))
     }
 
+    /// Le lien qui a lancé l'app, s'il y en a un.
+    fn initial_url(&self) -> Result<Option<String>> {
+        Err(Error::unsupported("lien de lancement"))
+    }
+
     /// Garde l'écran allumé (`true`) ou rend la main au système (`false`).
     fn keep_awake(&self, on: bool) -> Result<()> {
         let _ = on;

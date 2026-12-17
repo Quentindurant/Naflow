@@ -18,3 +18,7 @@ clipboard = true
 haptics = true
 linking = true
 keep_awake = true
+
+# Liens de l'app : la CI la lance par `naflow-essai://…` (lien de lancement).
+[liens]
+schema = "naflow-essai"

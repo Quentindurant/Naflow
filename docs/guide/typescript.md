@@ -114,7 +114,7 @@ if (permissions.status("camera") !== "granted") {
 | `permissions` | `status(permission)` : `"undetermined"`, `"granted"`, `"denied"` ou `"deniedForever"` ; `request(permission)` : affiche la demande du système si besoin, promesse tenue avec la réponse |
 | `clipboard` | `getString()` : promesse du texte du presse-papiers (`null` s'il est vide) ; `setString(texte)` : promesse tenue une fois le texte copié. Android, bureau et téléphone simulé ; iOS à venir |
 | `haptics` | `impact("light" \| "medium" \| "heavy")`, `notification("success" \| "warning" \| "error")`, `selection()` : vibration brève, ignorée sans vibreur. Android (ajoute `haptics = true` sous `[modules]`) et bureau ; iOS à venir |
-| `linking` | `openURL(url)` : promesse tenue une fois le lien confié à l'app qui sait l'ouvrir ; rejetée pour un schéma dangereux (`javascript:`, `file:`…) ou si aucune app ne sait l'ouvrir. Android et bureau ; iOS à venir |
+| `linking` | `getInitialURL()` : promesse du lien qui a lancé l'app (`null` sinon), pour ouvrir le bon écran au démarrage ; `openURL(url)` : promesse tenue une fois le lien confié à l'app qui sait l'ouvrir ; rejetée pour un schéma dangereux (`javascript:`, `file:`…) ou si aucune app ne sait l'ouvrir. Android et bureau ; iOS à venir |
 | `keepAwake` | `activate()`, `deactivate()` : garde l'écran allumé tant que l'app est affichée (vidéo, recette…). Android ; sans effet sur le bureau ; iOS à venir |
 
 ```tsx

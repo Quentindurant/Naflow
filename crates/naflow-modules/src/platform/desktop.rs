@@ -74,6 +74,11 @@ impl Backend for DesktopBackend {
             .map_err(|e| crate::Error::Platform(format!("ouverture de « {url} » : {e}")))
     }
 
+    /// Un programme de bureau n'est pas lancé par un lien.
+    fn initial_url(&self) -> crate::Result<Option<String>> {
+        Ok(None)
+    }
+
     /// Sans effet sur le bureau.
     fn keep_awake(&self, _on: bool) -> crate::Result<()> {
         Ok(())

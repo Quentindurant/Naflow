@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-17 (4) — Lien de lancement (B-073e2)
+- Élément : B-073e2 ; priorités n° 1 (liens d'un site vers l'app), 2 et 6.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait : `linking::initial_url()` et `linking.getInitialURL()`, comme Expo.
+  - Android : `getIntent().getDataString()` par l'accès à l'activité ajouté en #36, sans
+    nouveau bloc `unsafe`.
+  - Bureau : `None`. Téléphone simulé : `set_initial_url`.
+  - App d'essai : `[liens] schema = "naflow-essai"`. Le script natif peut lancer l'app
+    par une intention VIEW (`LIEN_DE_LANCEMENT`), résolue par le filtre du manifeste.
+- Vérifié en local : le manifeste de l'APK contient le filtre VIEW du schéma et
+  MAIN/LAUNCHER (ajouté par `cargo-apk`) ; tests du module, du pont, TSX ; `tsc` ; clippy
+  pour Android et le workspace ; tests complets.
+- Non couvert : un lien reçu quand l'app tourne déjà (`onNewIntent`), noté B-073e3.
+- PR : #PR
+
 ## 2026-12-17 (3) — Écran allumé sur Android par le thread UI Java (B-073f2)
 - Élément : B-073f2, suite directe de #35 ; priorités n° 2 et 6.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

@@ -343,3 +343,30 @@ fn ecran_allume_depuis_le_javascript() {
     h.tap_text("Éteindre");
     assert!(h.has_text("désactivé") && !telephone.keep_awake());
 }
+
+/// Lien de lancement (B-073) : réponse asynchrone, `null` sans lien.
+const LIEN_DE_LANCEMENT: &str = r#"
+const texte = __naflow.cell(JSON.stringify("?"));
+globalThis.__naflow_dispatch = (id, json) => {
+  if (id === 1) __naflow.nativeAsync("linking.getInitialURL", "null", 7);
+  if (id === 7) __naflow.set(texte, JSON.stringify(`Lancée par : ${JSON.parse(json).ok}`));
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "col", p: {}, c: [
+  { k: "text", p: { content: { $cell: texte } } },
+  { k: "button", p: { content: "Lire", onClick: { $cb: 1 } } },
+] });
+"#;
+
+#[test]
+fn lien_de_lancement_depuis_le_javascript() {
+    use naflow::modules::mock::MockBackend;
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = ecran(LIEN_DE_LANCEMENT);
+    h.tap_text("Lire");
+    assert!(h.has_text("Lancée par : null"));
+    telephone.set_initial_url(Some("monapp://commande/42"));
+    h.tap_text("Lire");
+    assert!(h.has_text("Lancée par : monapp://commande/42"));
+}

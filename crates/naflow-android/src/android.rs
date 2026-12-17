@@ -385,3 +385,24 @@ pub fn keep_screen_on(on: bool) -> Result<(), Error> {
     ACTIVITY.write().unwrap_or_else(PoisonError::into_inner).keep_screen_on = on;
     Ok(())
 }
+
+/// Le lien qui a lancé l'activité (`getIntent().getDataString()`), s'il y en a un.
+pub fn launch_url() -> Result<Option<String>, Error> {
+    let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
+    let Some(app) = app else {
+        return Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)"));
+    };
+    with_activity(&app, |env, activity| {
+        let intent =
+            env.call_method(activity, jni_str!("getIntent"), jni_sig!("()Landroid/content/Intent;"), &[])?.l()?;
+        if intent.is_null() {
+            return Ok(None);
+        }
+        let data = env.call_method(&intent, jni_str!("getDataString"), jni_sig!("()Ljava/lang/String;"), &[])?.l()?;
+        if data.is_null() {
+            return Ok(None);
+        }
+        let data = env.cast_local::<JString>(data)?.try_to_string(env)?;
+        Ok((!data.is_empty()).then_some(data))
+    })
+}

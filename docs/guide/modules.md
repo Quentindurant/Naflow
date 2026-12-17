@@ -30,7 +30,7 @@ permissions::request(Permission::Camera, |reponse| {
 | `permissions` | `expo-*` (`requestPermissionsAsync`) | état et demande, résultat typé | ⏳ (B-098) | ⏳ avec chaque module | accordées (Linux, Windows) |
 | `clipboard` | `expo-clipboard` | lire (`get_string`) et écrire (`set_string`) du texte | ✅ `ClipboardManager` (JNI dans `naflow-android`) ; lecture réservée à l'app qui a le focus (Android 10+) | ⏳ (`UIPasteboard`, B-073) | presse-papiers propre au programme (pas celui du système) |
 | `haptics` | `expo-haptics` | retour haptique : `impact` (léger, moyen, fort), `notification` (réussite, avertissement, erreur), `selection` | ✅ `Vibrator` + `VibrationEffect` (JNI) ; permission `VIBRATE` via `[modules] haptics = true` | ⏳ (B-073c) | sans effet (pas de vibreur) |
-| `linking` | `Linking.openURL` | `open_url` : ouvre un lien dans l'app qui sait le traiter ; schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) refusés | ✅ `Intent.ACTION_VIEW` (JNI) ; `NoHandler` si aucune app | ⏳ (B-073c) | `xdg-open`, `open`, `rundll32 url.dll` |
+| `linking` | `Linking.openURL`, `getInitialURL` | `open_url` : ouvre un lien dans l'app qui sait le traiter ; schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) refusés. `initial_url` : le lien qui a lancé l'app (schéma déclaré par `[liens]` dans `naflow.toml`) | ✅ `Intent.ACTION_VIEW` (JNI) ; `NoHandler` si aucune app ; lien de lancement : `getIntent().getDataString()` | ⏳ (B-073c) | `xdg-open`, `open`, `rundll32 url.dll` |
 | `keep_awake` | `expo-keep-awake` | `activate`, `deactivate` : garde l'écran allumé tant que l'app est affichée ; aucune permission | ✅ `FLAG_KEEP_SCREEN_ON` posé sur le thread UI Java (classe Java de `naflow-android`), réappliqué si l'activité est recréée | ⏳ (B-073c) | sans effet |
 
 Les autres modules ( stockage, position, caméra,
@@ -84,7 +84,7 @@ fn ecran_camera_refusee() {
 
 Le presse-papiers simulé se remplit avec `telephone.set_clipboard(Some("…"))` (comme une
 copie faite dans une autre app) et se lit avec `telephone.clipboard()` (ce que l'app a copié).
-`telephone.haptics()` donne les retours haptiques joués, dans l'ordre ; `telephone.opened_urls()` les liens ouverts, et `set_url_handlers(false)` simule un téléphone où aucune app ne sait les ouvrir ; `telephone.keep_awake()` dit si l'app a demandé l'écran allumé.
+`telephone.haptics()` donne les retours haptiques joués, dans l'ordre ; `telephone.opened_urls()` les liens ouverts, et `set_url_handlers(false)` simule un téléphone où aucune app ne sait les ouvrir ; `telephone.keep_awake()` dit si l'app a demandé l'écran allumé ; `set_initial_url(Some("monapp://…"))` simule une app lancée par un lien.
 
 `MockBackend::with_device(...)` et `with_app(...)` simulent un autre appareil (un iPhone,
 une vieille version d'Android…).
