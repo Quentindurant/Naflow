@@ -31,7 +31,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   ADR. Le contrôle CI correspondant est retiré avec le code qu'il vérifiait.
 - Vérifié en local : tests du module, du pont, TSX, `naflow-config` ; `tsc` ; clippy pour
   Android et le workspace ; tests complets.
-- PR : #35
+- Résultat : après la correction, 12 jobs verts ; les autres modules passent toujours sur l'émulateur.
+- PR : #35, fusionnée (1 correction).
+- Prochain passage : B-073f2 (écran allumé Android par le thread UI Java, avec la classe Java en dex), B-073e2 (lien de lancement, même besoin d'activité), ou B-073c (iOS) / B-006b.
 
 ## 2026-12-17 — Ouverture de liens (B-073e), Dependabot #33
 - Départ : trois passages planifiés en attente (session arrêtée entre-temps), traités en
