@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Écran allumé** (B-073f) : `naflow::modules::keep_awake::{activate, deactivate}` en Rust
+  et `keepAwake` dans `@naflow/ui`, comme `expo-keep-awake`. Sur Android, le drapeau
+  `FLAG_KEEP_SCREEN_ON` de la fenêtre est posé par l'API sûre d'`android-activity` : pas de
+  JNI ni d'`unsafe`. Il est réappliqué si Android recrée l'activité. La coque native
+  confie maintenant son activité à `naflow-android` au démarrage. Bureau : sans effet ; iOS
+  à venir.
 - **Ouverture de liens** (B-073e) : `naflow::modules::linking::open_url` en Rust et
   `await linking.openURL(url)` en TypeScript, comme `Linking.openURL` d'Expo. Un lien est
   vérifié avant d'atteindre le système : `javascript:`, `file:`, `content:`, `intent:`,
@@ -230,6 +236,8 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- `[modules] keep_awake = true` n'ajoute plus la permission `WAKE_LOCK` au manifeste :
+  le drapeau de la fenêtre n'en demande aucune (moindre privilège).
 - Le job CI « APK Android » utilise l'action Naflow (`uses: ./`) sur la démo, comme le ferait le dépôt d'une app.
 - Qualité : tout le code est formaté (`rustfmt.toml`, 120 colonnes) et sans remarque de clippy ; un nouveau job CI « Qualité » vérifie `cargo fmt --check` et `cargo clippy -D warnings` (B-001).
 - La démo et `scripts/build-android.sh` passent par la CLI : le bloc Android de

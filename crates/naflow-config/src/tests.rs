@@ -101,6 +101,15 @@ fn permissions_android_minimales() {
 }
 
 #[test]
+fn modules_sans_permission() {
+    // Écran allumé : drapeau de la fenêtre, pas de `WAKE_LOCK` ; presse-papiers et liens :
+    // rien à déclarer.
+    let c = AppConfig::from_toml(&app("[modules]\nkeep_awake = true\nclipboard = true\nlinking = true\n")).unwrap();
+    assert!(c.android_permissions().is_empty(), "{:?}", c.android_permissions());
+    assert!(Module::KeepAwake.android_permissions().is_empty());
+}
+
+#[test]
 fn metadonnees_cargo_apk() {
     let c = AppConfig::from_toml(COMPLET).unwrap();
     let meta = c.cargo_apk_metadata();

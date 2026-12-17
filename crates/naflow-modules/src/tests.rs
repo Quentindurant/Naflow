@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::mock::MockBackend;
 use crate::{
-    application, backend, clipboard, device, haptics, linking, native_backend, permissions, set_thread_backend,
-    AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
+    application, backend, clipboard, device, haptics, keep_awake, linking, native_backend, permissions,
+    set_thread_backend, AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
@@ -401,5 +401,32 @@ fn liens_absents_de_la_plateforme() {
     assert_eq!(
         linking::open_url("https://naflow.dev"),
         Err(Error::Unsupported { feature: "ouverture de liens", platform: Platform::current() })
+    );
+}
+
+#[test]
+fn ecran_allume_simule() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    assert!(!simule.keep_awake());
+    keep_awake::activate().unwrap();
+    assert!(simule.keep_awake());
+    keep_awake::deactivate().unwrap();
+    assert!(!simule.keep_awake());
+}
+
+#[test]
+fn ecran_allume_sans_effet_sur_le_bureau() {
+    let _garde = set_thread_backend(native_backend());
+    assert_eq!(keep_awake::activate(), Ok(()));
+    assert_eq!(keep_awake::deactivate(), Ok(()));
+}
+
+#[test]
+fn ecran_allume_absent_de_la_plateforme() {
+    let _garde = set_thread_backend(Arc::new(Minimal));
+    assert_eq!(
+        keep_awake::activate(),
+        Err(Error::Unsupported { feature: "écran allumé", platform: Platform::current() })
     );
 }

@@ -617,3 +617,23 @@ export const haptics = {
 export const linking = {
   openURL: (url: string): Promise<void> => nativeAsync<null>("linking.openURL", url).then(() => undefined),
 };
+
+/**
+ * Module `keepAwake` (comme `expo-keep-awake`) : garde l'écran allumé tant que l'app est
+ * affichée (vidéo, recette, itinéraire…). Aucune permission n'est nécessaire.
+ *
+ * ```ts
+ * keepAwake.activate();
+ * onCleanup(() => keepAwake.deactivate());
+ * ```
+ *
+ * Android ; sans effet sur le bureau ; iOS arrive (B-073).
+ */
+export const keepAwake = {
+  activate: (): void => {
+    native<null>("keepAwake.activate");
+  },
+  deactivate: (): void => {
+    native<null>("keepAwake.deactivate");
+  },
+};

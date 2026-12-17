@@ -8,7 +8,9 @@ repository.workspace = true
 rust-version.workspace = true
 
 # Android seulement ; sur les autres plateformes la crate est vide.
-# `jni` et `ndk-context` sont déjà dans l'arbre via android-activity (mêmes versions).
+# `jni`, `ndk-context` et `android-activity` sont déjà dans l'arbre via winit (mêmes versions).
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
 ndk-context = "0.1"
+# Fenêtre de l'activité (écran allumé) : API sûre, même version que celle de winit.
+android-activity = { version = "0.6", features = ["native-activity"] }

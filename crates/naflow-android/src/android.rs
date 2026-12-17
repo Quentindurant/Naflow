@@ -1,6 +1,10 @@
-//! JNI : contexte de l'application, presse-papiers, vibreur et liens.
+//! JNI : contexte de l'application, presse-papiers, vibreur et liens ; fenêtre de l'activité
+//! (écran allumé) par l'API sûre d'`android-activity`.
 
 use std::fmt;
+use std::sync::{PoisonError, RwLock};
+
+use android_activity::{AndroidApp, WindowManagerFlags};
 
 use jni::errors::Error as JniError;
 use jni::objects::{JObject, JString, JValue};
@@ -254,4 +258,44 @@ pub fn open_url(url: &str) -> Result<(), Error> {
         )?;
         Ok(())
     })
+}
+
+/// L'activité en cours, confiée par la coque native au démarrage, et l'état voulu de
+/// l'écran (à réappliquer si Android recrée l'activité).
+static ACTIVITY: RwLock<Activity> = RwLock::new(Activity { app: None, keep_screen_on: false });
+
+struct Activity {
+    app: Option<AndroidApp>,
+    keep_screen_on: bool,
+}
+
+fn apply_keep_screen_on(app: &AndroidApp, on: bool) {
+    let flag = WindowManagerFlags::KEEP_SCREEN_ON;
+    if on {
+        app.set_window_flags(flag, WindowManagerFlags::empty());
+    } else {
+        app.set_window_flags(WindowManagerFlags::empty(), flag);
+    }
+}
+
+/// Confie l'activité à cette crate (appelé par `naflow-shell` au démarrage de chaque
+/// instance de l'activité). Réapplique l'écran allumé s'il avait été demandé.
+pub fn set_activity(app: &AndroidApp) {
+    let mut activity = ACTIVITY.write().unwrap_or_else(PoisonError::into_inner);
+    if activity.keep_screen_on {
+        apply_keep_screen_on(app, true);
+    }
+    activity.app = Some(app.clone());
+}
+
+/// Garde l'écran allumé (`FLAG_KEEP_SCREEN_ON` de la fenêtre) tant que l'app est au premier
+/// plan, ou rend la main au système. Aucune permission n'est nécessaire.
+pub fn keep_screen_on(on: bool) -> Result<(), Error> {
+    let mut activity = ACTIVITY.write().unwrap_or_else(PoisonError::into_inner);
+    let Some(app) = activity.app.clone() else {
+        return Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)"));
+    };
+    apply_keep_screen_on(&app, on);
+    activity.keep_screen_on = on;
+    Ok(())
 }

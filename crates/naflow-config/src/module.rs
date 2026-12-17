@@ -55,8 +55,8 @@ modules! {
     Clipboard => "clipboard", android: [], ios: [];
     /// Retour haptique (vibrations courtes).
     Haptics => "haptics", android: ["android.permission.VIBRATE"], ios: [];
-    /// Empêcher la mise en veille de l'écran.
-    KeepAwake => "keep_awake", android: ["android.permission.WAKE_LOCK"], ios: [];
+    /// Empêcher la mise en veille de l'écran (drapeau de la fenêtre : aucune permission).
+    KeepAwake => "keep_awake", android: [], ios: [];
     /// Niveau et état de la batterie.
     Battery => "battery", android: [], ios: [];
     /// État de la connexion réseau.

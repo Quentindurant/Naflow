@@ -9,6 +9,9 @@
 #  3. la zone sûre (barres système) est transmise au noyau : ligne « zone sûre » dans les
 #     journaux (B-006) ;
 #  4. aucun plantage, panique ni ANR dans les journaux.
+# Si la variable CONTROLE_AVANT_RETOUR contient une commande, elle est lancée pendant que
+# l'app est affichée, avant la touche retour ; son échec fait échouer l'essai (exemple :
+# lire un drapeau de la fenêtre dans `dumpsys window`).
 # Captures et journaux sont écrits dans le dossier de sortie.
 #
 # Usage : scripts/essai-emulateur-retour-natif.sh app.apk paquet [dossier-de-sortie]
@@ -55,6 +58,11 @@ echo "✅ app démarrée (pid $pid) et au premier plan"
 zone="$(adb logcat -d 2>/dev/null | grep -m1 "zone sûre :" || true)"
 [ -n "$zone" ] || echec "les marges de la zone sûre ne sont pas transmises au noyau (pas de ligne « zone sûre »)"
 echo "✅ zone sûre transmise : ${zone#*zone sûre : }"
+
+if [ -n "${CONTROLE_AVANT_RETOUR:-}" ]; then
+  bash -c "$CONTROLE_AVANT_RETOUR" || echec "contrôle avant retour en échec : $CONTROLE_AVANT_RETOUR"
+  echo "✅ contrôle avant retour : $CONTROLE_AVANT_RETOUR"
+fi
 
 adb shell input keyevent KEYCODE_BACK
 ferme=""
