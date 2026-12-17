@@ -33,7 +33,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - l'APK de l'app d'essai contient bien `Fenetre` ;
   - clippy pour Android (shell, démo, coque, essai) et le workspace ; iOS ; `cargo deny` ;
     tests complets ; TSX ; `tsc`.
-- PR : #PR
+- PR : #36
 
 ## 2026-12-17 (2) — Écran allumé (B-073f) : API, et un blocage Android trouvé par l'émulateur
 - Élément : B-073 (suite), priorités n° 2 et 6.
