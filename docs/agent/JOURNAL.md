@@ -29,7 +29,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   fenêtre décalée, valeurs aberrantes) ; clippy pour iOS (appareil et simulateur), Android
   et le workspace ; tests complets. Pas de capture : rien ne change sur le bureau.
 - Non vérifié : sur un iPhone ou un simulateur (pas de Mac), ce que verification.md dit.
-- PR : #38
+- Résultat : 12 jobs verts du premier coup, dont les deux compilations iOS et l'émulateur Android (inchangé).
+- PR : #38, fusionnée.
+- Prochain passage : B-073c (modules sur iOS, compilation seulement : presse-papiers `UIPasteboard`, liens, écran allumé `idleTimerDisabled`), B-077 (barre d'état, orientation sur Android), ou B-003 (bench en CI).
 
 ## 2026-12-17 (4) — Lien de lancement (B-073e2)
 - Élément : B-073e2 ; priorités n° 1 (liens d'un site vers l'app), 2 et 6.
