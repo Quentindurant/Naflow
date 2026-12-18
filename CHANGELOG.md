@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Zone sûre sur iOS** (B-006b) : `safe_area(vue)` et `insets()` reçoivent sur iOS les marges
+  de l'encoche, de l'îlot et de la barre d'accueil. winit donne la fenêtre entière et sa
+  zone sûre (`safeAreaInsets` de UIKit), et `Insets::from_frames` en déduit les marges.
+  C'est testé sur le PC avec des cadres d'iPhone, en portrait et en paysage. **Compilé
+  pour iOS, jamais lancé sur un iPhone ni un simulateur** (pas de Mac).
 - **Lien de lancement** (B-073e2) : `naflow::modules::linking::initial_url()` en Rust et
   `await linking.getInitialURL()` en TypeScript, comme `Linking.getInitialURL` d'Expo. Une
   app lancée par `monapp://commande/42` peut ouvrir le bon écran au démarrage. Sur
@@ -210,6 +215,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- iOS : la surface de rendu était d'abord dimensionnée à la zone sûre (`inner_size`), puis
+  à la fenêtre entière au premier redimensionnement. Elle prend maintenant tout de suite
+  toute la fenêtre (`outer_size`, comme les évènements `Resized` d'iOS).
 - Apps TypeScript : les suites de promesses (`.then`, `await`) ne s'exécutaient jamais. Une
   fonction `async` s'arrêtait à son premier `await`, car le moteur ne lançait pas les tâches
   en attente de QuickJS. Il le fait maintenant après chaque passage dans le JavaScript, et

@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-18 — Zone sûre sur iOS (B-006b)
+- Élément : B-006b (premier élément de « Maintenant » encore ouvert, sans priorité plus haute
+  débloquée).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Constat en lisant winit 0.30.13 : sur iOS, `inner_position` et `inner_size` décrivent la
+  **zone sûre** (`safeAreaInsets`), et `outer_*` la fenêtre entière. Pas besoin des
+  liaisons UIKit ni d'`unsafe`.
+- Fait :
+  - `Insets::from_frames(outer, inner, scale)` dans `naflow-core`, et `safe_area_of`
+    pour iOS dans `naflow-shell`, qui écrit la ligne « zone sûre » dans les journaux.
+  - Correction en chemin : la surface de rendu iOS était d'abord dimensionnée à la zone
+    sûre (`inner_size`), alors que les `Resized` d'iOS portent la fenêtre entière.
+    `surface_size` prend `outer_size` sur iOS ; rien ne change ailleurs.
+- Vérifié : test `marges_tirees_des_cadres_d_ios` (iPhone en portrait et en paysage,
+  fenêtre décalée, valeurs aberrantes) ; clippy pour iOS (appareil et simulateur), Android
+  et le workspace ; tests complets. Pas de capture : rien ne change sur le bureau.
+- Non vérifié : sur un iPhone ou un simulateur (pas de Mac), ce que verification.md dit.
+- PR : #PR
+
 ## 2026-12-17 (4) — Lien de lancement (B-073e2)
 - Élément : B-073e2 ; priorités n° 1 (liens d'un site vers l'app), 2 et 6.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

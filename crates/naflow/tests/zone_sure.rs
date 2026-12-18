@@ -50,3 +50,19 @@ fn marges_tirees_du_rectangle_de_contenu_d_android() {
     // Rectangle aberrant (plus grand que la fenêtre) : pas de marge négative.
     assert_eq!(Insets::from_content_rect((-5, -5, 2000, 3000), 1080, 2400, 2.0), Insets::default());
 }
+
+#[test]
+fn marges_tirees_des_cadres_d_ios() {
+    // iPhone à densité 3, écran 1179 × 2556 px. En portrait : encoche de 59 pt (177 px) en
+    // haut, barre d'accueil de 34 pt (102 px) en bas.
+    let portrait = Insets::from_frames((0, 0, 1179, 2556), (0, 177, 1179, 2556 - 177 - 102), 3.0);
+    assert_eq!(portrait, Insets { top: 59.0, right: 0.0, bottom: 34.0, left: 0.0 });
+    // En paysage : 59 pt de chaque côté, 21 pt en bas.
+    let paysage = Insets::from_frames((0, 0, 2556, 1179), (177, 0, 2556 - 354, 1179 - 63), 3.0);
+    assert_eq!(paysage, Insets { top: 0.0, right: 59.0, bottom: 21.0, left: 59.0 });
+    // Fenêtre qui ne commence pas à l'origine de l'écran (iPad en partage d'écran).
+    let decalee = Insets::from_frames((500, 0, 1000, 2000), (500, 60, 1000, 1900), 2.0);
+    assert_eq!(decalee, Insets { top: 30.0, right: 0.0, bottom: 20.0, left: 0.0 });
+    // Zone sûre aberrante (débordant la fenêtre) : pas de marge négative.
+    assert_eq!(Insets::from_frames((0, 0, 100, 100), (-10, -10, 200, 200), 1.0), Insets::default());
+}

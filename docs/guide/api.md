@@ -160,7 +160,7 @@ safe_area(col((entete(), contenu(), barre_d_onglets()))).bg(theme::SURFACE)
 
 `insets()` donne les marges (`top`, `right`, `bottom`, `left`, en pixels logiques). Le
 signal est suivi : `.padding_top(move || insets().top)` se met à jour à chaque rotation.
-Android fournit les marges ; sur ordinateur elles valent zéro ; iOS arrive ensuite (B-006b).
+Android (rectangle de contenu de la fenêtre) et iOS (`safeAreaInsets`, lu par winit) fournissent les marges ; sur ordinateur elles valent zéro. iOS : compilé, jamais lancé sur un iPhone (pas de Mac).
 Dans les tests : `Headless::set_safe_area(Insets { top: 47.0, bottom: 34.0, ..Default::default() })`.
 
 ### Bouton retour (Android)
