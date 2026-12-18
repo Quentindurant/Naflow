@@ -32,7 +32,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : 6 tests du module, 2 de la commande ; à la main avec le vrai `curl`,
   squoosh.app (nom « Squoosh », icône 1024 px) et excalidraw.com (« Excalidraw », 192 px).
   Clippy (Linux, Windows), `cargo deny`, tests complets.
-- PR : #40
+- Résultat : 13 jobs verts du premier coup. Première vraie comparaison du job « Performance » sur une PR : écarts de 1,6 % au plus.
+- PR : #40, fusionnée.
+- Prochain passage : B-011c (icône adaptative Android : avant-plan + fond depuis l'icône « maskable » du site), B-012 (projet de référence Next.js + NestJS), ou B-073c (modules iOS).
 
 ## 2026-12-18 (2) — Bench en CI avec seuil de régression (B-003)
 - Élément : B-003, premier élément du backlog (« Maintenant »).
