@@ -33,7 +33,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - référence sans `--mesures` (ce `main`-ci) : mesures seules, code 0. C'est ce que fera
     le job sur cette PR ; la vraie comparaison commence à la PR suivante.
   - Tests complets, fmt, clippy.
-- PR : #PR
+- PR : #39
 
 ## 2026-12-18 — Zone sûre sur iOS (B-006b)
 - Élément : B-006b (premier élément de « Maintenant » encore ouvert, sans priorité plus haute
