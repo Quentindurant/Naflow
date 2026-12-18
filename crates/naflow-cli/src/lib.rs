@@ -20,6 +20,7 @@ pub mod host;
 pub mod icon;
 pub mod new;
 pub mod project;
+pub mod site;
 pub mod sync;
 pub mod typescript;
 
@@ -80,6 +81,8 @@ COMMANDES
   web <url>              Le site dans une app Android en une commande : crée le projet
                          (coque web) puis construit l'APK signé
       --nom <nom>            nom du projet (par défaut : tiré de l'adresse)
+      --sans-site            ne pas lire le site (sinon : nom, icône et couleur de lancement
+                             pris dans son manifeste web, par curl)
       --id, --nom-affiche, --naflow-local   comme pour new
       --debug, --architecture <a>          comme pour build android
   add <module>           Active un module natif (camera, location, haptics…) et ses permissions
@@ -115,6 +118,8 @@ pub enum Command {
         new: new::NewOptions,
         /// Options de build.
         build: BuildOptions,
+        /// Lire le site (manifeste, icône) pour remplir le projet ; `--sans-site` pour non.
+        site: bool,
     },
     /// `naflow add`.
     Add {
@@ -236,8 +241,10 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             let mut options = new::NewOptions::default();
             let mut build = BuildOptions::default();
             let mut name = None;
+            let mut site = true;
             while let Some(arg) = it.next() {
                 match arg.as_str() {
+                    "--sans-site" | "--offline" => site = false,
                     "--nom" | "--name" => name = Some(value(&mut it, &arg)?),
                     "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
                     "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
@@ -260,7 +267,7 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     CliError::usage(format!("impossible de tirer un nom de « {url} » : précise-le avec --nom mon-app"))
                 })?,
             };
-            Command::Web { new: options, build }
+            Command::Web { new: options, build, site }
         }
         "add" | "ajouter" => {
             let mut module = None;
@@ -371,7 +378,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
-        Command::Web { new, build } => cmd_web(&new, &build, host, dir, out),
+        Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
         Command::Check => cmd_check(dir, out),
@@ -427,10 +434,28 @@ fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result
 fn cmd_web(
     options: &new::NewOptions,
     build: &BuildOptions,
+    site: bool,
     host: &dyn Host,
     dir: &Path,
     out: &mut dyn Write,
 ) -> Result<(), CliError> {
+    // L'adresse est vérifiée avant toute requête : un site refusé n'est même pas contacté.
+    new::files(options)?;
+    let mut options = options.clone();
+    if site {
+        let url = options.web.clone().unwrap_or_default();
+        writeln!(out, "🌐 Lecture du site {url} (nom, icône, couleur)…").map_err(io)?;
+        let info = site::discover(host, &url);
+        for note in &info.notes {
+            writeln!(out, "   {note}").map_err(io)?;
+        }
+        if options.display_name.is_none() {
+            options.display_name = info.name;
+        }
+        options.icon = info.icon.map(|(bytes, _)| bytes);
+        options.splash = info.background;
+    }
+    let options = &options;
     let project = new::create(dir, options)?;
     writeln!(out, "✅ Projet « coque web » créé dans {}", project.display()).map_err(io)?;
     if options.id.is_none() {

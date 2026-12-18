@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow web` lit le site** (B-011b). Le nom sous l'icône, l'icône et la couleur de
+  lancement viennent du manifeste web du site (`short_name`, `icons`, `background_color`),
+  sinon de `<title>` et `apple-touch-icon`. Le téléchargement passe par `curl` : pas de
+  client HTTP dans la CLI. Tout est borné et vérifié : http(s) seulement, tailles limitées,
+  PNG carré ≥ 48 px, nom nettoyé, couleur `#RGB`/`#RRGGBB`. Un site injoignable ne bloque
+  rien, et `--sans-site` le laisse de côté. Essayé sur squoosh.app et excalidraw.com.
 - **Garde-fou de performance en CI** (B-003). Le job « Performance (comparée à la
   référence) » compare chaque PR à sa base, et chaque push sur `main` au commit précédent,
   sur la même machine. Il lance chaque côté 9 fois en alternance et garde la meilleure

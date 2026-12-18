@@ -89,6 +89,11 @@ pub trait Host {
     fn capture(&self, program: &str, args: &[&str]) -> Option<String>;
     /// Lance une commande en affichant sa sortie ; renvoie `true` si elle a réussi.
     fn run(&self, command: &CommandSpec) -> std::io::Result<bool>;
+    /// Télécharge `url` (http ou https seulement, `max_bytes` au plus).
+    fn fetch(&self, url: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+        let _ = (url, max_bytes);
+        Err("pas d'accès au réseau".into())
+    }
 }
 
 /// La vraie machine.
@@ -139,6 +144,27 @@ impl Host for RealHost {
         }
         Ok(cmd.status()?.success())
     }
+
+    /// Par `curl` (présent sur Linux, macOS et Windows 10+) : pas de client HTTP dans la CLI.
+    /// Seuls http et https sont permis, redirections comprises ; taille et durée bornées.
+    fn fetch(&self, url: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+        let output = Command::new("curl")
+            .args(["--fail", "--silent", "--show-error", "--location", "--max-redirs", "5"])
+            .args(["--proto", "=http,https", "--proto-redir", "=http,https", "--max-time", "20"])
+            .args(["--max-filesize", &max_bytes.to_string(), "--", url])
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| {
+                format!("curl introuvable ({e}) : installe-le, ou donne --nom-affiche et l'icône à la main")
+            })?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        if output.stdout.len() > max_bytes {
+            return Err(format!("plus de {max_bytes} octets"));
+        }
+        Ok(output.stdout)
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +185,10 @@ pub(crate) mod fake {
         pub outputs: BTreeMap<String, String>,
         pub ran: RefCell<Vec<CommandSpec>>,
         pub fail: BTreeSet<String>,
+        /// Contenu servi par adresse (`fetch`) ; une adresse absente répond 404.
+        pub web: BTreeMap<String, Vec<u8>>,
+        /// Adresses demandées, dans l'ordre.
+        pub fetched: RefCell<Vec<String>>,
     }
 
     impl FakeHost {
@@ -188,6 +218,12 @@ pub(crate) mod fake {
 
         pub fn env(mut self, key: &str, value: &str) -> Self {
             self.env.insert(key.into(), value.into());
+            self
+        }
+
+        /// Une page ou un fichier servi à `url`.
+        pub fn page(mut self, url: &str, content: impl Into<Vec<u8>>) -> Self {
+            self.web.insert(url.into(), content.into());
             self
         }
 
@@ -229,6 +265,14 @@ pub(crate) mod fake {
         fn run(&self, command: &CommandSpec) -> std::io::Result<bool> {
             self.ran.borrow_mut().push(command.clone());
             Ok(!self.fail.contains(&command.program))
+        }
+        fn fetch(&self, url: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+            self.fetched.borrow_mut().push(url.into());
+            match self.web.get(url) {
+                Some(content) if content.len() > max_bytes => Err(format!("plus de {max_bytes} octets")),
+                Some(content) => Ok(content.clone()),
+                None => Err(format!("404 : {url}")),
+            }
         }
     }
 }

@@ -1237,7 +1237,9 @@ name = "naflow-cli"
 version = "0.1.0"
 dependencies = [
  "naflow-config",
+ "serde_json",
  "toml",
+ "url",
 ]
 
 [[package]]

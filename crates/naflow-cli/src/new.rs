@@ -58,7 +58,15 @@ pub struct NewOptions {
     pub web: Option<String>,
     /// Modèle TypeScript/JSX : l'app est écrite dans `app/`, rendue en natif (`--typescript`).
     pub typescript: bool,
+    /// Icône de l'app (PNG carré vérifié), écrite dans `assets/icone.png` (coque web : prise
+    /// sur le site par `naflow web`).
+    pub icon: Option<Vec<u8>>,
+    /// Couleur de lancement `#RRGGBB` (coque web : `background_color` du manifeste du site).
+    pub splash: Option<String>,
 }
+
+/// Chemin de l'icône dans un projet créé avec [`NewOptions::icon`].
+pub const ICON_PATH: &str = "assets/icone.png";
 
 const RUST_KEYWORDS: &[&str] = &[
     "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn",
@@ -312,15 +320,14 @@ nom = {display_q}
 identifiant = {id_q}      # unique sur les stores ; Google Play refuse com.example
 version = "0.1.0"
 orientation = "auto"
-# icone = "assets/icone.png"   # PNG carré, 512 × 512 recommandé
+{icon_line}
 
 [web]
 url = {url_q}
 perimetre = "/"           # pages gardées dans l'app (ici : tout le site)
 
 # Couleur peinte avant le premier rendu du site (pas de flash blanc au lancement).
-# [ecran_de_lancement]
-# fond = "#FFFFFF"
+{splash_lines}
 
 [android]
 sdk_min = 26
@@ -329,6 +336,15 @@ architectures = ["arm64"]   # ajoute "x86_64" pour un émulateur sur PC
         display_q = toml_quoted(&display),
         id_q = toml_quoted(&id),
         url_q = toml_quoted(url),
+        icon_line = if options.icon.is_some() {
+            format!("icone = \"{ICON_PATH}\"   # prise sur le site ; PNG carré, 512 × 512 recommandé")
+        } else {
+            "# icone = \"assets/icone.png\"   # PNG carré, 512 × 512 recommandé".to_string()
+        },
+        splash_lines = match &options.splash {
+            Some(color) => format!("[ecran_de_lancement]\nfond = {}   # background_color du site", toml_quoted(color)),
+            None => "# [ecran_de_lancement]\n# fond = \"#FFFFFF\"".to_string(),
+        },
     );
     // L'adresse (https, ou http pour le développement local) est validée par naflow-config,
     // avant d'écrire quoi que ce soit.
@@ -654,6 +670,15 @@ pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> 
         std::fs::write(&path, content)
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
+    if let Some(icon) = &options.icon {
+        let path = dir.join(ICON_PATH);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| CliError::new(format!("création de {} impossible : {e}", parent.display())))?;
+        }
+        std::fs::write(&path, icon)
+            .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+    }
     if options.typescript {
         // `.naflow/ui` tout de suite : l'éditeur connaît les types de @naflow/ui dès l'ouverture.
         let display = options.display_name.clone().unwrap_or_else(|| display_name_from(&options.name));
@@ -722,6 +747,8 @@ mod tests {
             naflow_path: Some("/src/naflow/crates/naflow".into()),
             web: None,
             typescript: false,
+            icon: None,
+            splash: None,
         };
         let files = files(&o).unwrap();
         let config = AppConfig::from_toml(file(&files, "naflow.toml")).unwrap();

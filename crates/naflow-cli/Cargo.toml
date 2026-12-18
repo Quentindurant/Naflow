@@ -16,3 +16,6 @@ path = "src/main.rs"
 [dependencies]
 naflow-config.workspace = true
 toml = "1"
+# Manifeste web du site (`naflow web`) : déjà dans l'arbre de l'espace de travail.
+serde_json = "1"
+url = "2.5"
