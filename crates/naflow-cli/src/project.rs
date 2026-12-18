@@ -104,9 +104,22 @@ impl Project {
         self.config.icon().map(|path| icon::load(&self.dir, path)).transpose()
     }
 
-    /// Écrit les ressources Android générées depuis `naflow.toml` (l'icône), référencées par
-    /// le bloc Android de `Cargo.toml`.
-    pub fn write_android_resources(&self) -> Result<Option<PathBuf>, CliError> {
-        self.icon()?.map(|icon| icon::write_android_resources(&self.dir, &icon)).transpose()
+    /// Avant-plan de l'icône adaptative (`app.icone_adaptative`), lu et vérifié, et sa
+    /// couleur de fond ; `None` sans icône adaptative.
+    pub fn adaptive_icon(&self) -> Result<Option<(icon::Icon, naflow_config::Color)>, CliError> {
+        self.config
+            .adaptive_icon()
+            .map(|a| Ok((icon::load_adaptive(&self.dir, &a.foreground)?, a.background)))
+            .transpose()
+    }
+
+    /// Écrit les ressources Android générées depuis `naflow.toml` (icônes), référencées par
+    /// le bloc Android de `Cargo.toml`. Renvoie les fichiers écrits (aucun sans icône).
+    pub fn write_android_resources(&self) -> Result<Vec<PathBuf>, CliError> {
+        let (icon, adaptive) = (self.icon()?, self.adaptive_icon()?);
+        if icon.is_none() && adaptive.is_none() {
+            return Ok(Vec::new());
+        }
+        icon::write_android_resources(&self.dir, icon.as_ref(), adaptive.as_ref().map(|(i, c)| (i, *c)))
     }
 }

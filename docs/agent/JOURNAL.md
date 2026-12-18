@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-18 (4) — Icône adaptative Android (B-011c)
+- Élément : priorité n° 1 (web → mobile hyper simple) → B-011c, suite de B-011b.
+- Départ : CI de `main` verte (13 jobs), aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `naflow.toml` : `app.icone_adaptative` (avant-plan) et `app.fond_icone` (blanc par
+    défaut). Une icône adaptative seule suffit à déclarer `@mipmap/ic_launcher`, mais elle est
+    refusée sous `android.sdk_min` 26 (le lanceur n'aurait pas d'icône).
+  - CLI : avant-plan dans le dossier de densité de sa taille (108 dp), couleur dans
+    `values/`, `mipmap-anydpi-v26/ic_launcher.xml` avec un `inset` de 11,8 %. Calcul : le
+    cercle utile d'une icône « maskable » (80 %) mesure alors 66 dp, la zone sûre d'Android.
+  - `naflow web` prend la plus grande PNG « maskable » du site (108 px au moins) et la pose
+    sur sa couleur de lancement ; `naflow check` l'affiche.
+- Vérifié : tests de configuration, de la CLI et du site. Un APK construit en local avec
+  `naflow web` sur un site de test (serveur local) : `aapt` lit l'`adaptive-icon`, le fond
+  `0xff1e3a5f` et l'`inset`. Pas d'affichage vérifié à l'écran.
+- PR : #41.
+- Prochain passage : B-012 (projet de référence Next.js + NestJS), B-073c (modules iOS), ou
+  B-077 (barre d'état et orientation par la classe Java `Fenetre`).
+
 ## 2026-12-18 (3) — `naflow web` lit le site : nom, icône, couleur (B-011b)
 - Élément : priorité n° 1 (web → mobile hyper simple) → B-011b, premier élément ouvert de
   « Ensuite ».

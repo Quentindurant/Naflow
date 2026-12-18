@@ -453,6 +453,7 @@ fn cmd_web(
             options.display_name = info.name;
         }
         options.icon = info.icon.map(|(bytes, _)| bytes);
+        options.adaptive_icon = info.adaptive_icon.map(|(bytes, _)| bytes);
         options.splash = info.background;
     }
     let options = &options;
@@ -613,10 +614,22 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
                 .map_err(io)?;
             }
         }
+        None if c.adaptive_icon().is_some() => {}
         None => {
             writeln!(out, "   Icône : celle d'Android par défaut (ajoute `icone = \"assets/icone.png\"` dans [app])")
                 .map_err(io)?
         }
+    }
+    if let Some((avant_plan, fond)) = project.adaptive_icon()? {
+        writeln!(
+            out,
+            "   Icône adaptative (Android 8 et plus) : {} ({} × {} px) sur fond #{:06X}",
+            avant_plan.path,
+            avant_plan.side,
+            avant_plan.side,
+            fond.to_argb() & 0xFF_FFFF
+        )
+        .map_err(io)?;
     }
     if c.id().starts_with("com.example.") {
         writeln!(

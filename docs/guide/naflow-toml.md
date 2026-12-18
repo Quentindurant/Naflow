@@ -14,6 +14,8 @@ nom = "Mon App"                      # name
 identifiant = "fr.exemple.monapp"    # id : package Android et bundle id iOS
 version = "1.2.0"                    # X.Y.Z, chaque nombre ≤ 255
 icone = "assets/icone.png"           # icon : PNG carré (512 × 512 recommandé), chemin relatif au projet
+icone_adaptative = "assets/masque.png"  # adaptive_icon : avant-plan de l'icône adaptative Android (facultatif)
+fond_icone = "#1E3A5F"               # icon_background : fond de l'icône adaptative (blanc par défaut)
 couleur = "#4F46E5"                  # color : #RRGGBB ou #RRGGBBAA
 orientation = "portrait"             # auto (défaut) | portrait | paysage (landscape)
 
@@ -65,6 +67,7 @@ Les règles :
 | `identifiant` | Au moins deux parties (`fr.exemple.monapp`). Chaque partie commence par une lettre et ne contient que des lettres et des chiffres ASCII, pour être valide à la fois sur Android et sur iOS. Pas de mot réservé Java (`class`, `new`…). |
 | `version` | `X.Y.Z`, chaque nombre ≤ 255 : le `versionCode` Android vaut `1<<24 \| X<<16 \| Y<<8 \| Z`. |
 | `icone`, `image` | PNG, chemin relatif au projet, sans `..`. L'icône doit être carrée, d'au moins 48 × 48 px (512 × 512 recommandé, exigé par Google Play) ; `naflow sync` et `naflow build` en font l'icône de l'app Android (`@mipmap/ic_launcher`, copiée dans `.naflow/android/res/`, dossier généré à ne pas versionner). |
+| `icone_adaptative`, `fond_icone` | Icône adaptative Android (Android 8 et plus) : le lanceur découpe l'icône (rond, carré arrondi…) et l'anime. `icone_adaptative` est l'avant-plan, un PNG carré d'au moins 108 × 108 px (432 × 432 recommandé) dessiné comme une icône web « maskable » : le motif utile tient dans le cercle central de 80 %. La CLI le place avec un retrait de 11,8 %, si bien que ce cercle tombe dans la zone sûre d'Android (66 dp sur 108). `fond_icone` (couleur `#RRGGBB`, blanc par défaut) remplit le fond ; il est refusé sans `icone_adaptative`. Sans `icone`, il faut `android.sdk_min` ≥ 26 (en dessous, le lanceur n'a pas d'icône classique). `naflow web` les remplit avec l'icône « maskable » du site et sa couleur de lancement. |
 | `modules.*` | Nom connu (voir le catalogue). `raison` obligatoire pour les modules sensibles. |
 | `liens.schema` | Minuscules, commence par une lettre. Les schémas du système (`http`, `file`, `intent`…) sont refusés. |
 | `liens.domaines` | Noms de domaine (`*.exemple.fr` accepté), sans `https://`, sans doublon. |

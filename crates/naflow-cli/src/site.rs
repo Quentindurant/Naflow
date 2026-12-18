@@ -32,6 +32,9 @@ pub struct SiteInfo {
     pub background: Option<String>,
     /// Icône PNG carrée vérifiée, et son adresse.
     pub icon: Option<(Vec<u8>, String)>,
+    /// Icône « maskable » (PNG carré de 108 px au moins), avant-plan de l'icône adaptative
+    /// Android, et son adresse.
+    pub adaptive_icon: Option<(Vec<u8>, String)>,
     /// Ce qui a été trouvé ou non, pour l'utilisateur.
     pub notes: Vec<String>,
 }
@@ -105,6 +108,26 @@ pub fn discover(host: &dyn Host, start: &str) -> SiteInfo {
             Err(e) => info.notes.push(format!("icône injoignable ({e}) : {url}")),
         }
     }
+
+    // Icône « maskable » : dessinée pour être rognée par le lanceur, donc idéale pour l'icône
+    // adaptative d'Android (sa zone utile, un cercle de 80 %, tient dans la zone sûre).
+    for (url, _) in manifest.maskable {
+        match host.fetch(url.as_str(), MAX_ICON) {
+            Ok(bytes) => match icon::png_size(&bytes) {
+                Some((w, h)) if w == h && w >= icon::ADAPTIVE_MIN_SIDE => {
+                    info.notes.push(format!("icône adaptative {w} × {h} px : {url}"));
+                    info.adaptive_icon = Some((bytes, url.to_string()));
+                    break;
+                }
+                Some((w, h)) => info.notes.push(format!(
+                    "icône adaptative ignorée ({w} × {h} px, carrée de {} px au moins) : {url}",
+                    icon::ADAPTIVE_MIN_SIDE
+                )),
+                None => info.notes.push(format!("icône adaptative ignorée (pas un PNG) : {url}")),
+            },
+            Err(e) => info.notes.push(format!("icône adaptative injoignable ({e}) : {url}")),
+        }
+    }
     info
 }
 
@@ -114,33 +137,45 @@ struct Manifest {
     name: Option<String>,
     short_name: Option<String>,
     background: Option<String>,
-    /// Icônes PNG utilisables, de la plus grande à la plus petite.
+    /// Icônes PNG « any », de la plus grande à la plus petite.
     icons: Vec<(Url, u32)>,
+    /// Icônes PNG « maskable », de la plus grande à la plus petite.
+    maskable: Vec<(Url, u32)>,
 }
 
 fn parse_manifest(bytes: &[u8], url: &Url) -> Result<Manifest, String> {
     let json: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     let text = |key: &str| json.get(key).and_then(|v| v.as_str()).map(str::to_string);
-    let mut icons: Vec<(Url, u32)> = json
-        .get("icons")
-        .and_then(|v| v.as_array())
-        .into_iter()
-        .flatten()
-        .filter_map(|icon| {
-            let src = icon.get("src")?.as_str()?;
-            let kind = icon.get("type").and_then(|v| v.as_str()).unwrap_or("");
-            let purpose = icon.get("purpose").and_then(|v| v.as_str()).unwrap_or("any");
-            // PNG seulement ; une icône « maskable » seule serait rognée : on préfère « any ».
-            let png = kind == "image/png" || (kind.is_empty() && src.to_ascii_lowercase().ends_with(".png"));
-            if !png || !purpose.split_whitespace().any(|p| p == "any") {
-                return None;
-            }
-            let side = icon.get("sizes").and_then(|v| v.as_str()).and_then(largest_square).unwrap_or(0);
-            Some((resolve(url, src)?, side))
-        })
-        .collect();
-    icons.sort_by_key(|icon| std::cmp::Reverse(icon.1));
-    Ok(Manifest { name: text("name"), short_name: text("short_name"), background: text("background_color"), icons })
+    // PNG seulement, triées de la plus grande à la plus petite. Une icône « maskable » serait
+    // rognée comme icône classique : elle ne sert qu'à l'icône adaptative.
+    let png_icons = |wanted: &str| {
+        let mut found: Vec<(Url, u32)> = json
+            .get("icons")
+            .and_then(|v| v.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|icon| {
+                let src = icon.get("src")?.as_str()?;
+                let kind = icon.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                let purpose = icon.get("purpose").and_then(|v| v.as_str()).unwrap_or("any");
+                let png = kind == "image/png" || (kind.is_empty() && src.to_ascii_lowercase().ends_with(".png"));
+                if !png || !purpose.split_whitespace().any(|p| p == wanted) {
+                    return None;
+                }
+                let side = icon.get("sizes").and_then(|v| v.as_str()).and_then(largest_square).unwrap_or(0);
+                Some((resolve(url, src)?, side))
+            })
+            .collect();
+        found.sort_by_key(|icon| std::cmp::Reverse(icon.1));
+        found
+    };
+    Ok(Manifest {
+        name: text("name"),
+        short_name: text("short_name"),
+        background: text("background_color"),
+        icons: png_icons("any"),
+        maskable: png_icons("maskable"),
+    })
 }
 
 /// Plus grand côté carré d'un attribut `sizes` (`"48x48 192x192"`).
@@ -319,6 +354,23 @@ mod tests {
         let (bytes, url) = info.icon.unwrap();
         assert_eq!(url, "https://boulangerie.fr/icones/512.png", "la plus grande « any », pas la seule maskable");
         assert_eq!(icon::png_size(&bytes), Some((512, 512)));
+        // Icône adaptative : la maskable injoignable est notée, la suivante (« any maskable ») prise.
+        let (_, url) = info.adaptive_icon.unwrap();
+        assert_eq!(url, "https://boulangerie.fr/icones/512.png");
+        assert!(info.notes.iter().any(|n| n.starts_with("icône adaptative injoignable")), "{:?}", info.notes);
+    }
+
+    #[test]
+    fn icone_maskable_trop_petite_ignoree() {
+        let manifeste =
+            r#"{"icons": [{"src": "/m.png", "sizes": "96x96", "type": "image/png", "purpose": "maskable"}]}"#;
+        let host = FakeHost::new()
+            .page("https://boulangerie.fr/", ACCUEIL)
+            .page("https://boulangerie.fr/site.webmanifest", manifeste)
+            .page("https://boulangerie.fr/m.png", png(96));
+        let info = discover(&host, "https://boulangerie.fr/");
+        assert!(info.adaptive_icon.is_none());
+        assert!(info.notes.iter().any(|n| n.contains("icône adaptative ignorée (96 × 96 px")), "{:?}", info.notes);
     }
 
     #[test]
