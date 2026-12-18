@@ -32,7 +32,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : 6 tests du module, 2 de la commande ; à la main avec le vrai `curl`,
   squoosh.app (nom « Squoosh », icône 1024 px) et excalidraw.com (« Excalidraw », 192 px).
   Clippy (Linux, Windows), `cargo deny`, tests complets.
-- PR : #PR
+- PR : #40
 
 ## 2026-12-18 (2) — Bench en CI avec seuil de régression (B-003)
 - Élément : B-003, premier élément du backlog (« Maintenant »).
