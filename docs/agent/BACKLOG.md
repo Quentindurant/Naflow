@@ -11,7 +11,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
-| B-003 | Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
+| B-003 | ✅ (#PR) Bench en CI avec seuils de régression (frame après signal, inertie, liste 100k) | Ne jamais dégrader la performance sans le voir | Job CI qui échoue si +25 % sur une médiane ; résultats en artefact | M | — |
 | B-004 | Prototype coque WebView Android : une URL → APK plein écran, bouton retour, liens externes dans le navigateur, écran de lancement — **découpé en B-004b…d** (B-004a à g ✅) | Premier pas concret du web → mobile (RFC 0002 P0, RFC 0003 P0) | tout terminé | L | — |
 | B-005 | ✅ Gestion du bouton/geste retour Android dans le noyau (`Event::Back`, `on_back`, fermeture par défaut) — [#21](https://github.com/Quentindurant/Naflow/pull/21) | Indispensable sur Android | Test headless ; comportement documenté | S | — |
 | B-006 | — **découpé** : B-006a ✅ ([#26](https://github.com/Quentindurant/Naflow/pull/26)) API, test headless, Android ; B-006b ✅ ([#38](https://github.com/Quentindurant/Naflow/pull/38)) iOS : marges tirées des cadres `outer_*`/`inner_*` de winit (zone sûre de UIKit), surface de rendu à la taille de toute la fenêtre ; compilé, jamais lancé sur un iPhone — Safe area (encoche, barres système) exposée en signal + widget `safe_area(vue)` | Indispensable sur les téléphones modernes | API + test headless avec insets simulés ; Android et iOS câblés | M | — |

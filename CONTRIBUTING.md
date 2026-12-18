@@ -81,6 +81,7 @@ cargo fmt --all                                        # format (rustfmt.toml, v
 cargo clippy --workspace --all-targets -- -D warnings  # lint, aucun avertissement toléré
 cargo run -p naflow-demo --release                     # démo desktop
 cargo run -p naflow-demo --release --bin bench         # performances
+scripts/bench-comparer.sh origin/main /tmp/bench       # comparé à main, comme le job CI « Performance »
 cargo run -p naflow-demo --release --bin screenshots -- screenshots
 scripts/build-android.sh                               # APK de la démo (via la CLI naflow)
 scripts/release.sh X.Y.Z                               # préparer une version
