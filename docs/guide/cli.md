@@ -21,7 +21,7 @@ naflow run android            # compile, installe et lance sur le téléphone br
 | Commande | Ce qu'elle fait |
 |---|---|
 | `naflow new <nom>` | Crée `<nom>/` : `naflow.toml`, `Cargo.toml` (bloc Android déjà généré), une app compteur, un test d'interface, un README. Options : `--id fr.monentreprise.monapp`, `--nom-affiche "Mon App"`, `--naflow-local <chemin de crates/naflow>`. `--web <url>` crée plutôt une **coque web** : l'app affiche ce site |
-| `naflow web <url>` | **Ton site dans une app Android, en une commande** : crée le projet « coque web » (nom tiré de l'adresse : `https://www.ma-boulangerie.fr` → `ma-boulangerie-fr/`, ou `--nom`), puis construit l'APK signé comme `build android`. L'adresse doit être en `https://` (`http://` seulement pour le développement local). Options : celles de `new` (`--id`, `--nom-affiche`, `--naflow-local`) et de `build android` (`--debug`, `--architecture`). Si le build échoue (SDK absent…), le projet reste créé et la commande dit comment reprendre |
+| `naflow web <url>` | **Ton site dans une app Android, en une commande** : crée le projet « coque web » (nom tiré de l'adresse : `https://www.ma-boulangerie.fr` → `ma-boulangerie-fr/`, ou `--nom`), puis construit l'APK signé comme `build android`. L'adresse doit être en `https://` (`http://` seulement pour le développement local). **Le site est lu** (par `curl`) : son manifeste web donne le nom sous l'icône (`short_name`, sinon `name`, sinon `<title>`), l'icône (la plus grande PNG carrée « any », sinon `apple-touch-icon`) et la couleur de lancement (`background_color`). Un site injoignable ou sans manifeste ne bloque rien ; `--sans-site` n'y touche pas. Options : celles de `new` (`--id`, `--nom-affiche`, `--naflow-local`) et de `build android` (`--debug`, `--architecture`). Si le build échoue (SDK absent…), le projet reste créé et la commande dit comment reprendre |
 | `naflow new <nom> --typescript` | Projet **TypeScript/JSX rendu en natif** : `app/page.tsx`, `app/layout.tsx`, `components/`, structure imposée façon Next.js ([guide](typescript.md)) |
 | `naflow dev` | Lance l'app sur l'ordinateur ; compile d'abord le TypeScript (esbuild) pour une app TypeScript |
 | `naflow add <module>` | Active un module natif dans `naflow.toml` (l'équivalent de `npx expo install`), puis met `Cargo.toml` à jour : `naflow add haptics`, `naflow add camera --raison "Scanner les tickets"`. La raison est obligatoire pour les données sensibles (elle est montrée à l'utilisateur). Le reste du fichier et ses commentaires sont gardés, et le résultat est revalidé avant d'être écrit |
@@ -71,6 +71,6 @@ installations passent par `rustup` et `cargo install` (version épinglée de car
 | Commande | Backlog |
 |---|---|
 | `naflow doctor` qui installe aussi le SDK et le NDK | B-071 (suite) |
-| Icônes et nom tirés du `manifest.json` du site (`naflow web`) | B-011 |
+| Icône adaptative Android (avant-plan + fond) et icônes iOS | B-011c |
 | `naflow dev` (rechargement à chaud, app Naflow Go) | B-089 |
 | `naflow build ios` (Mac ou CI macOS), AAB, `naflow submit` | B-014, B-088 |

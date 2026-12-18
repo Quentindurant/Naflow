@@ -160,7 +160,7 @@ fn build_android_de_bout_en_bout() {
 
 #[test]
 fn analyse_de_naflow_web() {
-    let Command::Web { new, build } =
+    let Command::Web { new, build, site } =
         parse(args("web https://www.ma-boulangerie.fr/carte --debug --architecture x86_64")).unwrap().command
     else {
         panic!()
@@ -168,6 +168,11 @@ fn analyse_de_naflow_web() {
     assert_eq!(new.name, "ma-boulangerie-fr", "nom tiré de l'adresse");
     assert_eq!(new.web.as_deref(), Some("https://www.ma-boulangerie.fr/carte"));
     assert_eq!(build, android::BuildOptions { debug: true, abi: Some(AndroidAbi::X86_64) });
+    assert!(site, "le site est lu par défaut");
+    let Command::Web { site, .. } = parse(args("web https://monsite.fr --sans-site")).unwrap().command else {
+        panic!()
+    };
+    assert!(!site);
     let Command::Web { new, .. } =
         parse(args("web https://monsite.fr --nom caisse --id fr.monsite.caisse")).unwrap().command
     else {
@@ -217,6 +222,61 @@ fn naflow_web_cree_le_projet_et_construit_l_apk() {
     assert_eq!(code, 1);
     assert!(err.contains("existe déjà"), "{err}");
     assert!(host.ran.borrow().is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Un PNG minimal (en-tête lu par `icon::png_size`) de `side` × `side` px.
+fn png(side: u32) -> Vec<u8> {
+    let mut b = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
+    b.extend_from_slice(b"IHDR");
+    b.extend_from_slice(&side.to_be_bytes());
+    b.extend_from_slice(&side.to_be_bytes());
+    b.extend_from_slice(&[8, 6, 0, 0, 0]);
+    b
+}
+
+#[test]
+fn naflow_web_prend_nom_icone_et_couleur_sur_le_site() {
+    let dir = temp("web-site");
+    let host = machine_android()
+        .page("https://boulangerie.fr/", r#"<title>Accueil</title><link rel="manifest" href="/manifest.json">"#)
+        .page(
+            "https://boulangerie.fr/manifest.json",
+            r##"{"short_name": "Boulangerie", "background_color": "#F5E6D3",
+                 "icons": [{"src": "/icone-512.png", "sizes": "512x512", "type": "image/png"}]}"##,
+        )
+        .page("https://boulangerie.fr/icone-512.png", png(512));
+    let (code, out, err) = naflow("web https://boulangerie.fr/ --id fr.boulangerie.app", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("manifeste lu") && out.contains("icône 512 × 512 px"), "{out}");
+    let app = dir.join("boulangerie-fr");
+    let projet = crate::project::load(&app).unwrap();
+    assert_eq!(projet.config.name(), "Boulangerie", "short_name du manifeste");
+    let toml = std::fs::read_to_string(app.join("naflow.toml")).unwrap();
+    assert!(toml.contains("icone = \"assets/icone.png\""), "{toml}");
+    assert!(toml.contains("fond = \"#F5E6D3\""), "{toml}");
+    assert_eq!(std::fs::read(app.join("assets/icone.png")).unwrap(), png(512));
+    assert!(!projet.synced().unwrap().changed, "projet synchronisé, icône comprise");
+    assert!(app.join(".naflow/android/res/mipmap-xxxhdpi/ic_launcher.png").is_file(), "icône Android générée");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn naflow_web_sans_site_ou_site_refuse_ne_contacte_rien() {
+    let dir = temp("web-sans-site");
+    let host = machine_android().page("https://monsite.fr/", "<title>Ne pas lire</title>");
+    let (code, out, err) = naflow("web https://monsite.fr --sans-site --id fr.monsite.app", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(host.fetched.borrow().is_empty(), "--sans-site : aucune requête");
+    assert!(!out.contains("Lecture du site"), "{out}");
+    let toml = std::fs::read_to_string(dir.join("monsite-fr/naflow.toml")).unwrap();
+    assert!(!toml.contains("Ne pas lire") && !toml.contains("\nicone = "), "rien pris sur le site : {toml}");
+
+    // Adresse refusée : rien n'est demandé au réseau.
+    let host = machine_android();
+    let (code, _, _) = naflow("web http://autre.fr", &host, &dir);
+    assert_eq!(code, 1);
+    assert!(host.fetched.borrow().is_empty(), "site non chiffré : pas contacté");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

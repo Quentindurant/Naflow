@@ -12,6 +12,28 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-18 (3) — `naflow web` lit le site : nom, icône, couleur (B-011b)
+- Élément : priorité n° 1 (web → mobile hyper simple) → B-011b, premier élément ouvert de
+  « Ensuite ».
+- Départ : CI de `main` verte (13 jobs), aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - Module `site` de la CLI. Il lit la page d'accueil, puis le manifeste web (`short_name`,
+    `name`, `icons`, `background_color`), sinon `<title>` et `apple-touch-icon`.
+  - Choix : la plus grande icône PNG carrée « any », jamais une « maskable » seule (elle
+    serait rognée).
+  - Le téléchargement passe par `curl` (méthode `fetch` du `Host`) : la CLI n'a toujours pas
+    de client HTTP. `serde_json` et `url` sont déjà dans l'arbre.
+  - L'adresse est validée avant toute requête. Le site non fiable est borné (tailles,
+    http(s) seulement, PNG vérifié, nom et couleur nettoyés). Un site injoignable ne bloque
+    rien, et `--sans-site` le laisse de côté.
+  - Le projet reçoit `icone` (et `assets/icone.png`), `fond` et `nom`.
+- Corrigé en chemin, grâce au test « contenu hostile » : un premier `<link rel=manifest>`
+  refusé (`data:`) faisait ignorer le suivant.
+- Vérifié : 6 tests du module, 2 de la commande ; à la main avec le vrai `curl`,
+  squoosh.app (nom « Squoosh », icône 1024 px) et excalidraw.com (« Excalidraw », 192 px).
+  Clippy (Linux, Windows), `cargo deny`, tests complets.
+- PR : #PR
+
 ## 2026-12-18 (2) — Bench en CI avec seuil de régression (B-003)
 - Élément : B-003, premier élément du backlog (« Maintenant »).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
