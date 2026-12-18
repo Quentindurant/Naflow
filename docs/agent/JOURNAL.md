@@ -33,7 +33,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - référence sans `--mesures` (ce `main`-ci) : mesures seules, code 0. C'est ce que fera
     le job sur cette PR ; la vraie comparaison commence à la PR suivante.
   - Tests complets, fmt, clippy.
-- PR : #39
+- Résultat : 13 jobs verts. Sur la PR, le job « Performance » a fait le cas prévu : référence sans `--mesures`, donc mesures seules (frame après signal 0,50 ms sur la machine de la CI). La première vraie comparaison est le push de ce journal sur `main`.
+- PR : #39, fusionnée.
+- Prochain passage : vérifier le premier tableau du job « Performance » sur `main`, puis B-073c (modules iOS), B-077 (barre d'état, orientation Android) ou B-020 (peinture incrémentale, désormais mesurée en CI).
 
 ## 2026-12-18 — Zone sûre sur iOS (B-006b)
 - Élément : B-006b (premier élément de « Maintenant » encore ouvert, sans priorité plus haute
