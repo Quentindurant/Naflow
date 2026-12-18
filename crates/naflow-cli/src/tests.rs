@@ -243,9 +243,11 @@ fn naflow_web_prend_nom_icone_et_couleur_sur_le_site() {
         .page(
             "https://boulangerie.fr/manifest.json",
             r##"{"short_name": "Boulangerie", "background_color": "#F5E6D3",
-                 "icons": [{"src": "/icone-512.png", "sizes": "512x512", "type": "image/png"}]}"##,
+                 "icons": [{"src": "/icone-512.png", "sizes": "512x512", "type": "image/png"},
+                           {"src": "/masque.png", "sizes": "432x432", "type": "image/png", "purpose": "maskable"}]}"##,
         )
-        .page("https://boulangerie.fr/icone-512.png", png(512));
+        .page("https://boulangerie.fr/icone-512.png", png(512))
+        .page("https://boulangerie.fr/masque.png", png(432));
     let (code, out, err) = naflow("web https://boulangerie.fr/ --id fr.boulangerie.app", &host, &dir);
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("manifeste lu") && out.contains("icône 512 × 512 px"), "{out}");
@@ -258,6 +260,21 @@ fn naflow_web_prend_nom_icone_et_couleur_sur_le_site() {
     assert_eq!(std::fs::read(app.join("assets/icone.png")).unwrap(), png(512));
     assert!(!projet.synced().unwrap().changed, "projet synchronisé, icône comprise");
     assert!(app.join(".naflow/android/res/mipmap-xxxhdpi/ic_launcher.png").is_file(), "icône Android générée");
+    // Icône adaptative : l'icône « maskable » du site, sur la couleur de lancement.
+    assert!(toml.contains("icone_adaptative = \"assets/icone-adaptative.png\""), "{toml}");
+    assert!(toml.contains("fond_icone = \"#F5E6D3\""), "{toml}");
+    assert_eq!(std::fs::read(app.join("assets/icone-adaptative.png")).unwrap(), png(432));
+    let res = app.join(".naflow/android/res");
+    assert!(res.join("mipmap-xxxhdpi/ic_launcher_foreground.png").is_file());
+    assert!(res.join("mipmap-anydpi-v26/ic_launcher.xml").is_file());
+    let (code, out, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains(
+            "Icône adaptative (Android 8 et plus) : assets/icone-adaptative.png (432 × 432 px) sur fond #F5E6D3"
+        ),
+        "{out}"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

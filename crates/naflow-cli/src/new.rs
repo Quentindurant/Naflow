@@ -61,12 +61,17 @@ pub struct NewOptions {
     /// Icône de l'app (PNG carré vérifié), écrite dans `assets/icone.png` (coque web : prise
     /// sur le site par `naflow web`).
     pub icon: Option<Vec<u8>>,
+    /// Avant-plan de l'icône adaptative Android (PNG carré vérifié, l'icône « maskable » du
+    /// site), écrit dans `assets/icone-adaptative.png`.
+    pub adaptive_icon: Option<Vec<u8>>,
     /// Couleur de lancement `#RRGGBB` (coque web : `background_color` du manifeste du site).
     pub splash: Option<String>,
 }
 
 /// Chemin de l'icône dans un projet créé avec [`NewOptions::icon`].
 pub const ICON_PATH: &str = "assets/icone.png";
+/// Chemin de l'avant-plan de l'icône adaptative, avec [`NewOptions::adaptive_icon`].
+pub const ADAPTIVE_ICON_PATH: &str = "assets/icone-adaptative.png";
 
 const RUST_KEYWORDS: &[&str] = &[
     "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn",
@@ -340,6 +345,14 @@ architectures = ["arm64"]   # ajoute "x86_64" pour un émulateur sur PC
             format!("icone = \"{ICON_PATH}\"   # prise sur le site ; PNG carré, 512 × 512 recommandé")
         } else {
             "# icone = \"assets/icone.png\"   # PNG carré, 512 × 512 recommandé".to_string()
+        } + &match &options.adaptive_icon {
+            // Fond de l'icône adaptative : la couleur de lancement du site, sinon blanc.
+            Some(_) => format!(
+                "\nicone_adaptative = \"{ADAPTIVE_ICON_PATH}\"   # icône « maskable » du site (Android 8 et plus)\n\
+                 fond_icone = {}",
+                toml_quoted(options.splash.as_deref().unwrap_or("#FFFFFF"))
+            ),
+            None => String::new(),
         },
         splash_lines = match &options.splash {
             Some(color) => format!("[ecran_de_lancement]\nfond = {}   # background_color du site", toml_quoted(color)),
@@ -670,13 +683,14 @@ pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> 
         std::fs::write(&path, content)
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
-    if let Some(icon) = &options.icon {
-        let path = dir.join(ICON_PATH);
+    for (bytes, path) in [(&options.icon, ICON_PATH), (&options.adaptive_icon, ADAPTIVE_ICON_PATH)] {
+        let Some(bytes) = bytes else { continue };
+        let path = dir.join(path);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| CliError::new(format!("création de {} impossible : {e}", parent.display())))?;
         }
-        std::fs::write(&path, icon)
+        std::fs::write(&path, bytes)
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
     if options.typescript {
@@ -748,6 +762,7 @@ mod tests {
             web: None,
             typescript: false,
             icon: None,
+            adaptive_icon: None,
             splash: None,
         };
         let files = files(&o).unwrap();

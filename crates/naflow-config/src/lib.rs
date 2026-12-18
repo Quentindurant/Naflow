@@ -147,6 +147,10 @@ struct RawApp {
     version: String,
     #[serde(default, alias = "icon")]
     icone: Option<String>,
+    #[serde(default, alias = "adaptive_icon")]
+    icone_adaptative: Option<String>,
+    #[serde(default, alias = "icon_background")]
+    fond_icone: Option<String>,
     #[serde(default, alias = "color")]
     couleur: Option<String>,
     #[serde(default)]
@@ -365,6 +369,16 @@ impl Default for AndroidConfig {
     }
 }
 
+/// Icône adaptative Android (8.0 et plus) : un avant-plan « maskable » et une couleur de fond.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdaptiveIcon {
+    /// Avant-plan : PNG carré plein cadre, contenu utile dans le cercle central de 80 %
+    /// (icône « maskable » du web), chemin relatif au projet.
+    pub foreground: String,
+    /// Fond, derrière l'avant-plan (blanc par défaut).
+    pub background: Color,
+}
+
 /// Une configuration d'app lue et validée.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppConfig {
@@ -372,6 +386,7 @@ pub struct AppConfig {
     id: String,
     version: Version,
     icon: Option<String>,
+    adaptive_icon: Option<AdaptiveIcon>,
     color: Option<Color>,
     orientation: Orientation,
     splash: Option<Splash>,
@@ -442,6 +457,17 @@ impl AppConfig {
     /// Icône (chemin relatif au projet).
     pub fn icon(&self) -> Option<&str> {
         self.icon.as_deref()
+    }
+
+    /// Icône adaptative Android (`app.icone_adaptative`, `app.fond_icone`).
+    pub fn adaptive_icon(&self) -> Option<&AdaptiveIcon> {
+        self.adaptive_icon.as_ref()
+    }
+
+    /// `true` si l'app a une icône (simple ou adaptative) : la CLI génère alors les
+    /// ressources Android.
+    pub fn has_icon(&self) -> bool {
+        self.icon.is_some() || self.adaptive_icon.is_some()
     }
 
     /// Couleur principale.
@@ -572,7 +598,7 @@ impl AppConfig {
         application.insert("label".into(), s(&self.name));
         application.insert("theme".into(), s("@android:style/Theme.DeviceDefault.Light.NoActionBar"));
         application.insert("uses_cleartext_traffic".into(), Value::Boolean(self.uses_cleartext_traffic()));
-        if self.icon.is_some() {
+        if self.has_icon() {
             application.insert("icon".into(), s(ANDROID_ICON_RESOURCE));
         }
         application.insert("activity".into(), Value::Table(activity));
@@ -584,8 +610,9 @@ impl AppConfig {
             Value::Array(self.android.abis.iter().map(|abi| s(abi.rust_target())).collect()),
         );
         android.insert("sdk".into(), Value::Table(sdk));
-        if self.icon.is_some() {
-            // Ressources générées par la CLI depuis `app.icone` (mipmap/ic_launcher.png).
+        if self.has_icon() {
+            // Ressources générées par la CLI depuis `app.icone` (mipmap/ic_launcher.png) et
+            // `app.icone_adaptative` (mipmap-anydpi-v26/ic_launcher.xml).
             android.insert("resources".into(), s(ANDROID_RES_DIR));
         }
         let perms: Vec<Value> = self
@@ -695,6 +722,22 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
     });
 
     let icon = raw.app.icone.inspect(|p| check_asset_path("app.icone", p, errors));
+    let icon_background = raw.app.fond_icone.as_deref().and_then(|c| parse_color("app.fond_icone", c, errors));
+    let adaptive_icon = match raw.app.icone_adaptative {
+        Some(p) => {
+            check_asset_path("app.icone_adaptative", &p, errors);
+            Some(AdaptiveIcon {
+                foreground: p,
+                background: icon_background.unwrap_or(Color { r: 255, g: 255, b: 255, a: 255 }),
+            })
+        }
+        None => {
+            if raw.app.fond_icone.is_some() {
+                errors.push("app.fond_icone", "n'a d'effet qu'avec app.icone_adaptative".to_string());
+            }
+            None
+        }
+    };
     let color = raw.app.couleur.as_deref().and_then(|c| parse_color("app.couleur", c, errors));
     let orientation = match raw.app.orientation.as_deref().map(str::trim) {
         None | Some("auto") | Some("any") => Orientation::Auto,
@@ -820,7 +863,16 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         }
     }
 
-    AppConfig { name, id, version, icon, color, orientation, splash, modules, links, web, android }
+    // L'icône adaptative n'existe qu'à partir d'Android 8 (API 26) : en dessous, il faut aussi
+    // l'icône classique, sinon le lanceur ne trouverait pas @mipmap/ic_launcher.
+    if adaptive_icon.is_some() && icon.is_none() && android.min_sdk < 26 {
+        errors.push(
+            "app.icone_adaptative",
+            format!("seule, demande android.sdk_min ≥ 26 (ici {}) : ajoute aussi app.icone", android.min_sdk),
+        );
+    }
+
+    AppConfig { name, id, version, icon, adaptive_icon, color, orientation, splash, modules, links, web, android }
 }
 
 /// Mots réservés de Java/Kotlin, interdits comme segment d'un package Android.

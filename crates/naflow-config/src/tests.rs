@@ -147,6 +147,35 @@ fn icone_de_l_app_dans_les_metadonnees_android() {
 }
 
 #[test]
+fn icone_adaptative_lue_et_validee() {
+    let c = AppConfig::from_toml(&app("icone_adaptative = \"assets/masque.png\"\nfond_icone = \"#1E3A5F\"\n")).unwrap();
+    let a = c.adaptive_icon().unwrap();
+    assert_eq!(a.foreground, "assets/masque.png");
+    assert_eq!(a.background, Color { r: 0x1E, g: 0x3A, b: 0x5F, a: 255 });
+    assert!(c.has_icon() && c.icon().is_none());
+    // Seule, elle suffit à déclarer les ressources et l'icône.
+    let parsed: toml::Table = toml::from_str(&c.cargo_apk_metadata()).unwrap();
+    let android = &parsed["package"]["metadata"]["android"];
+    assert_eq!(android["resources"].as_str(), Some(ANDROID_RES_DIR));
+    assert_eq!(android["application"]["icon"].as_str(), Some("@mipmap/ic_launcher"));
+    // Fond blanc par défaut ; alias anglais.
+    let c = AppConfig::from_toml(&app("adaptive_icon = \"assets/masque.png\"\n")).unwrap();
+    assert_eq!(c.adaptive_icon().unwrap().background, Color { r: 255, g: 255, b: 255, a: 255 });
+}
+
+#[test]
+fn icone_adaptative_refusee() {
+    assert!(erreurs(&app("icone_adaptative = \"../masque.png\"\n")).concerns("app.icone_adaptative"));
+    assert!(erreurs(&app("icone_adaptative = \"assets/m.png\"\nfond_icone = \"bleu\"\n")).concerns("app.fond_icone"));
+    let e = erreurs(&app("fond_icone = \"#FFFFFF\"\n"));
+    assert!(e.concerns("app.fond_icone"), "fond sans icône adaptative");
+    // Seule, sous Android 8 : refusée ; avec l'icône classique en plus : acceptée.
+    let bas = "icone_adaptative = \"assets/m.png\"\n[android]\nsdk_min = 24\n";
+    assert!(erreurs(&app(bas)).concerns("app.icone_adaptative"));
+    AppConfig::from_toml(&app(&format!("icone = \"assets/i.png\"\n{bas}"))).unwrap();
+}
+
+#[test]
 fn info_plist_ios() {
     let c = AppConfig::from_toml(COMPLET).unwrap();
     let plist = c.ios_info_plist();

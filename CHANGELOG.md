@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Icône adaptative Android** (B-011c). `app.icone_adaptative` (avant-plan, PNG carré de
+  108 px au moins) et `app.fond_icone` (couleur, blanc par défaut) donnent une icône que le
+  lanceur découpe et anime (Android 8 et plus). L'avant-plan est placé avec un retrait de
+  11,8 % : la zone utile d'une icône web « maskable » tombe dans la zone sûre d'Android.
+  `naflow web` prend l'icône « maskable » du site et sa couleur de lancement ; `naflow check`
+  l'affiche. Une icône adaptative seule est refusée sous `android.sdk_min` 26.
 - **`naflow web` lit le site** (B-011b). Le nom sous l'icône, l'icône et la couleur de
   lancement viennent du manifeste web du site (`short_name`, `icons`, `background_color`),
   sinon de `<title>` et `apple-touch-icon`. Le téléchargement passe par `curl` : pas de
