@@ -51,6 +51,23 @@ impl Insets {
             bottom: px(height as i64 - bottom as i64),
         }
     }
+
+    /// Marges déduites de deux cadres en pixels **physiques**, chacun
+    /// `(x, y, largeur, hauteur)` : la fenêtre entière (`outer`) et sa zone sûre (`inner`).
+    /// C'est ce que donne iOS (winit : `outer_position`/`outer_size` et
+    /// `inner_position`/`inner_size`). Les valeurs aberrantes sont ramenées à zéro.
+    pub fn from_frames(outer: (i32, i32, u32, u32), inner: (i32, i32, u32, u32), scale: f32) -> Self {
+        let s = scale.max(0.5);
+        let px = |v: i64| (v.max(0) as f32) / s;
+        let (ox, oy, ow, oh) = (outer.0 as i64, outer.1 as i64, outer.2 as i64, outer.3 as i64);
+        let (ix, iy, iw, ih) = (inner.0 as i64, inner.1 as i64, inner.2 as i64, inner.3 as i64);
+        Insets {
+            top: px(iy - oy),
+            left: px(ix - ox),
+            right: px((ox + ow) - (ix + iw)),
+            bottom: px((oy + oh) - (iy + ih)),
+        }
+    }
 }
 
 thread_local! {

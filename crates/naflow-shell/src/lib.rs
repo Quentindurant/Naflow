@@ -115,7 +115,7 @@ where
 
     fn finish_surface(&mut self, window: Arc<Window>, surface: wgpu::Surface<'static>) {
         let gpu = self.gpu.as_ref().unwrap();
-        let size = window.inner_size();
+        let size = surface_size(&window);
         let caps = surface.get_capabilities(&gpu.adapter);
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -242,7 +242,7 @@ where
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 if let (Some(s), Some(app)) = (self.surface.as_ref(), self.app.as_mut()) {
-                    let size = s.window.inner_size();
+                    let size = surface_size(&s.window);
                     app.resize(size.width, size.height, scale_factor as f32);
                     s.window.request_redraw();
                 }
@@ -384,10 +384,45 @@ fn safe_area_of(window: &Window) -> Option<naflow_core::safe_area::Insets> {
     Some(insets)
 }
 
-/// Bureau : pas de zone cachée. iOS : à câbler (B-006b).
-#[cfg(not(target_os = "android"))]
+/// iOS : winit donne la fenêtre entière (`outer_*`) et sa zone sûre (`inner_*`, d'après
+/// `safeAreaInsets` de UIKit) ; les marges sont la différence. Doit être appelé sur le
+/// thread principal, comme tous les rappels de la boucle d'évènements.
+#[cfg(target_os = "ios")]
+fn safe_area_of(window: &Window) -> Option<naflow_core::safe_area::Insets> {
+    let (outer_pos, inner_pos) = (window.outer_position().ok()?, window.inner_position().ok()?);
+    let (outer, inner) = (window.outer_size(), window.inner_size());
+    let insets = naflow_core::safe_area::Insets::from_frames(
+        (outer_pos.x, outer_pos.y, outer.width, outer.height),
+        (inner_pos.x, inner_pos.y, inner.width, inner.height),
+        window.scale_factor() as f32,
+    );
+    log::info!(
+        "zone sûre : haut {}, droite {}, bas {}, gauche {} (fenêtre {}×{} px)",
+        insets.top,
+        insets.right,
+        insets.bottom,
+        insets.left,
+        outer.width,
+        outer.height
+    );
+    Some(insets)
+}
+
+/// Bureau : pas de zone cachée.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn safe_area_of(_window: &Window) -> Option<naflow_core::safe_area::Insets> {
     None
+}
+
+/// Taille de la surface de rendu, en pixels physiques : toute la fenêtre. Sur iOS,
+/// `inner_size` ne donne que la zone sûre ; l'app dessine sur tout l'écran (comme les
+/// évènements `Resized` d'iOS, qui portent la taille de la fenêtre entière) et `safe_area`
+/// décale le contenu.
+fn surface_size(window: &Window) -> winit::dpi::PhysicalSize<u32> {
+    #[cfg(target_os = "ios")]
+    return window.outer_size();
+    #[cfg(not(target_os = "ios"))]
+    return window.inner_size();
 }
 
 fn run_with_event_loop<F, V>(event_loop: EventLoop<()>, config: Config, build: F)
