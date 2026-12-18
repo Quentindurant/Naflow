@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Garde-fou de performance en CI** (B-003). Le job « Performance (comparée à la
+  référence) » compare chaque PR à sa base, et chaque push sur `main` au commit précédent,
+  sur la même machine. Il lance chaque côté 9 fois en alternance et garde la meilleure
+  médiane, puis échoue au-delà de +25 % (et +0,05 ms) sur une mesure. Le tableau est dans
+  le résumé du job et les mesures en artefact. `bench --mesures fichier.tsv` et
+  `bench --comparer base pr` sont utilisables en local, et `scripts/bench-comparer.sh`
+  fait tout comme la CI.
 - **Zone sûre sur iOS** (B-006b) : `safe_area(vue)` et `insets()` reçoivent sur iOS les marges
   de l'encoche, de l'îlot et de la barre d'accueil. winit donne la fenêtre entière et sa
   zone sûre (`safeAreaInsets` de UIKit), et `Insets::from_frames` en déduit les marges.

@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-18 (2) — Bench en CI avec seuil de régression (B-003)
+- Élément : B-003, premier élément du backlog (« Maintenant »).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `bench --mesures fichier.tsv` (médianes, `nom<TAB>ms`) et
+    `bench --comparer dossier-base dossier-pr` : meilleure médiane par mesure, tableau
+    Markdown, échec au-delà de +25 % et +0,05 ms. 4 tests de cette logique.
+  - `scripts/bench-comparer.sh` : construit les deux benchs (worktree, même dossier
+    `target`) et les lance en alternance.
+  - Job CI « Performance », sur les PR (référence : la base) et sur `main` (référence :
+    le commit précédent), avec le tableau dans le résumé du job et un artefact.
+- Découvert en mesurant : la même mesure, avec le même binaire, varie de 0,6 à 1,0 ms d'un
+  lancement à l'autre ici. Avec 3 tours, deux binaires identiques différaient de 23,5 %,
+  donc un job qui échouerait au hasard. Avec 9 tours, l'écart est sous 3 %, et 9 tours
+  est la valeur par défaut.
+- Vérifié en local (script complet) :
+  - référence = même code : aucune régression, deux fois ;
+  - 0,3 ms de sommeil insérées dans `App::frame` : 4 régressions détectées, code 1 ;
+  - référence sans `--mesures` (ce `main`-ci) : mesures seules, code 0. C'est ce que fera
+    le job sur cette PR ; la vraie comparaison commence à la PR suivante.
+  - Tests complets, fmt, clippy.
+- PR : #PR
+
 ## 2026-12-18 — Zone sûre sur iOS (B-006b)
 - Élément : B-006b (premier élément de « Maintenant » encore ouvert, sans priorité plus haute
   débloquée).

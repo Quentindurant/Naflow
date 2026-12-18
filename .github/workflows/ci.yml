@@ -64,6 +64,41 @@ jobs:
           name: captures-${{ github.sha }}
           path: target/screenshots/*.png
 
+  # B-003 : performances comparées à la référence (base de la PR, ou commit précédent sur
+  # main), sur la même machine et dans le même job ; échec si une médiane est plus lente de
+  # plus de 25 % (et de 0,05 ms). Tableau dans le résumé du job, mesures en artefact.
+  performance:
+    name: Performance (comparée à la référence)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: "Mesures de la référence puis de cette révision, en alternance (seuil : +25 %)"
+        env:
+          REFERENCE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Premier push d'une branche : `before` vaut 0000… ; pas de référence alors.
+          case "$REFERENCE" in 0000000000000000000000000000000000000000) REFERENCE="" ;; esac
+          scripts/bench-comparer.sh "$REFERENCE" "$RUNNER_TEMP/bench"
+      - name: Tableau dans le résumé du job
+        if: always()
+        run: cat "$RUNNER_TEMP/bench/resume.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: performance-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bench/resume.md
+            ${{ runner.temp }}/bench/reference/*.tsv
+            ${{ runner.temp }}/bench/actuel/*.tsv
+          if-no-files-found: ignore
+
   qualite:
     name: Qualité (format, clippy)
     runs-on: ubuntu-24.04

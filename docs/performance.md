@@ -10,6 +10,34 @@
 - On donne la **médiane** sur plusieurs centaines de frames, et le pire cas quand il est
   pertinent.
 
+## Garde-fou en CI : pas de régression sans le voir (B-003)
+
+Le job CI « Performance (comparée à la référence) » compare chaque PR à sa base, et chaque
+push sur `main` au commit précédent :
+
+1. il compile le bench de la référence et celui de la révision, **sur la même machine et
+   dans le même job** : les machines de la CI varient trop d'un job à l'autre pour comparer
+   à des chiffres enregistrés ;
+2. il les lance **en alternance, 9 fois chacun**, et garde la meilleure médiane de chaque
+   mesure ;
+3. il échoue si une mesure est plus lente de **plus de 25 % et de plus de 0,05 ms**.
+
+Le tableau est dans le résumé du job, et les mesures (`nom<TAB>ms`) dans l'artefact
+`performance-<commit>`.
+
+Mesures comparées : construction de 5 000 nœuds, frame après un signal, frame au repos,
+frame d'inertie, liste virtualisée de 100 000 lignes. Le rendu GPU logiciel n'est pas
+comparé (il dépend du pilote).
+
+En local, comme la CI : `scripts/bench-comparer.sh origin/main /tmp/bench` (référence,
+dossier de sortie).
+
+Pourquoi 9 tours et la meilleure médiane ? En local, la médiane d'une même mesure, avec le
+même binaire, varie de 0,6 à 1,0 ms d'un lancement à l'autre (deux régimes de la machine).
+Sur 3 tours, deux binaires identiques ont montré un écart de 23,5 %, presque le seuil. Sur
+9 tours, l'écart reste sous 3 % dans deux essais. Une régression d'essai de 0,3 ms par frame
+est détectée sur les 4 mesures concernées (+67 % à +2 300 %).
+
 ## Résultats v0.1.0 (2026-12-08)
 
 Machine : Intel Xeon 2,3 GHz, 4 cœurs (serveur), **sans GPU**. Le rendu GPU est donc
