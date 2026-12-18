@@ -27,7 +27,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : tests de configuration, de la CLI et du site. Un APK construit en local avec
   `naflow web` sur un site de test (serveur local) : `aapt` lit l'`adaptive-icon`, le fond
   `0xff1e3a5f` et l'`inset`. Pas d'affichage vérifié à l'écran.
-- PR : #41.
+- Résultat : 13 jobs verts du premier coup.
+- PR : #41, fusionnée.
 - Prochain passage : B-012 (projet de référence Next.js + NestJS), B-073c (modules iOS), ou
   B-077 (barre d'état et orientation par la classe Java `Fenetre`).
 
