@@ -669,8 +669,13 @@ npx tsc -p .               # vérification des types
 
 /// Crée le projet dans `parent/<nom>` ; refuse d'écraser un dossier non vide.
 pub fn create(parent: &Path, options: &NewOptions) -> Result<PathBuf, CliError> {
+    create_in(&parent.join(&options.name), options)
+}
+
+/// Comme [`create`], dans le dossier `dir` choisi (`naflow init` : `mobile/`).
+pub fn create_in(dir: &Path, options: &NewOptions) -> Result<PathBuf, CliError> {
     let files = files(options)?;
-    let dir = parent.join(&options.name);
+    let dir = dir.to_path_buf();
     if dir.exists() && std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(true) {
         return Err(CliError::new(format!("{} existe déjà et n'est pas vide", dir.display())));
     }

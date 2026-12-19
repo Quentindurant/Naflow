@@ -7,6 +7,13 @@ GitHub : c'est l'équivalent d'EAS Build, sans service tiers ni abonnement
 Un projet créé par `naflow new` a déjà son workflow : `.github/workflows/android.yml`.
 Pousse-le sur GitHub, et l'APK apparaît dans l'onglet **Actions**, artefact `apk-…`.
 
+**Le dépôt d'un site existant** (Next.js, NestJS, Vite…) : à sa racine, `naflow init
+https://monsite.fr` ajoute l'app mobile dans `mobile/` (coque web du site déployé) et
+`.github/workflows/naflow-android.yml` (le même workflow, avec `project: mobile`). Le code
+web ne change pas, et un workflow existant n'est jamais écrasé. Pour une app Next.js, la
+commande montre aussi les routes qui pourront être embarquées plus tard
+([`naflow analyser`](../guide/next.md)).
+
 ## Le workflow
 
 ```yaml

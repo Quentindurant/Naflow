@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-19 (3) — `naflow init` : l'app mobile d'un dépôt web existant (B-014b1)
+- Élément : priorité n° 1 (web → mobile) et n° 3 (déploiement simple) → B-014b, premier
+  élément ouvert de « Ensuite », découpé (B-014b1 `naflow init` ; B-014b2 `npx` ; B-014b3
+  release sur tag).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `naflow init <url>` : vérifie le `package.json`, crée la coque web dans `mobile/` (site
+    lu comme pour `naflow web`, fonction `with_site` factorisée), retire le workflow
+    inutile du sous-dossier, écrit `.github/workflows/naflow-android.yml` à la racine
+    (`project: mobile`) sans jamais écraser un fichier existant.
+  - Si elle trouve une app Next.js (racine, `workspaces` npm ou Yarn, motifs `apps/*`), la
+    commande affiche le rapport de `naflow analyser`.
+- Vérifié : 3 tests du module, 1 test de bout en bout sur une copie de `examples/next-nest`,
+  essai réel (site servi par `next start`, APK construit et lu par `aapt`).
+- PR : #46.
+- Prochain passage : B-014b2 (`npx naflow init`), B-015 (`@naflow/bridge`), ou B-013b.
+
 ## 2026-12-19 (2) — `naflow analyser` : routes Next.js embarquées ou connectées (B-013a)
 - Élément : priorité n° 1 → B-013, découpé (B-013a App Router ; B-013b Pages Router, alias,
   `next/image` ; B-013c rapport JSON).
