@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Projet de référence Next.js + NestJS** (`examples/next-nest`, B-012). C'est le produit
+  type de la RFC 0003 : un front Next.js et une API NestJS, sans aucune trace de Naflow.
+  Chaque route illustre un cas de l'analyseur de compatibilité (statique, `generateStaticParams`,
+  `cookies()`, action serveur, route API). Les tests vérifient ce que `next build` décide
+  et l'API (HTTP, CORS). Un job de CI dédié l'installe depuis son lockfile (sans scripts),
+  vérifie les failles connues, le construit et le teste. Dependabot suit ses paquets npm.
 - **Icône adaptative Android** (B-011c). `app.icone_adaptative` (avant-plan, PNG carré de
   108 px au moins) et `app.fond_icone` (couleur, blanc par défaut) donnent une icône que le
   lanceur découpe et anime (Android 8 et plus). L'avant-plan est placé avec un retrait de

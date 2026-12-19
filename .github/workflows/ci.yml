@@ -129,6 +129,31 @@ jobs:
         with:
           command: check advisories bans licenses sources
 
+  # B-012 : projet de référence Next.js + NestJS (RFC 0003). Il doit s'installer depuis son
+  # lockfile, se construire et passer ses tests avec le Node du runner : c'est la base du
+  # futur analyseur de compatibilité et de `naflow init`. Aucun script d'installation des
+  # paquets npm n'est exécuté (--ignore-scripts).
+  next-nest:
+    name: Projet de référence Next.js + NestJS
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: examples/next-nest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installation (lockfile, sans scripts)
+        run: node --version && npm ci --ignore-scripts --no-fund
+      - name: Failles connues des dépendances livrées
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build (next build, tsc)
+        run: npm run build
+      - name: "Tests : API NestJS (HTTP, CORS) et routes Next.js (pré-rendues ou serveur)"
+        run: npm test
+
   msrv:
     name: MSRV (Rust 1.97)
     runs-on: ubuntu-24.04

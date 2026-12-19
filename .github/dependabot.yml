@@ -14,6 +14,18 @@ updates:
       mineures:
         update-types: [minor, patch]
 
+  # Projet de référence Next.js + NestJS (B-012).
+  - package-ecosystem: npm
+    directory: /examples/next-nest
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      next-nest:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

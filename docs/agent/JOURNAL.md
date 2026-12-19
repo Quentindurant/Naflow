@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-19 — Projet de référence Next.js + NestJS (B-012)
+- Élément : priorité n° 1 (web → mobile hyper simple) → B-012, premier élément ouvert de
+  « Ensuite » (B-013 et B-101 en dépendent).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `examples/next-nest` : Next.js 16 (`apps/web`) et NestJS 12 (`apps/api`) en workspaces
+    npm, versions exactes, `package-lock.json`. Aucune trace de Naflow : c'est le projet
+    d'une équipe web tel quel.
+  - Une route par cas de la RFC 0003 : statique, `generateStaticParams`, dynamique sans,
+    `cookies()`, action serveur, route API ; prix lus dans l'API depuis le client ; CORS
+    configurable ; manifeste web avec icônes « any » et « maskable ».
+  - Le README donne pour chaque route le verdict attendu du futur analyseur.
+  - Job CI « Projet de référence Next.js + NestJS » (Node du runner, sans nouvelle action) :
+    `npm ci --ignore-scripts`, `npm audit --omit=dev`, build, tests. Dependabot npm.
+- Vérifié : 7 tests Node en local (3 API, 4 routes), `npm audit` : 0 faille. `naflow web`
+  sur le site servi par `next start` : nom, icône, icône adaptative et couleur lus, APK
+  x86_64 construit et lu par `aapt`.
+- PR : #42.
+- Prochain passage : B-013 (analyseur de compatibilité, en Rust, sur ce projet) à découper,
+  ou B-101 (`naflow init` dans un projet Next.js).
+
 ## 2026-12-18 (4) — Icône adaptative Android (B-011c)
 - Élément : priorité n° 1 (web → mobile hyper simple) → B-011c, suite de B-011b.
 - Départ : CI de `main` verte (13 jobs), aucune PR ouverte, PRIORITES inchangées.

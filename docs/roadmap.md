@@ -33,7 +33,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] `npx naflow init` + GitHub Action `naflow/build-action` : push → APK dans les Releases (RFC 0003 P1)
 - [ ] Analyseur de compatibilité Next.js, modes embarqué / connecté / hybride, `@naflow/next` (RFC 0003 P2)
 - [ ] Lecture du manifest, génération des icônes (RFC 0002 P1)
-- [ ] Projet de référence `examples/next-nest`
+- [x] Projet de référence `examples/next-nest`
 - [x] CLI `naflow new` / `doctor` / `check` / `sync` / `build android` / `run android` (RFC 0001, RFC 0005 P0)
 
 ## 0.4.0 — TypeScript natif + iOS

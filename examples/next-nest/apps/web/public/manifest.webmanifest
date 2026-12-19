@@ -1,0 +1,12 @@
+{
+  "name": "Boulangerie de la Gare",
+  "short_name": "Boulangerie",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5E6D3",
+  "theme_color": "#8B4513",
+  "icons": [
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-masque-432.png", "sizes": "432x432", "type": "image/png", "purpose": "maskable" }
+  ]
+}

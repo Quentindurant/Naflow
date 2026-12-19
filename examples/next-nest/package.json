@@ -1,0 +1,11 @@
+{
+  "name": "naflow-exemple-next-nest",
+  "private": true,
+  "description": "Projet de référence Naflow : un front Next.js et une API NestJS, comme une équipe web en a déjà.",
+  "workspaces": ["apps/web", "apps/api"],
+  "engines": { "node": ">=20.9" },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test --workspaces --if-present"
+  }
+}
