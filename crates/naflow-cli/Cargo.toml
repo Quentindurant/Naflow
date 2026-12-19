@@ -15,6 +15,7 @@ path = "src/main.rs"
 # pas d'analyseur d'arguments externe, pas de client HTTP.
 [dependencies]
 naflow-config.workspace = true
+naflow-next.workspace = true
 toml = "1"
 # Manifeste web du site (`naflow web`) : déjà dans l'arbre de l'espace de travail.
 serde_json = "1"

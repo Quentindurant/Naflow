@@ -5,8 +5,8 @@ API **NestJS** (`apps/api`), dans un monorepo npm. Il sert de base de test à la
 [RFC 0003](../../docs/rfc/0003-depot-github-vers-app.md) : du dépôt GitHub à l'app mobile,
 **sans toucher au code web**.
 
-Rien ici ne dépend de Naflow : c'est voulu. Le futur analyseur de compatibilité (B-013) et
-`naflow init` (B-101) devront s'en servir tel quel.
+Rien ici ne dépend de Naflow : c'est voulu. L'analyseur de compatibilité (`naflow analyser
+apps/web`, [guide](../../docs/guide/next.md)) et `naflow init` (B-101) s'en servent tel quel.
 
 ```bash
 npm ci                 # installe les deux applications (workspaces)
@@ -20,7 +20,8 @@ npm start -w @next-nest/web        # site sur http://localhost:3000
 
 Chaque route illustre un cas du tableau « Analyseur de compatibilité » de la RFC 0003.
 Le test `apps/web/test/routes.test.mjs` vérifie ce que `next build` décide (pré-rendu ou
-serveur) ; la dernière colonne est le verdict attendu de l'analyseur.
+serveur) ; la dernière colonne est le verdict de `naflow analyser`, vérifié par les tests de
+la crate `naflow-next`.
 
 | Route | Ce qu'elle fait | `next build` | Verdict attendu |
 |---|---|---|---|

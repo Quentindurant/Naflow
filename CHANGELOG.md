@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser` : quelles routes d'un projet Next.js vont dans l'app** (B-013a,
+  [ADR 0013](docs/adr/0013-parseur-oxc-analyse-next.md)). Pour chaque route de l'App
+  Router, la commande dit si la page est **embarquée** (générée au build), **connectée**
+  (rendue par le serveur) ou si c'est une route API. Elle donne la raison, le fichier et la
+  ligne : `cookies()`/`headers()` même renommés, `searchParams`, action serveur (y compris
+  importée par un composant client), `force-dynamic`, `revalidate`, segment dynamique sans
+  `generateStaticParams`. Les layouts et les imports locaux (`./`, `@/`) sont suivis. Le
+  code est lu par le parseur `oxc` (nouvelle crate `naflow-next`), sans Node.
+  Sur `examples/next-nest`, le rapport retrouve exactement les verdicts attendus.
 - **Projet de référence Next.js + NestJS** (`examples/next-nest`, B-012). C'est le produit
   type de la RFC 0003 : un front Next.js et une API NestJS, sans aucune trace de Naflow.
   Chaque route illustre un cas de l'analyseur de compatibilité (statique, `generateStaticParams`,

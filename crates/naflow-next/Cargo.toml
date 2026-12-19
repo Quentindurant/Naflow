@@ -1,0 +1,16 @@
+[package]
+name = "naflow-next"
+description = "Analyseur de compatibilité d'un projet Next.js : quelles routes peuvent être embarquées dans l'app, lesquelles restent sur le serveur, et pourquoi (RFC 0003)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# 0.158 : dernière version compatible avec le MSRV du projet (Rust 1.97).
+oxc_allocator = "0.158.0"
+oxc_ast = "0.158.0"
+oxc_ast_visit = "0.158.0"
+oxc_parser = "0.158.0"
+oxc_span = "0.158.0"
