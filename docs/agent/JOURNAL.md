@@ -28,7 +28,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
     lisible.
 - Vérifié : 5 tests du pont, 1 de la table, tests de `naflow-js` dont le TypeScript de bout
   en bout (8 tests) ; compilation Android et iOS, `cargo +1.97 check`, clippy, `cargo deny`.
-- PR : #47.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #47, fusionnée.
 - Prochain passage : B-064b (transport Android, essai sur émulateur), puis B-015.
 
 ## 2026-12-19 (3) — `naflow init` : l'app mobile d'un dépôt web existant (B-014b1)
