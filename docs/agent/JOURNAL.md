@@ -29,7 +29,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Découvert : `cargo deny` avertit que l'exception `RUSTSEC-2026-0192` de `deny.toml` ne
   correspond plus à aucune crate. Elle est sans doute à retirer (à vérifier dans un passage
   dédié, avec la ligne du backlog qui la justifie).
-- PR : #45.
+- Résultat : 14 jobs verts du premier coup, dont MSRV.
+- PR : #45, fusionnée.
 - Prochain passage : B-101 (`naflow init` dans un projet Next.js, qui peut afficher ce
   rapport), ou B-013b.
 
