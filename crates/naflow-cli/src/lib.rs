@@ -90,6 +90,8 @@ COMMANDES
   doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
       --corriger             installe ce qui peut l'être automatiquement
   check                  Valide naflow.toml et vérifie que Cargo.toml est à jour
+  analyser [dossier]     Projet Next.js : quelles routes peuvent être embarquées dans l'app,
+                         lesquelles restent connectées au serveur, et pourquoi
   sync                   Écrit dans Cargo.toml ce que naflow.toml décide
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
@@ -150,6 +152,11 @@ pub enum Command {
         device: Option<String>,
         /// Afficher les journaux après le lancement.
         logs: bool,
+    },
+    /// `naflow analyser [dossier]` : routes d'un projet Next.js embarquables ou connectées.
+    Analyze {
+        /// Le projet Next.js (par défaut : le dossier de travail).
+        project: Option<PathBuf>,
     },
     /// `naflow dev`.
     Dev,
@@ -331,6 +338,19 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                 Command::BuildAndroid(build)
             }
         }
+        "analyser" | "analyze" => {
+            let mut project = None;
+            for arg in it.by_ref() {
+                match arg.as_str() {
+                    a if a.starts_with('-') => {
+                        return Err(CliError::usage(format!("option inconnue pour analyser : {a}")))
+                    }
+                    a if project.is_none() => project = Some(PathBuf::from(a)),
+                    a => return Err(CliError::usage(format!("un seul projet à la fois (argument en trop : {a})"))),
+                }
+            }
+            Command::Analyze { project }
+        }
         "dev" => {
             if let Some(a) = it.next() {
                 return Err(CliError::usage(format!("argument inconnu pour dev : {a}")));
@@ -378,6 +398,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
+        Command::Analyze { project } => cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), out),
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
@@ -386,6 +407,20 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::BuildAndroid(options) => cmd_build_android(&options, host, dir, out).map(|_| ()),
         Command::RunAndroid { build, device, logs } => cmd_run_android(&build, device.as_deref(), logs, host, dir, out),
     }
+}
+
+/// `naflow analyser` : le rapport de compatibilité d'un projet Next.js (RFC 0003).
+fn cmd_analyze(project: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let report = naflow_next::analyze(project).map_err(|e| CliError::new(e.to_string()))?;
+    writeln!(out, "🔎 Routes de {}/{} (Next.js, App Router) :\n", project.display(), report.app_dir.display())
+        .map_err(io)?;
+    writeln!(out, "{report}").map_err(io)?;
+    writeln!(
+        out,
+        "\nEmbarquée : générée au build, dans l'app, sans serveur. Connectée : rendue par le serveur Next.js, \
+         l'app la charge en ligne."
+    )
+    .map_err(io)
 }
 
 fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {

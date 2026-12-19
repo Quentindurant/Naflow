@@ -478,3 +478,32 @@ fn add_active_un_module_et_met_cargo_toml_a_jour() {
 fn args_of(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_string).collect()
 }
+
+#[test]
+fn analyser_un_projet_next() {
+    assert_eq!(
+        parse(args("analyser apps/web")).unwrap().command,
+        Command::Analyze { project: Some(PathBuf::from("apps/web")) }
+    );
+    assert_eq!(parse(args("analyze")).unwrap().command, Command::Analyze { project: None });
+    assert_eq!(parse(args("analyser a b")).unwrap_err().code, 2);
+
+    // Le projet de référence, depuis la racine du monorepo.
+    let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest");
+    let (code, out, err) = naflow("analyser apps/web", &FakeHost::new(), &exemple);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("apps/web/app (Next.js, App Router)"), "{out}");
+    assert!(out.contains("✅ /produits/[id]") && out.contains("embarquée"), "{out}");
+    assert!(
+        out.contains("🌐 /compte") && out.contains("`cookies()` dépend de la requête — app/compte/page.tsx:5"),
+        "{out}"
+    );
+    assert!(out.contains("3 embarquée(s), 3 connectée(s), 1 route(s) API sur le serveur"), "{out}");
+
+    // Pas un projet Next.js : erreur claire.
+    let dir = temp("analyser");
+    let (code, _, err) = naflow("analyser", &FakeHost::new(), &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("pas de dossier app/"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

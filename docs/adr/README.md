@@ -19,6 +19,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0010](0010-noyau-rust-langages-en-couches.md) | Le noyau reste en Rust ; les autres langages s'y branchent par des couches | Acceptée | 2026-12-09 |
 | [0011](0011-coque-web-android-dex-embarque.md) | Coque web Android : classe Java compilée en dex embarqué (sans Gradle), JNI confiné (coque : `naflow-web-android` ; modules : `naflow-android`, amendement du 2026-12-16) | Acceptée, amendée | 2026-12-09 |
 | [0012](0012-typescript-quickjs-reactivite-cote-js.md) | Apps en TypeScript : QuickJS embarqué, réactivité côté JS (cellules), structure de projet imposée façon Next.js | Acceptée | 2026-12-11 |
+| [0013](0013-parseur-oxc-analyse-next.md) | Analyse des projets Next.js avec le parseur `oxc` (crate `naflow-next`) | Acceptée | 2026-12-19 |
 
 ## Modèle
 

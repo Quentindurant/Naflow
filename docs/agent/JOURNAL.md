@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-19 (2) — `naflow analyser` : routes Next.js embarquées ou connectées (B-013a)
+- Élément : priorité n° 1 → B-013, découpé (B-013a App Router ; B-013b Pages Router, alias,
+  `next/image` ; B-013c rapport JSON).
+- Départ : CI de `main` verte. Fusionnées d'abord, toutes deux vertes sur les 14 jobs : les
+  PR Dependabot #43 (jni 0.22.5) et #44 (TypeScript 7 et `@types/node` 26 dans
+  `examples/next-nest`). PRIORITES inchangées.
+- Fait :
+  - Crate `naflow-next` : parcours de `app/` ou `src/app/` (groupes, `_privés`, `@slot`),
+    lecture par `oxc` 0.158 (dernière version compatible avec Rust 1.97), suivi des layouts et
+    des imports locaux, verdict et raisons avec fichier et ligne.
+  - Commande `naflow analyser [dossier]`, guide `docs/guide/next.md`, ADR 0013.
+- Vérifié : 7 tests de la crate (dont le projet de référence : verdicts identiques à ceux
+  de `next build`), 1 test de la commande ; `cargo +1.97 check`, clippy, `cargo deny`.
+  Coût mesuré : 37 crates de plus ; binaire `naflow` de 1,47 Mo à 2,32 Mo.
+- Découvert : `cargo deny` avertit que l'exception `RUSTSEC-2026-0192` de `deny.toml` ne
+  correspond plus à aucune crate. Elle est sans doute à retirer (à vérifier dans un passage
+  dédié, avec la ligne du backlog qui la justifie).
+- PR : #45.
+- Prochain passage : B-101 (`naflow init` dans un projet Next.js, qui peut afficher ce
+  rapport), ou B-013b.
+
 ## 2026-12-19 — Projet de référence Next.js + NestJS (B-012)
 - Élément : priorité n° 1 (web → mobile hyper simple) → B-012, premier élément ouvert de
   « Ensuite » (B-013 et B-101 en dépendent).
