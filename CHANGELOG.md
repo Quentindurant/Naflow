@@ -10,6 +10,17 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Pont `window.naflow`, le protocole** (B-064a, crate `naflow-web-bridge`). C'est la
+  façon dont le site affiché dans une coque web appellera les modules natifs (haptique,
+  liens, presse-papiers…). Chaque message est contrôlé :
+  - l'origine : la page doit être dans le périmètre de l'app ;
+  - la taille : 16 Kio au plus ;
+  - la forme : `{id, method, params}` strict ;
+  - la liste blanche : par défaut, rien qui lise des données de l'utilisateur.
+
+  Les refus ont des codes stables (`origin`, `too_large`, `invalid`, `unknown_method`,
+  `not_allowed`, `failed`). Le transport Android (l'interface Java de la WebView) viendra
+  ensuite.
 - **`naflow init <url>` : l'app mobile d'un dépôt web existant** (B-014b1). À la racine du
   dépôt d'un site (un `package.json`), la commande ajoute `mobile/` : la coque web du site
   déployé, avec le nom, les icônes et la couleur lus sur le site. Elle ajoute aussi
@@ -296,6 +307,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 - Démo : `uses_cleartext_traffic = false` dans le manifeste Android (trafic HTTP clair interdit).
 
 ### Modifié
+- `naflow-modules` a une fonctionnalité `json` : les modules appelés par leur nom, en JSON.
+  C'est la table commune de `@naflow/ui` (`naflow-js`, qui ne garde plus sa propre copie) et
+  du pont `window.naflow`.
 - `[modules] keep_awake = true` n'ajoute plus la permission `WAKE_LOCK` au manifeste :
   le drapeau de la fenêtre n'en demande aucune (moindre privilège).
 - Le job CI « APK Android » utilise l'action Naflow (`uses: ./`) sur la démo, comme le ferait le dépôt d'une app.

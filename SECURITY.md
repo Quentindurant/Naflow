@@ -35,6 +35,14 @@ rétroportage sur les anciennes séries.
   - WebView Android (`naflow-web-android`) : accès aux fichiers et aux content providers
     coupé, contenu mixte http/https interdit, chaque navigation décidée en Rust ; si la
     décision échoue ou panique, la navigation est **refusée** (code 0 = refus).
+- **Pont `window.naflow`** (`naflow-web-bridge`, B-064 ; protocole testé, transport Android
+  à venir). Chaque message du site vers le téléphone passe quatre contrôles :
+  - l'origine : la page doit être dans le périmètre de l'app ; sinon, refus sans même lire
+    le message ;
+  - la taille : 16 Kio au plus ;
+  - la forme : `{id, method, params}`, rien d'autre ;
+  - la liste blanche : par défaut, des méthodes qui ne lisent rien de l'utilisateur (ni le
+    presse-papiers ni les permissions).
 
 ### Les dépendances
 - **cargo-deny** en CI (job « Sécurité », règles dans [deny.toml](deny.toml)) :

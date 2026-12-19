@@ -36,6 +36,8 @@ pub mod application;
 pub mod clipboard;
 pub mod device;
 pub mod haptics;
+#[cfg(feature = "json")]
+pub mod json;
 pub mod keep_awake;
 pub mod linking;
 pub mod mock;
