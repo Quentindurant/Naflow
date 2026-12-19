@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-19 (4) — Pont `window.naflow`, le protocole (B-064a)
+- Élément : priorité n° 1 → B-015 (`@naflow/bridge`) était le suivant, mais sans pont natif
+  le paquet n'aurait aucun effet. B-064 passe donc d'abord, découpé : B-064a protocole ;
+  B-064b transport Android ; B-064c liste blanche dans `naflow.toml`. B-014b2 (`npx`) et
+  B-014b3 (release sur tag) demandent une publication npm ou un tag, réservés au
+  propriétaire.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `naflow-modules`, fonctionnalité `json` : la table « nom → module » des couches
+    JavaScript, déplacée depuis `naflow-js` (qui l'utilise désormais, plus de copie).
+  - Crate `naflow-web-bridge` : `Bridge::handle(url_de_la_page, message)`. L'origine est
+    vérifiée d'abord (refus sans lire le message), puis la taille, la forme stricte et la
+    liste blanche. Les codes d'erreur sont stables, et l'`id` est renvoyé dès qu'il est
+    lisible.
+- Vérifié : 5 tests du pont, 1 de la table, tests de `naflow-js` dont le TypeScript de bout
+  en bout (8 tests) ; compilation Android et iOS, `cargo +1.97 check`, clippy, `cargo deny`.
+- PR : #47.
+- Prochain passage : B-064b (transport Android, essai sur émulateur), puis B-015.
+
 ## 2026-12-19 (3) — `naflow init` : l'app mobile d'un dépôt web existant (B-014b1)
 - Élément : priorité n° 1 (web → mobile) et n° 3 (déploiement simple) → B-014b, premier
   élément ouvert de « Ensuite », découpé (B-014b1 `naflow init` ; B-014b2 `npx` ; B-014b3

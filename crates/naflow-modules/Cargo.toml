@@ -8,6 +8,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Fonctionnalité `json` : les modules appelés par leur nom, pour les couches JavaScript.
+serde_json = { version = "1", optional = true }
+
+[features]
+json = ["dep:serde_json"]
 
 # Android : propriétés système (déjà présentes via wgpu), sans JNI ni code `unsafe` ici.
 [target.'cfg(target_os = "android")'.dependencies]

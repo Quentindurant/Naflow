@@ -1354,6 +1354,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "naflow",
+ "naflow-modules",
  "rquickjs",
  "serde_json",
 ]
@@ -1367,6 +1368,7 @@ dependencies = [
  "naflow-config",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
+ "serde_json",
 ]
 
 [[package]]
@@ -1429,6 +1431,16 @@ dependencies = [
  "jni",
  "log",
  "naflow-web",
+]
+
+[[package]]
+name = "naflow-web-bridge"
+version = "0.1.0"
+dependencies = [
+ "naflow-modules",
+ "naflow-web",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

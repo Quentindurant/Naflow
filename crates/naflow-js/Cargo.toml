@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 naflow.workspace = true
+naflow-modules = { workspace = true, features = ["json"] }
 log.workspace = true
 serde_json = "1"
 rquickjs = { version = "0.15", default-features = false }
