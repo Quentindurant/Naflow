@@ -18,6 +18,7 @@ pub mod android;
 pub mod doctor;
 pub mod host;
 pub mod icon;
+pub mod init;
 pub mod new;
 pub mod project;
 pub mod site;
@@ -85,6 +86,10 @@ COMMANDES
                              pris dans son manifeste web, par curl)
       --id, --nom-affiche, --naflow-local   comme pour new
       --debug, --architecture <a>          comme pour build android
+  init <url>             Dans le dépôt d'un site existant (Next.js…) : ajoute l'app mobile
+                         (coque web dans mobile/) et le workflow « un APK à chaque push »,
+                         puis montre les routes Next.js embarquables plus tard
+      --sans-site, --id, --nom-affiche, --naflow-local   comme pour web
   add <module>           Active un module natif (camera, location, haptics…) et ses permissions
       --raison \"<texte>\"   pourquoi l'app en a besoin (obligatoire pour les données sensibles)
   doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
@@ -121,6 +126,14 @@ pub enum Command {
         /// Options de build.
         build: BuildOptions,
         /// Lire le site (manifeste, icône) pour remplir le projet ; `--sans-site` pour non.
+        site: bool,
+    },
+    /// `naflow init <url>` : ajoute l'app mobile (coque web dans `mobile/`) et le workflow
+    /// Android à un dépôt web existant.
+    Init {
+        /// La coque à créer (`web` renseigné).
+        new: new::NewOptions,
+        /// Lire le site (manifeste, icônes).
         site: bool,
     },
     /// `naflow add`.
@@ -276,6 +289,29 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             };
             Command::Web { new: options, build, site }
         }
+        "init" => {
+            let mut options = new::NewOptions::default();
+            let mut site = true;
+            while let Some(arg) = it.next() {
+                match arg.as_str() {
+                    "--sans-site" | "--offline" => site = false,
+                    "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
+                    "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
+                    "--naflow-local" | "--naflow-path" => {
+                        options.naflow_path = Some(PathBuf::from(value(&mut it, &arg)?))
+                    }
+                    a if a.starts_with('-') => return Err(CliError::usage(format!("option inconnue pour init : {a}"))),
+                    a if options.web.is_none() => options.web = Some(a.to_string()),
+                    a => return Err(CliError::usage(format!("argument en trop : {a}"))),
+                }
+            }
+            let url = options.web.clone().ok_or_else(|| {
+                CliError::usage("l'adresse du site déployé ? `naflow init https://monsite.fr` (dans le dépôt du site)")
+            })?;
+            options.name = new::name_from_url(&url)
+                .ok_or_else(|| CliError::usage(format!("impossible de tirer un nom de « {url} »")))?;
+            Command::Init { new: options, site }
+        }
         "add" | "ajouter" => {
             let mut module = None;
             let mut reason = None;
@@ -400,6 +436,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Dev => cmd_dev(host, dir, out),
         Command::Analyze { project } => cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), out),
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
+        Command::Init { new, site } => cmd_init(&new, site, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
         Command::Check => cmd_check(dir, out),
@@ -466,15 +503,14 @@ fn cmd_new(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result
     Ok(())
 }
 
-fn cmd_web(
+/// Options d'une coque web, complétées par ce que le site fournit (nom, icônes, couleur).
+/// L'adresse est vérifiée avant toute requête : un site refusé n'est même pas contacté.
+fn with_site(
     options: &new::NewOptions,
-    build: &BuildOptions,
     site: bool,
     host: &dyn Host,
-    dir: &Path,
     out: &mut dyn Write,
-) -> Result<(), CliError> {
-    // L'adresse est vérifiée avant toute requête : un site refusé n'est même pas contacté.
+) -> Result<new::NewOptions, CliError> {
     new::files(options)?;
     let mut options = options.clone();
     if site {
@@ -491,7 +527,83 @@ fn cmd_web(
         options.adaptive_icon = info.adaptive_icon.map(|(bytes, _)| bytes);
         options.splash = info.background;
     }
-    let options = &options;
+    Ok(options)
+}
+
+/// `naflow init <url>` : l'app mobile d'un dépôt web existant (B-014b).
+fn cmd_init(
+    options: &new::NewOptions,
+    site: bool,
+    host: &dyn Host,
+    dir: &Path,
+    out: &mut dyn Write,
+) -> Result<(), CliError> {
+    let web = init::detect(dir)?;
+    let mobile = dir.join(init::MOBILE_DIR);
+    if mobile.exists() {
+        return Err(CliError::new(format!(
+            "{} existe déjà : l'app mobile est déjà là (`naflow -C {} check`)",
+            mobile.display(),
+            init::MOBILE_DIR
+        )));
+    }
+    let options = with_site(options, site, host, out)?;
+    let project = new::create_in(&mobile, &options)?;
+    // Le workflow du projet créé ne servirait à rien dans un sous-dossier : GitHub ne lit que
+    // celui de la racine du dépôt.
+    let _ = std::fs::remove_dir_all(project.join(".github"));
+    writeln!(out, "✅ App mobile (coque web) créée dans {}/", init::MOBILE_DIR).map_err(io)?;
+    match init::write_workflow(dir)? {
+        init::Workflow::Written(path) => {
+            writeln!(out, "✅ {} : un APK à chaque push (onglet Actions)", path.display()).map_err(io)?
+        }
+        init::Workflow::Kept(path) => writeln!(
+            out,
+            "ℹ️  {} existe déjà : gardé tel quel (le projet à construire est `project: {}`)",
+            path.display(),
+            init::MOBILE_DIR
+        )
+        .map_err(io)?,
+    }
+    if options.id.is_none() {
+        writeln!(
+            out,
+            "⚠️  Identifiant provisoire « {} » : remplace-le dans {}/naflow.toml avant de publier.",
+            new::default_id(&options.name),
+            init::MOBILE_DIR
+        )
+        .map_err(io)?;
+    }
+    match web.next_app {
+        Some(next) => {
+            let shown = if next.as_os_str().is_empty() { ".".into() } else { next.display().to_string() };
+            writeln!(out, "\n🔎 Projet Next.js trouvé ({shown}). L'app affiche le site déployé ; voici ce qui pourra y être embarqué plus tard :\n").map_err(io)?;
+            match naflow_next::analyze(&dir.join(&next)) {
+                Ok(report) => writeln!(out, "{report}").map_err(io)?,
+                Err(e) => writeln!(out, "   analyse impossible : {e}").map_err(io)?,
+            }
+        }
+        None => writeln!(out, "\nℹ️  Pas d'app Next.js trouvée dans package.json : l'app affiche le site déployé.")
+            .map_err(io)?,
+    }
+    writeln!(
+        out,
+        "\nEnsuite :\n  git add {0} .github && git commit -m \"feat: app mobile (Naflow)\" && git push\n  \
+         naflow -C {0} run android      # sur le téléphone branché",
+        init::MOBILE_DIR
+    )
+    .map_err(io)
+}
+
+fn cmd_web(
+    options: &new::NewOptions,
+    build: &BuildOptions,
+    site: bool,
+    host: &dyn Host,
+    dir: &Path,
+    out: &mut dyn Write,
+) -> Result<(), CliError> {
+    let options = &with_site(options, site, host, out)?;
     let project = new::create(dir, options)?;
     writeln!(out, "✅ Projet « coque web » créé dans {}", project.display()).map_err(io)?;
     if options.id.is_none() {

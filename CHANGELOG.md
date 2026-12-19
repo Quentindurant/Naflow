@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init <url>` : l'app mobile d'un dépôt web existant** (B-014b1). À la racine du
+  dépôt d'un site (un `package.json`), la commande ajoute `mobile/` : la coque web du site
+  déployé, avec le nom, les icônes et la couleur lus sur le site. Elle ajoute aussi
+  `.github/workflows/naflow-android.yml` : un APK à chaque push. Le code web n'est pas
+  touché, et un workflow existant n'est jamais écrasé. Si elle trouve une app Next.js (à la
+  racine ou dans un espace de travail npm), elle montre les routes qui pourront être
+  embarquées plus tard.
 - **`naflow analyser` : quelles routes d'un projet Next.js vont dans l'app** (B-013a,
   [ADR 0013](docs/adr/0013-parseur-oxc-analyse-next.md)). Pour chaque route de l'App
   Router, la commande dit si la page est **embarquée** (générée au build), **connectée**

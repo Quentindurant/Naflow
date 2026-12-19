@@ -507,3 +507,66 @@ fn analyser_un_projet_next() {
     assert!(err.contains("pas de dossier app/"), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn naflow_init_ajoute_l_app_mobile_a_un_depot_next() {
+    // Copie du projet de référence (sources seulement) : un vrai dépôt Next.js + NestJS.
+    let dir = temp("init");
+    let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest");
+    fn copier(de: &Path, vers: &Path) {
+        std::fs::create_dir_all(vers).unwrap();
+        for entree in std::fs::read_dir(de).unwrap() {
+            let entree = entree.unwrap();
+            let nom = entree.file_name();
+            if ["node_modules", ".next", "dist"].iter().any(|n| nom == *n) {
+                continue;
+            }
+            if entree.path().is_dir() {
+                copier(&entree.path(), &vers.join(&nom));
+            } else {
+                std::fs::copy(entree.path(), vers.join(&nom)).unwrap();
+            }
+        }
+    }
+    copier(&exemple, &dir);
+    let host = FakeHost::new().page("https://boulangerie.example/", r#"<link rel="manifest" href="/m.json">"#).page(
+        "https://boulangerie.example/m.json",
+        r##"{"short_name": "Boulangerie", "background_color": "#F5E6D3"}"##,
+    );
+    let (code, out, err) = naflow("init https://boulangerie.example/ --id fr.boulangerie.app", &host, &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("App mobile (coque web) créée dans mobile/"), "{out}");
+    assert!(out.contains(".github/workflows/naflow-android.yml : un APK à chaque push"), "{out}");
+    assert!(out.contains("Projet Next.js trouvé (apps/web)"), "{out}");
+    assert!(out.contains("🌐 /compte") && out.contains("3 embarquée(s), 3 connectée(s)"), "{out}");
+
+    // L'app : nom pris sur le site, synchronisée, sans workflow inutile dans mobile/.
+    let projet = crate::project::load(&dir.join("mobile")).unwrap();
+    assert_eq!(projet.config.name(), "Boulangerie");
+    assert_eq!(projet.config.web().unwrap().start_url().as_str(), "https://boulangerie.example/");
+    assert!(!dir.join("mobile/.github").exists());
+    assert_eq!(naflow("-C mobile sync --verifier", &FakeHost::new(), &dir).0, 0);
+    let workflow = std::fs::read_to_string(dir.join(".github/workflows/naflow-android.yml")).unwrap();
+    assert!(workflow.contains("project: mobile"), "{workflow}");
+    // Le code web n'a pas bougé.
+    assert_eq!(
+        std::fs::read_to_string(dir.join("apps/web/app/page.tsx")).unwrap(),
+        std::fs::read_to_string(exemple.join("apps/web/app/page.tsx")).unwrap()
+    );
+
+    // Deuxième fois : refus clair, rien n'est touché.
+    let (code, _, err) = naflow("init https://boulangerie.example/ --sans-site", &host, &dir);
+    assert_eq!(code, 1);
+    assert!(err.contains("mobile") && err.contains("existe déjà"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    // Hors d'un dépôt web : refus avant toute requête.
+    let vide = temp("init-vide");
+    let host = FakeHost::new().page("https://monsite.fr/", "<title>Ne pas lire</title>");
+    let (code, _, err) = naflow("init https://monsite.fr", &host, &vide);
+    assert_eq!(code, 1);
+    assert!(err.contains("pas de package.json"), "{err}");
+    assert!(host.fetched.borrow().is_empty(), "aucune requête");
+    assert!(!vide.join("mobile").exists());
+    std::fs::remove_dir_all(&vide).unwrap();
+}
