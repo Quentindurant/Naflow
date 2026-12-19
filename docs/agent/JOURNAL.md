@@ -26,7 +26,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
     commande affiche le rapport de `naflow analyser`.
 - Vérifié : 3 tests du module, 1 test de bout en bout sur une copie de `examples/next-nest`,
   essai réel (site servi par `next start`, APK construit et lu par `aapt`).
-- PR : #46.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #46, fusionnée.
 - Prochain passage : B-014b2 (`npx naflow init`), B-015 (`@naflow/bridge`), ou B-013b.
 
 ## 2026-12-19 (2) — `naflow analyser` : routes Next.js embarquées ou connectées (B-013a)
