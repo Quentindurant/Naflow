@@ -29,7 +29,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : 7 tests Node en local (3 API, 4 routes), `npm audit` : 0 faille. `naflow web`
   sur le site servi par `next start` : nom, icône, icône adaptative et couleur lus, APK
   x86_64 construit et lu par `aapt`.
-- PR : #42.
+- Résultat : 14 jobs verts du premier coup, dont le nouveau.
+- PR : #42, fusionnée.
 - Prochain passage : B-013 (analyseur de compatibilité, en Rust, sur ce projet) à découper,
   ou B-101 (`naflow init` dans un projet Next.js).
 
