@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-20 (4) — `naflow analyser` suit alias et monorepo (B-013b2)
+- Élément : B-013b2, suite de B-013b (B-013b3 `next/image` reste).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait : module `resolve` de `naflow-next`.
+  - Il lit les alias de `tsconfig.json`/`jsconfig.json` : `paths` à étoile ou exacts,
+    `baseUrl`, `extends` relatif (`./tsconfig.base` → `.json` ajouté), JSONC avec
+    commentaires et virgules finales. Sans `paths`, `@/` reste supposé, comme avant.
+  - Il suit les paquets du monorepo : premier `package.json` avec `workspaces` en remontant,
+    entrée `exports`/`source`/`module`/`main`, sinon `index` ou `src/index`.
+  - Les réexportations (`export … from`, `export *`) sont suivies comme des imports.
+  - Les chemins hors du projet sont affichés en `../`.
+- Corrigé en chemin, grâce aux tests : les réexportations n'étaient pas suivies (le
+  `index.ts` d'un paquet ne menait nulle part), et `extends: "./tsconfig.base"` n'ajoutait
+  pas `.json`, parce que `.base` passait pour une extension.
+- Vérifié : 3 tests, les 9 précédents (dont le projet de référence) inchangés.
+- PR : #51.
+- Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
+  ou B-013b3 (`next/image`).
+
 ## 2026-12-20 (3) — `naflow analyser` lit le Pages Router (B-013b1)
 - Élément : B-013b, premier élément ouvert de « Ensuite », découpé (B-013b1 Pages Router ;
   B-013b2 alias de `tsconfig.json`, paquets du monorepo, `next/image`).

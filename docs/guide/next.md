@@ -50,6 +50,15 @@ Ne comptent pas : un appel dans un commentaire ou une chaîne, un composant `"us
 `cookies()` et `searchParams` vides). Un `fetch` vers une API (NestJS…) n'empêche pas
 d'embarquer : l'app appelle l'API comme le site.
 
+Les imports suivis sont :
+- les chemins relatifs ;
+- les alias de `tsconfig.json` ou de `jsconfig.json` (`paths`, `baseUrl`, `extends` d'un
+  fichier du projet ; commentaires et virgules finales acceptés). Sans `paths`, `@/` est
+  supposé vers la racine ou `src/`, comme le crée `create-next-app` ;
+- les paquets du monorepo (`workspaces` npm ou Yarn). Leur point d'entrée est `exports`,
+  `source`, `module` ou `main`, sinon `index` ou `src/index` ; un `dist/` absent est ignoré.
+- les réexportations (`export … from`).
+
 Les dossiers `(groupe)` n'apparaissent pas dans l'adresse ; les dossiers `_privés`, les
 emplacements parallèles `@slot` et les routes d'interception `(.)` ne sont pas des routes.
 
@@ -70,8 +79,10 @@ ISR (`revalidate`), pré-rendue par Next.js mais classée connectée parce que l
 régénère.
 
 ## Limites actuelles
-- Imports suivis : chemins relatifs et alias `@/` (vers la racine ou `src/`). Les autres
-  alias de `tsconfig.json` et les paquets du monorepo ne le sont pas.
+- `next/image` (optimiseur d'images du serveur) n'est pas encore signalé (B-013b3).
+- Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
+  entièrement : si un seul de ses composants lit un cookie, toute page qui importe le paquet
+  est classée connectée. C'est prudent ; importer le composant par son chemin évite cela.
 - Le middleware (`middleware.ts`, `proxy.ts`) est signalé : il ne s'applique pas aux pages
   embarquées.
 - L'analyse ne change rien au projet. Le passage en mode embarqué ou hybride (`@naflow/next`)
