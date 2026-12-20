@@ -299,3 +299,68 @@ fn get_initial_props_dans_app_rend_tout_connecte() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn alias_de_tsconfig_avec_commentaires_et_extends() {
+    let dir = projet(
+        "tsconfig",
+        &[
+            // Configuration de base, étendue par le projet ; commentaires et virgules finales.
+            (
+                "tsconfig.base.json",
+                "{\n  // alias du projet\n  \"compilerOptions\": {\n    \"baseUrl\": \"./src\", /* racine des alias */\n    \"paths\": {\n      \"~/*\": [\"./*\"],\n      \"#session\": [\"./lib/session.ts\"],\n    },\n  },\n}\n",
+            ),
+            ("tsconfig.json", "{ \"extends\": \"./tsconfig.base\", \"include\": [\"src\"] }\n"),
+            ("src/app/page.tsx", "import { Entete } from \"~/components/entete\";\nexport default function P() { return <Entete />; }\n"),
+            ("src/components/entete.tsx", "import { lire } from \"#session\";\nexport function Entete() { return <p>{lire()}</p>; }\n"),
+            ("src/lib/session.ts", "import { cookies } from 'next/headers';\nexport async function lire() {\n  return (await cookies()).get('s');\n}\n"),
+            // `@/` n'est pas déclaré ici : il n'est pas suivi (pas de devinette).
+            ("src/app/autre/page.tsx", "import { lire } from \"@/lib/session\";\nexport default function P() { return null; }\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    let accueil = &report.route("/").unwrap().reasons;
+    assert_eq!(accueil.len(), 1, "{accueil:?}");
+    assert_eq!(accueil[0].cause, Cause::RequestApi("cookies"));
+    assert_eq!((accueil[0].file.as_path(), accueil[0].line), (Path::new("src/lib/session.ts"), 3));
+    assert_eq!(report.route("/autre").unwrap().verdict, Verdict::Embarquee);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn paquets_du_monorepo_suivis() {
+    let racine = projet(
+        "monorepo",
+        &[
+            ("package.json", r#"{"private": true, "workspaces": ["apps/*", "packages/*"]}"#),
+            ("packages/ui/package.json", r#"{"name": "@acme/ui", "exports": {".": {"import": "./dist/index.js", "source": "./src/index.ts"}}}"#),
+            ("packages/ui/src/index.ts", "export { Profil } from './profil';\nexport { Bouton } from './bouton';\n"),
+            ("packages/ui/src/profil.tsx", "import { headers } from 'next/headers';\nexport async function Profil() {\n  await headers();\n  return null;\n}\n"),
+            ("packages/ui/src/bouton.tsx", "export function Bouton() { return <button />; }\n"),
+            ("packages/outils/package.json", r#"{"name": "@acme/outils", "main": "index.js"}"#),
+            ("packages/outils/actions.ts", "'use server';\nexport async function enregistrer() {}\n"),
+            ("apps/web/package.json", r#"{"name": "web", "dependencies": {"next": "16"}}"#),
+            ("apps/web/app/page.tsx", "import { Profil } from \"@acme/ui\";\nexport default function P() { return <Profil />; }\n"),
+            ("apps/web/app/note/page.tsx", "import { enregistrer } from \"@acme/outils/actions\";\nexport default function P() { return <form action={enregistrer} />; }\n"),
+            ("apps/web/app/aide/page.tsx", "import { Bouton } from \"@acme/ui/src/bouton\";\nimport React from 'react';\nexport default function P() { return <Bouton />; }\n"),
+        ],
+    );
+    let report = analyze(&racine.join("apps/web")).unwrap();
+    assert_eq!(
+        verdicts(&report),
+        [("/", Verdict::Connectee), ("/aide", Verdict::Embarquee), ("/note", Verdict::Connectee)]
+    );
+    let accueil = &report.route("/").unwrap().reasons;
+    // Fichier hors du projet : chemin relatif au projet, avec `..`.
+    assert_eq!((accueil[0].file.as_path(), accueil[0].line), (Path::new("../../packages/ui/src/profil.tsx"), 3));
+    assert_eq!(causes(&report, "/note"), [Cause::ServerAction]);
+    std::fs::remove_dir_all(&racine).unwrap();
+}
+
+#[test]
+fn jsonc_lu_comme_typescript() {
+    let texte = "{\n  // commentaire \"avec guillemets\"\n  \"a\": \"http://x/*pas un commentaire*/\", /* bloc */\n  \"b\": [1, 2,],\n}";
+    let json: serde_json::Value = serde_json::from_str(&resolve::strip_jsonc(texte)).unwrap();
+    assert_eq!(json["a"], "http://x/*pas un commentaire*/");
+    assert_eq!(json["b"], serde_json::json!([1, 2]));
+}

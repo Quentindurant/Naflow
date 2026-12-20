@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser` suit les alias et les paquets du monorepo** (B-013b2). Il lit les
+  `paths` de `tsconfig.json` ou `jsconfig.json` : `baseUrl`, `extends`, commentaires et
+  virgules finales acceptés. Il suit aussi les paquets des espaces de travail npm ou Yarn
+  (point d'entrée `exports`, `source`, `module`, `main` ou `src/index`) et les
+  réexportations. Un `cookies()` caché dans `packages/ui` est donc trouvé, avec un chemin
+  relatif au projet.
 - **`naflow analyser` lit aussi le Pages Router** (`pages/`, B-013b1). Une page est
   connectée si elle a `getServerSideProps` (même réexporté), `getInitialProps` (dans la page,
   ou dans `_app`, qui touche alors toutes les pages) ou `revalidate` dans `getStaticProps`.

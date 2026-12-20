@@ -26,6 +26,9 @@ use oxc_ast::ast::{
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
 use oxc_span::{SourceType, Span};
+use resolve::Resolver;
+
+mod resolve;
 
 /// Ce que l'app peut faire d'une route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,7 +136,7 @@ pub fn analyze(project: &Path) -> Result<Report, Error> {
     let Some(base) = app_rel.clone().or_else(|| pages_rel.clone()) else {
         return Err(Error::NoAppDir(project.to_path_buf()));
     };
-    let mut analyzer = Analyzer { project, modules: HashMap::new() };
+    let mut analyzer = Analyzer { project, resolver: Resolver::new(project), modules: HashMap::new() };
     let mut routes = Vec::new();
     let mut notes = Vec::new();
     if let Some(app) = &app_rel {
@@ -291,7 +294,7 @@ fn find_with_extension(dir: &Path, stem: &str) -> Option<PathBuf> {
 }
 
 fn relative(project: &Path, path: &Path) -> PathBuf {
-    path.strip_prefix(project).unwrap_or(path).to_path_buf()
+    resolve::relative_to(project, path)
 }
 
 /// Ce qu'un fichier contient d'utile pour le verdict.
@@ -330,13 +333,14 @@ impl ModuleInfo {
 
 struct Analyzer<'p> {
     project: &'p Path,
+    resolver: Resolver,
     modules: HashMap<PathBuf, ModuleInfo>,
 }
 
 impl Analyzer<'_> {
     fn module(&mut self, path: &Path) -> &ModuleInfo {
         if !self.modules.contains_key(path) {
-            let info = analyze_module(self.project, path);
+            let info = analyze_module(&self.resolver, path);
             self.modules.insert(path.to_path_buf(), info);
         }
         &self.modules[path]
@@ -463,7 +467,7 @@ impl Analyzer<'_> {
     }
 }
 
-fn analyze_module(project: &Path, path: &Path) -> ModuleInfo {
+fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
     let source = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => return ModuleInfo { parse_error: Some(e.to_string()), ..Default::default() },
@@ -485,7 +489,7 @@ fn analyze_module(project: &Path, path: &Path) -> ModuleInfo {
     info.local_imports = collector
         .imports
         .into_iter()
-        .filter_map(|(spec, line)| resolve_import(project, path, &spec).map(|p| (p, line)))
+        .filter_map(|(spec, line)| resolver.resolve(path, &spec).map(|p| (p, line)))
         .collect();
     info
 }
@@ -538,6 +542,17 @@ impl Collector<'_> {
                     for specifier in &export.specifiers {
                         self.info.exports.insert(module_export_name(&specifier.exported).to_string(), line);
                     }
+                    // Le module réexporté est chargé avec celui-ci (`index.ts` d'un paquet).
+                    if let Some(source) = export.source.value.as_str() {
+                        self.imports.push((source.to_string(), line));
+                    }
+                    continue;
+                }
+                Statement::ExportAllDeclaration(export) => {
+                    if let Some(source) = export.source.value.as_str() {
+                        let line = self.line(export.span);
+                        self.imports.push((source.to_string(), line));
+                    }
                     continue;
                 }
                 _ => continue,
@@ -572,9 +587,9 @@ impl<'a> Visit<'a> for Collector<'_> {
     fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
         let Some(source) = it.source.value.as_str() else { return };
         let line = self.line(it.span);
-        if source.starts_with('.') || source.starts_with("@/") {
-            self.imports.push((source.to_string(), line));
-        }
+        // Tous les imports : le résolveur ne garde que ceux du projet (relatifs, alias de
+        // tsconfig.json, paquets du monorepo).
+        self.imports.push((source.to_string(), line));
         for specifier in it.specifiers.iter().flatten() {
             let ImportDeclarationSpecifier::ImportSpecifier(s) = specifier else { continue };
             let imported = module_export_name(&s.imported);
@@ -676,45 +691,6 @@ fn literal_text(expression: &Expression) -> Option<String> {
         Expression::TSSatisfiesExpression(e) => literal_text(&e.expression),
         _ => None,
     }
-}
-
-/// Résout un import local (`./x`, `../x`, `@/x`) vers un fichier du projet.
-fn resolve_import(project: &Path, from: &Path, spec: &str) -> Option<PathBuf> {
-    let bases: Vec<PathBuf> = if let Some(rest) = spec.strip_prefix("@/") {
-        vec![project.join(rest), project.join("src").join(rest)]
-    } else {
-        vec![from.parent()?.join(spec)]
-    };
-    for base in bases {
-        if base.is_file() && EXTENSIONS.iter().any(|e| base.extension().is_some_and(|x| x == *e)) {
-            return Some(normalize(&base));
-        }
-        for ext in EXTENSIONS {
-            let with_ext = PathBuf::from(format!("{}.{ext}", base.display()));
-            if with_ext.is_file() {
-                return Some(normalize(&with_ext));
-            }
-        }
-        if let Some(index) = find_with_extension(&base, "index") {
-            return Some(normalize(&index));
-        }
-    }
-    None
-}
-
-/// Retire les `.` et `..` d'un chemin, sans toucher au disque.
-fn normalize(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                out.pop();
-            }
-            other => out.push(other),
-        }
-    }
-    out
 }
 
 /// Position (octet) → numéro de ligne.
