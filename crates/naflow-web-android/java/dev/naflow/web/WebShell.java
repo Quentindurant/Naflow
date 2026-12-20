@@ -8,6 +8,11 @@
 // La WebView vit dans SA PROPRE FENÊTRE (un Dialog plein écran) : la fenêtre de la
 // NativeActivity appartient au code natif (Window.takeSurface et takeInputQueue), une vue
 // posée dedans ne serait ni dessinée ni touchable.
+//
+// Pont window.naflow (B-064b) : après chaque page du périmètre, la page reçoit un port de
+// messages réservé à son origine (postWebMessage), et un petit script fourni par Rust. Chaque
+// message est confié à `bridge`, implémentée en Rust (naflow_web_bridge::Bridge), avec
+// l'URL de la page affichée : origine, taille, forme et liste blanche y sont vérifiées.
 package dev.naflow.web;
 
 import android.app.Activity;
@@ -18,9 +23,14 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.webkit.ValueCallback;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -33,6 +43,8 @@ public final class WebShell {
     static final int BLOCKED = 0;
     static final int IN_APP = 1;
     static final int EXTERNAL = 2;
+    // Message qui accompagne le port du pont ; doit rester égal à PORT_MESSAGE en Rust (testé).
+    static final String PORT_MESSAGE = "naflow:port";
 
     // Accédés uniquement sur le thread UI. Une seule WebView à la fois, rattachée à
     // l'activité qui l'a demandée : Android peut créer une nouvelle instance de l'activité
@@ -46,17 +58,24 @@ public final class WebShell {
     // Couleur de lancement (ARGB) et sa présence, réappliquées aux instances suivantes.
     private static int currentBackground;
     private static boolean hasBackground;
+    // Script du pont window.naflow (fourni par Rust) et port de la page affichée.
+    private static String bridgeScript;
+    private static WebMessagePort bridgePort;
 
     private WebShell() {}
 
     /** Décision de navigation, implémentée en Rust et enregistrée par RegisterNatives. */
     private static native int decide(String url);
 
+    /** Message du pont envoyé par la page `pageUrl` ; réponse JSON (Rust, RegisterNatives). */
+    private static native String bridge(String pageUrl, String message);
+
     /** Affiche `startUrl` dans une WebView plein écran (appelable depuis n'importe quel thread). */
-    public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground) {
+    public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground, final String script) {
         owner.runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                bridgeScript = script;
                 currentStartUrl = startUrl;
                 currentBackground = background;
                 hasBackground = withBackground;
@@ -109,6 +128,10 @@ public final class WebShell {
 
     /** Ferme la fenêtre et libère la WebView de l'activité courante. Thread UI. */
     private static void close() {
+        if (bridgePort != null) {
+            bridgePort.close();
+            bridgePort = null;
+        }
         if (dialog != null) {
             dialog.dismiss();
             dialog = null;
@@ -145,6 +168,11 @@ public final class WebShell {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 return intercept(v.getContext(), request.getUrl().toString(), request.isForMainFrame());
             }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                connectBridge(v, url);
+            }
         });
 
         // Thème plein écran (non flottant) : la fenêtre couvre tout l'écran, barre d'état gardée.
@@ -178,6 +206,66 @@ public final class WebShell {
         webView = view;
         view.requestFocus();
         view.loadUrl(startUrl);
+    }
+
+    /**
+     * Branche le pont sur la page `url` qui vient de se charger (thread UI) : script injecté
+     * dans le cadre principal, puis port de messages envoyé à la page, réservé à son origine.
+     * Une page hors du périmètre ne reçoit rien.
+     */
+    static void connectBridge(final WebView v, String url) {
+        if (v != webView || bridgeScript == null || url == null || decide(url) != IN_APP) {
+            return;
+        }
+        Uri page = Uri.parse(url);
+        String scheme = page.getScheme();
+        if (!("https".equals(scheme) || "http".equals(scheme)) || page.getHost() == null) {
+            return;
+        }
+        final Uri origin = Uri.parse(scheme + "://" + page.getHost() + (page.getPort() == -1 ? "" : ":" + page.getPort()));
+        if (bridgePort != null) {
+            bridgePort.close();
+        }
+        final WebMessagePort[] ports = v.createWebMessageChannel();
+        bridgePort = ports[0];
+        ports[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override
+            public void onMessage(WebMessagePort port, WebMessage message) {
+                // Thread UI : l'URL lue est celle de la page affichée à cet instant.
+                String current = webView != null ? webView.getUrl() : null;
+                String data = message.getData();
+                String reply = bridge(current != null ? current : "", data != null ? data : "");
+                if (reply != null) {
+                    port.postMessage(new WebMessage(reply));
+                }
+            }
+        }, new Handler(Looper.getMainLooper()));
+        v.evaluateJavascript(bridgeScript, new PortSender(v, ports[1], origin));
+    }
+
+    /**
+     * Une fois le script en place, envoie le port à la page (et à elle seule : son origine).
+     * Type brut (`ValueCallback` sans `<String>`) : d8 8.2 plante (NullPointerException
+     * interne) sur une classe compilée par javac 21 qui implémente une interface générique.
+     */
+    @SuppressWarnings("rawtypes")
+    private static final class PortSender implements ValueCallback {
+        private final WebView view;
+        private final WebMessagePort port;
+        private final Uri origin;
+
+        PortSender(WebView view, WebMessagePort port, Uri origin) {
+            this.view = view;
+            this.port = port;
+            this.origin = origin;
+        }
+
+        @Override
+        public void onReceiveValue(Object ignored) {
+            if (view == webView) {
+                view.postWebMessage(new WebMessage(PORT_MESSAGE, new WebMessagePort[] { port }), origin);
+            }
+        }
     }
 
     /** Bouton retour : page précédente du site, sinon fermeture de l'app. */

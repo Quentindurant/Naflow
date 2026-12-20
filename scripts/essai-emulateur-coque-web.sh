@@ -13,7 +13,9 @@
 #  6. aucun plantage, ANR ni erreur « coque web : » dans les journaux ;
 #  7. le bouton retour, sans historique, ferme l'app ;
 #  8. rouverte aussitôt (même processus, nouvelle instance de l'activité), elle réaffiche
-#     la page au lieu d'un écran noir.
+#     la page au lieu d'un écran noir ;
+#  9. le pont window.naflow répond sur l'accueil (appareil lu, vibration jouée, lecture du
+#     presse-papiers refusée par la liste blanche) puis sur la page 2 (rebranché).
 # Captures, arbre d'interface et journaux sont écrits dans le dossier de sortie.
 #
 # Avec une couleur attendue (#RRGGBB), vérifie aussi que l'écran de lancement de la coque
@@ -111,10 +113,15 @@ PY
   echo "✅ écran de lancement : la WebView est peinte de $COULEUR_FOND (lu $lu)"
 fi
 
+attendre "Pont : android, refus not_allowed" 30
+echo "✅ pont window.naflow : appareil lu, vibration jouée, presse-papiers refusé (liste blanche)"
+
 toucher "Aller à la page 2"
 attendre "$PAGE2"
 adb exec-out screencap -p > "$SORTIE/2-page2.png"
 echo "✅ lien du périmètre : la page 2 s'ouvre dans l'app"
+attendre "Pont page 2 : android" 30
+echo "✅ pont window.naflow rebranché sur la nouvelle page"
 
 adb shell input keyevent KEYCODE_BACK
 attendre "$ACCUEIL"

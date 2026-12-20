@@ -14,6 +14,10 @@ orientation = "auto"
 [ecran_de_lancement]
 fond = "#1E3A5F"
 
+# Le site de test fait vibrer le téléphone par le pont window.naflow (permission VIBRATE).
+[modules]
+haptics = true
+
 [web]
 url = "http://10.0.2.2:8765/"
 perimetre = "/"

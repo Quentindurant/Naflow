@@ -35,8 +35,11 @@ rétroportage sur les anciennes séries.
   - WebView Android (`naflow-web-android`) : accès aux fichiers et aux content providers
     coupé, contenu mixte http/https interdit, chaque navigation décidée en Rust ; si la
     décision échoue ou panique, la navigation est **refusée** (code 0 = refus).
-- **Pont `window.naflow`** (`naflow-web-bridge`, B-064 ; protocole testé, transport Android
-  à venir). Chaque message du site vers le téléphone passe quatre contrôles :
+- **Pont `window.naflow`** (`naflow-web-bridge`, B-064). Il passe par un port de messages
+  donné à la seule page du cadre principal, réservé à son origine (`postWebMessage`). Il
+  n'y a pas d'interface Java visible de tous les cadres (`addJavascriptInterface`), donc un
+  iframe de tiers n'y a pas accès. Chaque message du site vers le téléphone passe ensuite
+  quatre contrôles en Rust, avec l'URL de la page affichée :
   - l'origine : la page doit être dans le périmètre de l'app ; sinon, refus sans même lire
     le message ;
   - la taille : 16 Kio au plus ;

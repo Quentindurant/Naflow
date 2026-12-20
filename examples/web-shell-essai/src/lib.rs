@@ -56,6 +56,8 @@ mod tests {
         let config = AppConfig::from_toml(NAFLOW_TOML).unwrap();
         assert!(config.uses_cleartext_traffic());
         assert!(config.android_permissions().contains("android.permission.INTERNET"));
+        // Le site de test fait vibrer le téléphone par le pont window.naflow.
+        assert!(config.android_permissions().contains("android.permission.VIBRATE"));
     }
 
     #[test]

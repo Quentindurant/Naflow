@@ -124,6 +124,32 @@ mod tests {
     }
 
     #[test]
+    fn pont_reserve_aux_pages_du_perimetre_et_a_leur_origine() {
+        // Même message d'accompagnement du port en Java et dans le script Rust.
+        let line = JAVA_SOURCE
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("static final String PORT_MESSAGE = "))
+            .expect("PORT_MESSAGE en Java");
+        assert_eq!(line.trim_end_matches(';'), format!("\"{}\"", naflow_web_bridge::PORT_MESSAGE));
+        // Branché après chaque page, seulement dans le périmètre ; port envoyé à l'origine
+        // de la page (jamais « * »), après l'injection du script.
+        assert!(JAVA_SOURCE
+            .contains("public void onPageFinished(WebView v, String url) {\n                connectBridge(v, url);"));
+        assert!(JAVA_SOURCE.contains("decide(url) != IN_APP"));
+        assert!(JAVA_SOURCE
+            .contains("view.postWebMessage(new WebMessage(PORT_MESSAGE, new WebMessagePort[] { port }), origin);"));
+        assert!(JAVA_SOURCE.contains("v.evaluateJavascript(bridgeScript, new PortSender(v, ports[1], origin));"));
+        assert!(!JAVA_SOURCE.contains("Uri.parse(\"*\")"));
+        // Chaque message est jugé en Rust avec l'URL de la page affichée, sur le thread UI.
+        assert!(JAVA_SOURCE.contains("new Handler(Looper.getMainLooper())"));
+        assert!(JAVA_SOURCE.contains("bridge(current != null ? current : \"\", data != null ? data : \"\")"));
+        // d8 8.2 plante sur une classe qui implémente une interface générique (dex vide).
+        assert!(!JAVA_SOURCE.contains("ValueCallback<"), "type brut obligatoire");
+        // Pas d'interface Java exposée à tous les cadres de la page.
+        assert!(!JAVA_SOURCE.contains("addJavascriptInterface"));
+    }
+
+    #[test]
     fn erreur_native_vaut_refus() {
         // Valeur par défaut d'un jint renvoyée par JNI après une erreur ou une panique.
         assert_eq!(BLOCKED, 0);
@@ -146,8 +172,9 @@ mod tests {
         assert!(JAVA_SOURCE.contains("package dev.naflow.web;"));
         assert!(JAVA_SOURCE.contains("public final class WebShell"));
         assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
+        assert!(JAVA_SOURCE.contains("private static native String bridge(String pageUrl, String message);"));
         assert!(JAVA_SOURCE.contains(
-            "public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground)"
+            "public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground, final String script)"
         ));
         for event in [Lifecycle::Pause, Lifecycle::Resume, Lifecycle::Destroy] {
             let signature = format!("public static void {}(final Activity owner)", event.java_method());

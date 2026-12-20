@@ -15,5 +15,30 @@
   <a href="page2.html">Aller à la page 2</a>
   <!-- Autre port = autre origine : hors du périmètre, ce lien doit sortir de l'app. -->
   <a href="http://10.0.2.2:8766/exterieur.html">Lien extérieur</a>
+  <!-- Pont window.naflow (B-064b) : l'essai lit ce texte à l'écran. Attendu :
+       « Pont : android, refus not_allowed » (appareil lu, vibration jouée, lecture du
+       presse-papiers refusée par la liste blanche). -->
+  <p id="pont">Pont : en attente</p>
+  <script>
+    (function () {
+      function ecrire(texte) { document.getElementById("pont").textContent = "Pont : " + texte; }
+      function essai() {
+        var n = window.naflow;
+        Promise.all([
+          n.call("device.info"),
+          n.call("haptics.selection"),
+          n.call("clipboard.getString").then(
+            function () { return "presse-papiers lu"; },
+            function (e) { return "refus " + e.code; }
+          )
+        ]).then(
+          function (r) { ecrire(r[0].platform + ", " + r[2]); },
+          function (e) { ecrire("échec " + (e.code || e.message)); }
+        );
+      }
+      if (window.naflow) window.naflow.ready.then(essai);
+      else window.addEventListener("naflowready", essai);
+    })();
+  </script>
 </body>
 </html>

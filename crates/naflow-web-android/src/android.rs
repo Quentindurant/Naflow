@@ -2,7 +2,7 @@
 //!
 //! Code `unsafe` : deux endroits seulement, chacun justifié par un commentaire `SAFETY`
 //! (ADR 0011) : la lecture de la référence JNI de l'activité fournie par
-//! `android-activity`, et l'enregistrement de la méthode native `decide`.
+//! `android-activity`, et l'enregistrement des méthodes natives `decide` et `bridge`.
 
 use std::fmt;
 use std::sync::{OnceLock, RwLock};
@@ -14,6 +14,7 @@ use jni::refs::Global;
 use jni::sys::{jint, jobject};
 use jni::{jni_sig, jni_str, native_method, Env, JavaVM, NativeMethod};
 use naflow_web::WebShell;
+use naflow_web_bridge::Bridge;
 
 use crate::{navigation_code, Lifecycle, ShellOptions};
 
@@ -26,6 +27,8 @@ const DEX_ERROR: &str = include_str!(env!("NAFLOW_WEB_DEX_ERREUR"));
 /// créer une nouvelle instance de l'activité dans le même processus (app rouverte après le
 /// bouton retour, relance depuis une autre app), et `android_main` est alors rappelé.
 static SHELL: RwLock<Option<WebShell>> = RwLock::new(None);
+/// Le pont `window.naflow` de la coque, lu par la méthode native `bridge`.
+static BRIDGE: RwLock<Option<Bridge>> = RwLock::new(None);
 /// La classe Java, chargée une fois par processus puis réutilisée par chaque activité.
 static CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
@@ -47,6 +50,33 @@ fn decide<'local>(env: &mut Env<'local>, _class: JClass<'local>, url: JString<'l
         Err(_) => crate::BLOCKED,
     };
     Ok(code)
+}
+
+/// `bridge(String, String) -> String`, appelée par Java (thread UI) pour chaque message du
+/// pont, avec l'URL de la page affichée. Une erreur ou une panique est journalisée et renvoie
+/// `null` : la page ne reçoit pas de réponse.
+#[allow(deprecated)]
+const BRIDGE_METHOD: NativeMethod = native_method! {
+    static fn bridge(page_url: JString, message: JString) -> JString,
+    error_policy = LogErrorAndDefault,
+};
+
+fn bridge<'local>(
+    env: &mut Env<'local>,
+    _class: JClass<'local>,
+    page_url: JString<'local>,
+    message: JString<'local>,
+) -> Result<JString<'local>, JniError> {
+    let page_url = page_url.try_to_string(env)?;
+    let message = message.try_to_string(env)?;
+    let reply = match BRIDGE.read() {
+        Ok(guard) => match guard.as_ref() {
+            Some(bridge) => bridge.handle(&page_url, &message),
+            None => return Err(JniError::NullPtr("pont non initialisé")),
+        },
+        Err(_) => return Err(JniError::NullPtr("pont indisponible")),
+    };
+    env.new_string(reply)
 }
 
 /// Échec du lancement de la coque.
@@ -123,13 +153,15 @@ fn load_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<(), JniError>
         .l()?;
     let class = env.cast_local::<JClass>(class)?;
 
-    // SAFETY : `DECIDE` est construit par `native_method!`, qui vérifie à la compilation
-    // que `decide` a la signature `(Ljava/lang/String;)I` d'une méthode statique, et
-    // la méthode Java `decide` est bien `static native int decide(String)` (vérifié par
-    // le test `signatures_java_attendues_par_rust`).
+    // SAFETY : `DECIDE` et `BRIDGE_METHOD` sont construits par `native_method!`, qui vérifie
+    // à la compilation que `decide` a la signature `(Ljava/lang/String;)I` et `bridge` la
+    // signature `(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;` de méthodes
+    // statiques ; les méthodes Java sont bien `static native int decide(String)` et
+    // `static native String bridge(String, String)` (vérifié par le test
+    // `signatures_java_attendues_par_rust`).
     #[allow(unsafe_code)]
     unsafe {
-        env.register_native_methods(&class, &[DECIDE])?;
+        env.register_native_methods(&class, &[DECIDE, BRIDGE_METHOD])?;
     }
     let global = env.new_global_ref(&class)?;
     let _ = CLASS.set(global);
@@ -151,9 +183,14 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
         return Err(StartError::MissingDex(DEX_ERROR));
     }
     let start_url = shell.start_url().to_string();
+    if let Ok(mut guard) = BRIDGE.write() {
+        *guard = Some(Bridge::new(shell.clone()));
+    }
     if let Ok(mut guard) = SHELL.write() {
         *guard = Some(shell);
     }
+    // Les modules natifs appelés par le pont (écran allumé…) ont besoin de l'activité.
+    naflow_android::set_activity(app);
     let vm = JavaVM::singleton()?;
     vm.attach_current_thread(|env| -> Result<(), JniError> {
         with_activity(env, app, |env, activity| {
@@ -161,15 +198,17 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
             let class = CLASS.get().ok_or(JniError::NullPtr("classe de la coque"))?;
             let url = env.new_string(&start_url)?;
             let (background, with_background) = options.java_background();
+            let script = env.new_string(naflow_web_bridge::SCRIPT)?;
             env.call_static_method(
                 class,
                 jni_str!("start"),
-                jni_sig!("(Landroid/app/Activity;Ljava/lang/String;IZ)V"),
+                jni_sig!("(Landroid/app/Activity;Ljava/lang/String;IZLjava/lang/String;)V"),
                 &[
                     JValue::Object(activity),
                     JValue::Object(&url),
                     JValue::Int(background),
                     JValue::Bool(with_background),
+                    JValue::Object(&script),
                 ],
             )?;
             Ok(())

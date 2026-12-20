@@ -9,5 +9,15 @@
 <body>
   <h1>Page 2 Naflow essai</h1>
   <p>Le bouton retour doit ramener à l'accueil, sans quitter l'app.</p>
+  <!-- Le pont est rebranché à chaque page : l'essai attend « Pont page 2 : android ». -->
+  <p id="pont">Pont page 2 : en attente</p>
+  <script>
+    window.addEventListener("naflowready", function () {
+      window.naflow.call("device.info").then(
+        function (d) { document.getElementById("pont").textContent = "Pont page 2 : " + d.platform; },
+        function (e) { document.getElementById("pont").textContent = "Pont page 2 : échec " + e.code; }
+      );
+    });
+  </script>
 </body>
 </html>

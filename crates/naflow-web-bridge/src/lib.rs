@@ -30,6 +30,15 @@ use naflow_web::WebShell;
 use serde_json::{json, Map, Value};
 use url::Url;
 
+/// Script injecté par la coque dans chaque page du périmètre : il définit
+/// `window.naflow.call(méthode, paramètres)` (une promesse) et `window.naflow.ready`, et
+/// transporte les messages par le port que l'app donne à la page (`postWebMessage`, réservé
+/// à l'origine du site). Il n'accepte qu'un port venu de l'app (`event.source === null`).
+pub const SCRIPT: &str = include_str!("pont.js");
+
+/// Message qui accompagne le port envoyé à la page.
+pub const PORT_MESSAGE: &str = "naflow:port";
+
 /// Taille maximale d'un message, en octets.
 pub const MAX_MESSAGE: usize = 16 * 1024;
 
