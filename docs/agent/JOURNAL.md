@@ -30,7 +30,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : 3 tests Node (dont le vrai script du pont), `tsc` des types, `next build`
   (`/produits` toujours pré-rendue) et tests de l'exemple, `npm audit` 0 faille, tests
   Rust (repère identique en Java, Rust et JS), dex intègre.
-- PR : #49.
+- Résultat : 14 jobs verts du premier coup ; sur l'émulateur, « repère « Naflow » dans le
+  user-agent » vérifié à l'écran ; tests du paquet passés en CI (3/3).
+- PR : #49, fusionnée.
 - Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-101/B-013b, ou B-047
   (`d8` qui échoue en silence).
 
