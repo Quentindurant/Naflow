@@ -1,0 +1,19 @@
+{
+  "name": "@naflow/bridge",
+  "version": "0.1.0",
+  "description": "Les fonctions du téléphone depuis un site web : dans une app Naflow (coque web), par le pont window.naflow ; dans un navigateur, repli sans erreur",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": ["index.js", "index.d.ts", "README.md"],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

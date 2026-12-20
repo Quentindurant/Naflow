@@ -45,6 +45,9 @@ public final class WebShell {
     static final int EXTERNAL = 2;
     // Message qui accompagne le port du pont ; doit rester égal à PORT_MESSAGE en Rust (testé).
     static final String PORT_MESSAGE = "naflow:port";
+    // Ajouté au user-agent de la WebView ; doit rester égal à USER_AGENT_MARK en Rust et dans
+    // @naflow/bridge (testé).
+    static final String USER_AGENT_MARK = " Naflow";
 
     // Accédés uniquement sur le thread UI. Une seule WebView à la fois, rattachée à
     // l'activité qui l'a demandée : Android peut créer une nouvelle instance de l'activité
@@ -163,6 +166,9 @@ public final class WebShell {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Repère « Naflow » dans le user-agent : le site sait qu'il est dans l'app dès le
+        // chargement, avant l'injection du pont (@naflow/bridge, isNaflow()).
+        settings.setUserAgentString(settings.getUserAgentString() + USER_AGENT_MARK);
         view.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {

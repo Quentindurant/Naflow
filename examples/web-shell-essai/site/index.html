@@ -16,8 +16,8 @@
   <!-- Autre port = autre origine : hors du périmètre, ce lien doit sortir de l'app. -->
   <a href="http://10.0.2.2:8766/exterieur.html">Lien extérieur</a>
   <!-- Pont window.naflow (B-064b) : l'essai lit ce texte à l'écran. Attendu :
-       « Pont : android, refus not_allowed » (appareil lu, vibration jouée, lecture du
-       presse-papiers refusée par la liste blanche). -->
+       « Pont : android, refus not_allowed, ua naflow » (appareil lu, vibration jouée,
+       lecture du presse-papiers refusée par la liste blanche, repère dans le user-agent). -->
   <p id="pont">Pont : en attente</p>
   <script>
     (function () {
@@ -32,7 +32,10 @@
             function (e) { return "refus " + e.code; }
           )
         ]).then(
-          function (r) { ecrire(r[0].platform + ", " + r[2]); },
+          function (r) {
+            var ua = navigator.userAgent.indexOf(" Naflow") >= 0 ? "ua naflow" : "ua sans repère";
+            ecrire(r[0].platform + ", " + r[2] + ", " + ua);
+          },
           function (e) { ecrire("échec " + (e.code || e.message)); }
         );
       }

@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "lib": ["ES2020", "DOM"],
+    "paths": { "@naflow/bridge": ["./index.d.ts"] }
+  },
+  "files": ["index.d.ts", "test/types.ts"]
+}

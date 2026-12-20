@@ -12,6 +12,28 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-20 (2) — Paquet `@naflow/bridge` (B-015)
+- Élément : B-015, premier élément ouvert de « Ensuite » (débloqué par B-064b).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées. Un signalement de
+  la session parente (deux lignes B-046) a été corrigé entre deux passages : la ligne `d8`
+  est devenue B-047.
+- Fait :
+  - `packages/naflow-bridge` : JavaScript ESM et `.d.ts` écrits à la main, donc sans étape
+    de build. Mêmes noms que `@naflow/ui` (`haptics`, `linking`, `clipboard`…), plus
+    `isNaflow()`, `ready()` et `call()`. Replis navigateur : `vibrate`, Wake Lock,
+    `clipboard`, `window.open` (schémas dangereux refusés). Rien n'est lu au chargement.
+  - La coque ajoute « Naflow » au user-agent. Sans ce repère, le site ne pourrait pas savoir
+    qu'il est dans l'app avant l'injection du pont (`onPageFinished`, après ses scripts).
+  - `examples/next-nest` : bouton « Ajouter » ; `.npmrc` `install-links=true`, parce que
+    Turbopack refuse un lien `file:` qui sort du projet. La copie empaquetée est aussi plus
+    fidèle à une vraie installation.
+- Vérifié : 3 tests Node (dont le vrai script du pont), `tsc` des types, `next build`
+  (`/produits` toujours pré-rendue) et tests de l'exemple, `npm audit` 0 faille, tests
+  Rust (repère identique en Java, Rust et JS), dex intègre.
+- PR : #49.
+- Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-101/B-013b, ou B-047
+  (`d8` qui échoue en silence).
+
 ## 2026-12-20 — Pont `window.naflow` sur Android (B-064b)
 - Élément : B-064b, suite directe de B-064a (priorités n° 1 et n° 5).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

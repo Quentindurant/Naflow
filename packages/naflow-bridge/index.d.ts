@@ -1,0 +1,62 @@
+/** Erreur d'un appel au téléphone. */
+export interface NaflowError extends Error {
+  code: "origin" | "too_large" | "invalid" | "unknown_method" | "not_allowed" | "failed";
+}
+
+/** `true` dans une app Naflow (même avant que le pont soit branché). */
+export function isNaflow(): boolean;
+
+/** `true` quand le pont est branché (dans l'app) ; `false` tout de suite dans un navigateur. */
+export function ready(): Promise<boolean>;
+
+/** Appel brut d'une méthode du pont ; `fallback` est utilisé hors de l'app. */
+export function call<T = unknown>(method: string, params?: unknown, fallback?: () => T | Promise<T>): Promise<T>;
+
+export interface DeviceInfo {
+  /** `android`, `ios`… dans l'app ; `web` dans un navigateur. */
+  platform: "android" | "ios" | "linux" | "macos" | "windows" | "other" | "web";
+  osVersion: string | null;
+  androidApiLevel: number | null;
+  manufacturer: string | null;
+  model: string | null;
+  arch: string | null;
+  isEmulator: boolean;
+  displayName: string;
+}
+
+export interface AppInfo {
+  id: string | null;
+  name: string | null;
+  version: string | null;
+  build: string | null;
+  commit: string | null;
+  buildDate: string | null;
+}
+
+export declare const device: {
+  info(): Promise<DeviceInfo>;
+};
+
+export declare const application: {
+  info(): Promise<AppInfo>;
+};
+
+export declare const haptics: {
+  impact(style?: "light" | "medium" | "heavy"): Promise<void>;
+  notification(kind?: "success" | "warning" | "error"): Promise<void>;
+  selection(): Promise<void>;
+};
+
+export declare const keepAwake: {
+  activate(): Promise<void>;
+  deactivate(): Promise<void>;
+};
+
+export declare const clipboard: {
+  setString(text: string): Promise<void>;
+};
+
+export declare const linking: {
+  openURL(url: string): Promise<void>;
+  getInitialURL(): Promise<string | null>;
+};
