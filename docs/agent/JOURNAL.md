@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-20 (3) — `naflow analyser` lit le Pages Router (B-013b1)
+- Élément : B-013b, premier élément ouvert de « Ensuite », découpé (B-013b1 Pages Router ;
+  B-013b2 alias de `tsconfig.json`, paquets du monorepo, `next/image`).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait : parcours de `pages/` ou `src/pages/` (fichiers spéciaux `_app`, `_document` et
+  `_error` ignorés, `api/` → serveur). La lecture des exports est généralisée (nom et ligne de
+  chaque export, réexports compris). On détecte aussi `getInitialProps` (affectation ou méthode
+  statique, dans `_app` aussi) et `revalidate` dans `getStaticProps`. `app/` et `pages/`
+  ensemble ; l'en-tête de la CLI liste les routeurs trouvés.
+- Corrigé en chemin, grâce à la comparaison avec `next build` 16.5 sur un vrai projet de
+  test (9 routes) : une route dynamique **sans données** du Pages Router est pré-rendue
+  (optimisation statique automatique). Je la classais connectée ; elle est embarquée.
+  Après correction, les verdicts sont identiques à ceux de Next.js, sauf l'ISR (choix voulu).
+- Vérifié : 2 tests de fixtures + le test mixte, tous les tests de la CLI, rapport réel.
+- PR : #50.
+- Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
+  ou B-013b2.
+
 ## 2026-12-20 (2) — Paquet `@naflow/bridge` (B-015)
 - Élément : B-015, premier élément ouvert de « Ensuite » (débloqué par B-064b).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées. Un signalement de

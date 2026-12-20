@@ -449,8 +449,11 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 /// `naflow analyser` : le rapport de compatibilité d'un projet Next.js (RFC 0003).
 fn cmd_analyze(project: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let report = naflow_next::analyze(project).map_err(|e| CliError::new(e.to_string()))?;
-    writeln!(out, "🔎 Routes de {}/{} (Next.js, App Router) :\n", project.display(), report.app_dir.display())
-        .map_err(io)?;
+    let routers: Vec<String> = [(&report.app_dir, "App Router"), (&report.pages_dir, "Pages Router")]
+        .into_iter()
+        .filter_map(|(dir, name)| dir.as_ref().map(|d| format!("{}/ ({name})", d.display())))
+        .collect();
+    writeln!(out, "🔎 Routes Next.js de {} : {}\n", project.display(), routers.join(", ")).map_err(io)?;
     writeln!(out, "{report}").map_err(io)?;
     writeln!(
         out,

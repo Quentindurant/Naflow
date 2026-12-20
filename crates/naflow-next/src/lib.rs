@@ -55,8 +55,12 @@ pub enum Cause {
     /// Segment dynamique (`[id]`, `[...slug]`) sans `generateStaticParams` : les valeurs ne
     /// sont pas connues au build.
     DynamicSegment(String),
-    /// Route API (`route.ts`).
+    /// Route API (`route.ts`, `pages/api/…`).
     ApiRoute,
+    /// Pages Router : `getServerSideProps`, rendu à chaque requête.
+    GetServerSideProps,
+    /// Pages Router : `getInitialProps` (dans la page ou dans `_app`), rendu par le serveur.
+    GetInitialProps,
     /// Fichier que le parseur n'a pas pu lire : la route est classée connectée par prudence.
     Unreadable(String),
 }
@@ -84,8 +88,10 @@ pub struct Route {
 /// Le rapport d'un projet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// Le dossier `app/` analysé, relatif au projet (`app` ou `src/app`).
-    pub app_dir: PathBuf,
+    /// Le dossier `app/` analysé (App Router), relatif au projet : `app` ou `src/app`.
+    pub app_dir: Option<PathBuf>,
+    /// Le dossier `pages/` analysé (Pages Router), relatif au projet : `pages` ou `src/pages`.
+    pub pages_dir: Option<PathBuf>,
     /// Les routes, triées par adresse.
     pub routes: Vec<Route>,
     /// Remarques sur le projet (middleware, Pages Router…).
@@ -95,7 +101,7 @@ pub struct Report {
 /// Erreur d'analyse.
 #[derive(Debug)]
 pub enum Error {
-    /// Ni `app/` ni `src/app/` dans le dossier.
+    /// Ni `app/` ni `pages/` (ni sous `src/`) dans le dossier.
     NoAppDir(PathBuf),
     Io(PathBuf, std::io::Error),
 }
@@ -105,7 +111,7 @@ impl fmt::Display for Error {
         match self {
             Error::NoAppDir(dir) => write!(
                 f,
-                "pas de dossier app/ ni src/app/ dans {} : ce n'est pas un projet Next.js (App Router)",
+                "pas de dossier app/ ni pages/ (ni sous src/) dans {} : ce n'est pas un projet Next.js",
                 dir.display()
             ),
             Error::Io(path, e) => write!(f, "lecture de {} impossible : {e}", path.display()),
@@ -118,19 +124,29 @@ impl std::error::Error for Error {}
 /// Extensions des fichiers de route et de module, dans l'ordre où Next.js les cherche.
 const EXTENSIONS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
-/// Analyse le projet Next.js du dossier `project` (celui qui contient `app/` ou `src/app/`).
+/// Analyse le projet Next.js du dossier `project` (celui qui contient `app/` ou `pages/`,
+/// éventuellement sous `src/`). Les deux routeurs peuvent coexister.
 pub fn analyze(project: &Path) -> Result<Report, Error> {
-    let app_rel = [PathBuf::from("app"), PathBuf::from("src/app")]
-        .into_iter()
-        .find(|p| project.join(p).is_dir())
-        .ok_or_else(|| Error::NoAppDir(project.to_path_buf()))?;
+    let find = |names: [&str; 2]| names.into_iter().map(PathBuf::from).find(|p| project.join(p).is_dir());
+    let app_rel = find(["app", "src/app"]);
+    let pages_rel = find(["pages", "src/pages"]);
+    let Some(base) = app_rel.clone().or_else(|| pages_rel.clone()) else {
+        return Err(Error::NoAppDir(project.to_path_buf()));
+    };
     let mut analyzer = Analyzer { project, modules: HashMap::new() };
     let mut routes = Vec::new();
     let mut notes = Vec::new();
-    walk_app(&mut analyzer, &project.join(&app_rel), &[], &mut Vec::new(), &mut routes, &mut notes)?;
+    if let Some(app) = &app_rel {
+        walk_app(&mut analyzer, &project.join(app), &[], &mut Vec::new(), &mut routes, &mut notes)?;
+    }
+    if let Some(pages) = &pages_rel {
+        let dir = project.join(pages);
+        let app = find_with_extension(&dir, "_app");
+        walk_pages(&mut analyzer, &dir, &[], app.as_deref(), &mut routes)?;
+    }
     routes.sort_by(|a, b| a.path.cmp(&b.path));
 
-    let src_root = app_rel.parent().map(|p| project.join(p)).unwrap_or_else(|| project.to_path_buf());
+    let src_root = base.parent().map(|p| project.join(p)).unwrap_or_else(|| project.to_path_buf());
     for name in ["middleware", "proxy"] {
         if let Some(file) = find_with_extension(&src_root, name) {
             notes.push(format!(
@@ -139,12 +155,53 @@ pub fn analyze(project: &Path) -> Result<Report, Error> {
             ));
         }
     }
-    for pages in ["pages", "src/pages"] {
-        if project.join(pages).is_dir() {
-            notes.push(format!("{pages}/ (Pages Router) : pas encore analysé, seules les routes de app/ le sont"));
+    Ok(Report { app_dir: app_rel, pages_dir: pages_rel, routes, notes })
+}
+
+/// Fichiers spéciaux du Pages Router, qui ne sont pas des routes.
+const PAGES_SPECIAL: [&str; 3] = ["_app", "_document", "_error"];
+
+/// Parcourt `pages/` (Pages Router) : chaque fichier est une route ; `api/` contient les
+/// routes API ; `app` est le `_app` éventuel (son `getInitialProps` vaut pour toutes les pages).
+fn walk_pages(
+    analyzer: &mut Analyzer,
+    dir: &Path,
+    parts: &[String],
+    app: Option<&Path>,
+    routes: &mut Vec<Route>,
+) -> Result<(), Error> {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| Error::Io(dir.to_path_buf(), e))?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .collect();
+    entries.sort();
+    for path in entries {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        if path.is_dir() {
+            let mut next = parts.to_vec();
+            next.push(name);
+            walk_pages(analyzer, &path, &next, app, routes)?;
+            continue;
         }
+        let Some((stem, ext)) = name.rsplit_once('.') else { continue };
+        if !EXTENSIONS.contains(&ext) || (parts.is_empty() && PAGES_SPECIAL.contains(&stem)) {
+            continue;
+        }
+        let mut segments = parts.to_vec();
+        if stem != "index" {
+            segments.push(stem.to_string());
+        }
+        let path_url = format!("/{}", segments.join("/"));
+        let file = relative(analyzer.project, &path);
+        if parts.first().is_some_and(|p| p == "api") {
+            let reasons = vec![Reason { cause: Cause::ApiRoute, file: file.clone(), line: 1 }];
+            routes.push(Route { path: path_url, file, verdict: Verdict::Serveur, reasons });
+            continue;
+        }
+        let route = analyzer.pages_route(&path, app);
+        routes.push(Route { path: path_url, ..route });
     }
-    Ok(Report { app_dir: app_rel, routes, notes })
+    Ok(())
 }
 
 /// Un segment de dossier de `app/` tel qu'il compte pour la route.
@@ -252,8 +309,23 @@ struct ModuleInfo {
     /// Configuration du segment (`export const dynamic`, `revalidate`…).
     dynamic: Option<(String, u32)>,
     revalidate: Option<(String, u32)>,
-    generate_static_params: bool,
+    /// Noms exportés par le module, et la ligne de l'export.
+    exports: BTreeMap<String, u32>,
+    /// Pages Router : une propriété `revalidate` (hors `false`), retournée par `getStaticProps`.
+    revalidate_property: Option<(String, u32)>,
+    /// Pages Router : `getInitialProps` affecté ou déclaré en méthode statique.
+    initial_props: Option<u32>,
     parse_error: Option<String>,
+}
+
+impl ModuleInfo {
+    fn export_line(&self, name: &str) -> Option<u32> {
+        self.exports.get(name).copied()
+    }
+
+    fn generate_static_params(&self) -> bool {
+        self.exports.contains_key("generateStaticParams")
+    }
 }
 
 struct Analyzer<'p> {
@@ -299,14 +371,14 @@ impl Analyzer<'_> {
 
         // Segments dynamiques : il faut `generateStaticParams` dans la page, ou dans un layout
         // du segment ou d'un segment plus profond.
-        let page_has_params = self.module(page).generate_static_params;
+        let page_has_params = self.module(page).generate_static_params();
         for (depth, level) in levels.iter().enumerate() {
             if let Some(Segment::Dynamic(name)) = &level.segment {
                 let covered = page_has_params
                     || levels[depth..]
                         .iter()
                         .filter_map(|l| l.layout.as_ref())
-                        .any(|layout| self.module(layout).generate_static_params);
+                        .any(|layout| self.module(layout).generate_static_params());
                 if !covered {
                     reasons.push(Reason { cause: Cause::DynamicSegment(name.clone()), file: rel(page), line: 1 });
                 }
@@ -353,6 +425,41 @@ impl Analyzer<'_> {
         reasons.dedup();
         let verdict = if reasons.is_empty() { Verdict::Embarquee } else { Verdict::Connectee };
         Route { path: url(segments), file: rel(page), verdict, reasons }
+    }
+}
+
+impl Analyzer<'_> {
+    /// Verdict d'une page du Pages Router : exports de la page et `getInitialProps` de `_app`.
+    fn pages_route(&mut self, page: &Path, app: Option<&Path>) -> Route {
+        let project = self.project;
+        let rel = |p: &Path| relative(project, p);
+        let mut reasons = Vec::new();
+        if let Some(app) = app {
+            if let Some(line) = self.module(app).initial_props {
+                reasons.push(Reason { cause: Cause::GetInitialProps, file: rel(app), line });
+            }
+        }
+        let info = self.module(page);
+        if let Some(error) = &info.parse_error {
+            reasons.push(Reason { cause: Cause::Unreadable(error.clone()), file: rel(page), line: 1 });
+        } else {
+            if let Some(line) = info.export_line("getServerSideProps") {
+                reasons.push(Reason { cause: Cause::GetServerSideProps, file: rel(page), line });
+            }
+            if let Some(line) = info.initial_props {
+                reasons.push(Reason { cause: Cause::GetInitialProps, file: rel(page), line });
+            }
+            if info.export_line("getStaticProps").is_some() {
+                if let Some((value, line)) = info.revalidate_property.clone() {
+                    reasons.push(Reason { cause: Cause::Revalidate(value), file: rel(page), line });
+                }
+            }
+            // Pas de règle pour les segments dynamiques : sans `getStaticProps`, Next.js génère
+            // la page au build (optimisation statique automatique, paramètres lus par le client) ;
+            // avec, il exige `getStaticPaths`. Vérifié avec `next build` 16.5.
+        }
+        let verdict = if reasons.is_empty() { Verdict::Embarquee } else { Verdict::Connectee };
+        Route { path: String::new(), file: rel(page), verdict, reasons }
     }
 }
 
@@ -418,16 +525,18 @@ impl Collector<'_> {
         for statement in &program.body {
             let declaration = match statement {
                 Statement::ExportDeclaration(export) => &export.declaration,
+                // `export { getServerSideProps }`, `export { x } from "./y"` : noms seulement.
                 Statement::ExportNamedDeclaration(export) => {
-                    // `export { generateStaticParams }` (fonction déclarée plus haut).
-                    if export.specifiers.iter().any(|s| module_export_name(&s.exported) == "generateStaticParams") {
-                        self.info.generate_static_params = true;
+                    let line = self.line(export.span);
+                    for specifier in &export.specifiers {
+                        self.info.exports.insert(module_export_name(&specifier.exported).to_string(), line);
                     }
                     continue;
                 }
                 Statement::ExportFromDeclaration(export) => {
-                    if export.specifiers.iter().any(|s| module_export_name(&s.exported) == "generateStaticParams") {
-                        self.info.generate_static_params = true;
+                    let line = self.line(export.span);
+                    for specifier in &export.specifiers {
+                        self.info.exports.insert(module_export_name(&specifier.exported).to_string(), line);
                     }
                     continue;
                 }
@@ -435,17 +544,18 @@ impl Collector<'_> {
             };
             match declaration {
                 Declaration::FunctionDeclaration(f) => {
-                    if f.id.as_ref().is_some_and(|id| id.name.as_str() == "generateStaticParams") {
-                        self.info.generate_static_params = true;
+                    if let Some(id) = &f.id {
+                        let line = self.line(f.span);
+                        self.info.exports.insert(id.name.as_str().to_string(), line);
                     }
                 }
                 Declaration::VariableDeclaration(declaration) => {
                     for declarator in &declaration.declarations {
                         let BindingPattern::BindingIdentifier(id) = &declarator.id else { continue };
                         let line = self.line(declarator.span);
+                        self.info.exports.insert(id.name.as_str().to_string(), line);
                         let value = declarator.init.as_ref().and_then(literal_text);
                         match id.name.as_str() {
-                            "generateStaticParams" => self.info.generate_static_params = true,
                             "dynamic" => self.info.dynamic = value.map(|v| (v, line)),
                             "revalidate" => self.info.revalidate = value.map(|v| (v, line)),
                             _ => {}
@@ -499,6 +609,41 @@ impl<'a> Visit<'a> for Collector<'_> {
             }
         }
         walk::walk_binding_property(self, it);
+    }
+
+    fn visit_object_property(&mut self, it: &oxc_ast::ast::ObjectProperty<'a>) {
+        // `return { props, revalidate: 60 }` (getStaticProps du Pages Router).
+        if let PropertyKey::StaticIdentifier(key) = &it.key {
+            if key.name.as_str() == "revalidate" && self.info.revalidate_property.is_none() {
+                let value = literal_text(&it.value).unwrap_or_else(|| "…".into());
+                if value != "false" {
+                    self.info.revalidate_property = Some((value, self.line(it.span)));
+                }
+            }
+        }
+        walk::walk_object_property(self, it);
+    }
+
+    fn visit_assignment_expression(&mut self, it: &oxc_ast::ast::AssignmentExpression<'a>) {
+        // `Page.getInitialProps = async () => …`
+        if let oxc_ast::ast::AssignmentTarget::StaticMemberExpression(member) = &it.left {
+            if member.property.name.as_str() == "getInitialProps" && self.info.initial_props.is_none() {
+                self.info.initial_props = Some(self.line(it.span));
+            }
+        }
+        walk::walk_assignment_expression(self, it);
+    }
+
+    fn visit_method_definition(&mut self, it: &oxc_ast::ast::MethodDefinition<'a>) {
+        // `static async getInitialProps()` d'un composant classe (dont `_app`).
+        if it.r#static {
+            if let PropertyKey::StaticIdentifier(key) = &it.key {
+                if key.name.as_str() == "getInitialProps" && self.info.initial_props.is_none() {
+                    self.info.initial_props = Some(self.line(it.span));
+                }
+            }
+        }
+        walk::walk_method_definition(self, it);
     }
 
     fn visit_static_member_expression(&mut self, it: &StaticMemberExpression<'a>) {
@@ -599,6 +744,8 @@ impl fmt::Display for Cause {
             Cause::DynamicSegment(s) => {
                 write!(f, "segment `{s}` sans `generateStaticParams` : valeurs inconnues au build")
             }
+            Cause::GetServerSideProps => write!(f, "`getServerSideProps` : rendue à chaque requête"),
+            Cause::GetInitialProps => write!(f, "`getInitialProps` : rendue par le serveur"),
             Cause::ApiRoute => write!(f, "route API"),
             Cause::Unreadable(e) => write!(f, "fichier illisible ({e}), classé connecté par prudence"),
         }

@@ -492,7 +492,7 @@ fn analyser_un_projet_next() {
     let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest");
     let (code, out, err) = naflow("analyser apps/web", &FakeHost::new(), &exemple);
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("apps/web/app (Next.js, App Router)"), "{out}");
+    assert!(out.contains("apps/web : app/ (App Router)"), "{out}");
     assert!(out.contains("✅ /produits/[id]") && out.contains("embarquée"), "{out}");
     assert!(
         out.contains("🌐 /compte") && out.contains("`cookies()` dépend de la requête — app/compte/page.tsx:5"),
