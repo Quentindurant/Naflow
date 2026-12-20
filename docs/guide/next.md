@@ -1,13 +1,13 @@
 # Projet Next.js : ce qui peut aller dans l'app
 
-`naflow analyser` lit un projet Next.js (App Router) et dit, **route par route**, ce que
+`naflow analyser` lit un projet Next.js (App Router `app/` et Pages Router `pages/`) et dit, **route par route**, ce que
 l'app mobile peut en faire ([RFC 0003](../rfc/0003-depot-github-vers-app.md)) :
 
 | Verdict | Sens |
 |---|---|
 | ✅ **embarquée** | La page est générée au build : ses fichiers peuvent être mis dans l'app et s'afficher sans serveur, même hors ligne. |
 | 🌐 **connectée** | La page est rendue par le serveur Next.js (à chaque requête, ou régénérée) : l'app la charge en ligne. |
-| 🔌 **serveur** | Route API (`route.ts`) : du code serveur, qui reste sur le serveur. |
+| 🔌 **serveur** | Route API (`route.ts`, `pages/api/…`) : du code serveur, qui reste sur le serveur. |
 
 ```bash
 naflow analyser                 # dans le dossier du projet Next.js (celui qui contient app/ ou src/app/)
@@ -53,11 +53,26 @@ d'embarquer : l'app appelle l'API comme le site.
 Les dossiers `(groupe)` n'apparaissent pas dans l'adresse ; les dossiers `_privés`, les
 emplacements parallèles `@slot` et les routes d'interception `(.)` ne sont pas des routes.
 
+## Pages Router (`pages/`)
+
+| Trouvé dans la page | Verdict |
+|---|---|
+| Rien, ou `getStaticProps` (avec `getStaticPaths` pour une route dynamique) | embarquée |
+| Route dynamique sans données (`pages/commandes/[id].tsx`) | embarquée : Next.js la génère au build et le client lit les paramètres |
+| `getServerSideProps` (même réexporté : `export { getServerSideProps } from "…"`) | connectée |
+| `getInitialProps` dans la page, ou dans `_app` (alors **toutes** les pages) | connectée |
+| `revalidate` retourné par `getStaticProps` (sauf `false`) | connectée (régénération par le serveur) |
+| `pages/api/**` | serveur |
+
+`_app`, `_document` et `_error` ne sont pas des routes. Les règles ont été comparées à ce
+que décide `next build` 16.5 sur un projet de test : verdicts identiques, sauf la page en
+ISR (`revalidate`), pré-rendue par Next.js mais classée connectée parce que le serveur la
+régénère.
+
 ## Limites actuelles
-- Le dossier `pages/` (Pages Router) n'est pas analysé : il est seulement signalé.
 - Imports suivis : chemins relatifs et alias `@/` (vers la racine ou `src/`). Les autres
   alias de `tsconfig.json` et les paquets du monorepo ne le sont pas.
 - Le middleware (`middleware.ts`, `proxy.ts`) est signalé : il ne s'applique pas aux pages
   embarquées.
 - L'analyse ne change rien au projet. Le passage en mode embarqué ou hybride (`@naflow/next`)
-  et `naflow init` viendront ensuite (B-013b, B-101).
+  viendra ensuite (B-013c, B-101).

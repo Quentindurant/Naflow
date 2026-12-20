@@ -27,7 +27,8 @@ fn projet_de_reference_next_nest() {
     // Le verdict attendu pour chaque route est écrit dans examples/next-nest/README.md.
     let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest/apps/web");
     let report = analyze(&web).unwrap();
-    assert_eq!(report.app_dir, PathBuf::from("app"));
+    assert_eq!(report.app_dir, Some(PathBuf::from("app")));
+    assert_eq!(report.pages_dir, None);
     assert_eq!(
         verdicts(&report),
         [
@@ -89,7 +90,7 @@ fn alias_composants_et_layouts_suivis() {
         ],
     );
     let report = analyze(&dir).unwrap();
-    assert_eq!(report.app_dir, PathBuf::from("src/app"));
+    assert_eq!(report.app_dir, Some(PathBuf::from("src/app")));
     assert_eq!(
         verdicts(&report),
         [("/", Verdict::Connectee), ("/aide", Verdict::Embarquee), ("/profil", Verdict::Connectee)],
@@ -185,14 +186,19 @@ fn actions_serveur_routes_api_et_remarques() {
     let report = analyze(&dir).unwrap();
     assert_eq!(
         verdicts(&report),
-        [("/api/[id]", Verdict::Serveur), ("/note", Verdict::Connectee), ("/vote", Verdict::Connectee)]
+        [
+            ("/ancien", Verdict::Embarquee),
+            ("/api/[id]", Verdict::Serveur),
+            ("/note", Verdict::Connectee),
+            ("/vote", Verdict::Connectee)
+        ],
+        "app/ et pages/ ensemble"
     );
     let note = &report.route("/note").unwrap().reasons;
     assert_eq!((note[0].cause.clone(), note[0].line), (Cause::ServerAction, 2));
     let vote = &report.route("/vote").unwrap().reasons;
     assert_eq!((vote[0].file.as_path(), vote[0].line), (Path::new("app/vote/vote.tsx"), 2));
     assert!(report.notes.iter().any(|n| n.starts_with("middleware.ts")), "{:?}", report.notes);
-    assert!(report.notes.iter().any(|n| n.starts_with("pages/")), "{:?}", report.notes);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -205,6 +211,91 @@ fn fichier_illisible_et_projet_sans_app() {
 
     let vide = projet("vide", &[("README.md", "")]);
     let e = analyze(&vide).unwrap_err().to_string();
-    assert!(e.contains("pas de dossier app/"), "{e}");
+    assert!(e.contains("pas de dossier app/ ni pages/"), "{e}");
     std::fs::remove_dir_all(&vide).unwrap();
+}
+
+#[test]
+fn pages_router() {
+    let dir = projet(
+        "pages",
+        &[
+            ("src/pages/index.tsx", PAGE),
+            // Fichiers spéciaux : pas des routes.
+            ("src/pages/_app.tsx", "export default function App({ Component, pageProps }) { return <Component {...pageProps} />; }\n"),
+            ("src/pages/_document.tsx", PAGE),
+            ("src/pages/404.tsx", PAGE),
+            // getStaticProps sans revalidate : généré au build.
+            ("src/pages/a-propos.tsx", &format!("export async function getStaticProps() {{ return {{ props: {{}} }}; }}\n{PAGE}")),
+            // Régénération (ISR).
+            (
+                "src/pages/blog/index.tsx",
+                &format!("export const getStaticProps = async () => ({{\n  props: {{}},\n  revalidate: 60,\n}});\n{PAGE}"),
+            ),
+            // Segment dynamique avec getStaticPaths ; sans données (optimisation statique
+            // automatique : générée au build, comme le montre `next build`).
+            (
+                "src/pages/blog/[slug].tsx",
+                &format!("export async function getStaticPaths() {{ return {{ paths: [], fallback: false }}; }}\nexport async function getStaticProps() {{ return {{ props: {{}}, revalidate: false }}; }}\n{PAGE}"),
+            ),
+            ("src/pages/commandes/[id].tsx", PAGE),
+            // Rendu à chaque requête, y compris réexporté.
+            ("src/pages/compte.tsx", &format!("{PAGE}export async function getServerSideProps() {{ return {{ props: {{}} }}; }}\n")),
+            ("src/pages/panier.tsx", &format!("{PAGE}export {{ getServerSideProps }} from '../lib/session';\n")),
+            ("src/pages/ancien.tsx", "function P() { return null; }\nP.getInitialProps = async () => ({});\nexport default P;\n"),
+            ("src/pages/api/sante.ts", "export default function handler(req, res) { res.json({}); }\n"),
+            ("src/pages/api/v1/[...route].ts", "export default function handler(req, res) { res.end(); }\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    assert_eq!((report.app_dir.clone(), report.pages_dir.clone()), (None, Some(PathBuf::from("src/pages"))));
+    assert_eq!(
+        verdicts(&report),
+        [
+            ("/", Verdict::Embarquee),
+            ("/404", Verdict::Embarquee),
+            ("/a-propos", Verdict::Embarquee),
+            ("/ancien", Verdict::Connectee),
+            ("/api/sante", Verdict::Serveur),
+            ("/api/v1/[...route]", Verdict::Serveur),
+            ("/blog", Verdict::Connectee),
+            ("/blog/[slug]", Verdict::Embarquee),
+            ("/commandes/[id]", Verdict::Embarquee),
+            ("/compte", Verdict::Connectee),
+            ("/panier", Verdict::Connectee),
+        ]
+    );
+    let blog = &report.route("/blog").unwrap().reasons;
+    assert_eq!((blog[0].cause.clone(), blog[0].line), (Cause::Revalidate("60".into()), 3));
+    let compte = &report.route("/compte").unwrap().reasons;
+    assert_eq!((compte[0].cause.clone(), compte[0].line), (Cause::GetServerSideProps, 2));
+    assert_eq!(causes(&report, "/panier"), [Cause::GetServerSideProps]);
+    let ancien = &report.route("/ancien").unwrap().reasons;
+    assert_eq!((ancien[0].cause.clone(), ancien[0].line), (Cause::GetInitialProps, 2));
+    let texte = report.to_string();
+    assert!(texte.contains("`getServerSideProps` : rendue à chaque requête — src/pages/compte.tsx:2"), "{texte}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn get_initial_props_dans_app_rend_tout_connecte() {
+    let dir = projet(
+        "pages-app",
+        &[
+            (
+                "pages/_app.tsx",
+                "import App from 'next/app';\nexport default class MonApp extends App {\n  static async getInitialProps(ctx) { return App.getInitialProps(ctx); }\n}\n",
+            ),
+            ("pages/index.tsx", PAGE),
+            ("pages/api/x.ts", "export default function h(req, res) {}\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    assert_eq!(verdicts(&report), [("/", Verdict::Connectee), ("/api/x", Verdict::Serveur)]);
+    let accueil = &report.route("/").unwrap().reasons;
+    assert_eq!(
+        (accueil[0].cause.clone(), accueil[0].file.as_path(), accueil[0].line),
+        (Cause::GetInitialProps, Path::new("pages/_app.tsx"), 3)
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
 }

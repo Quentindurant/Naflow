@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser` lit aussi le Pages Router** (`pages/`, B-013b1). Une page est
+  connectée si elle a `getServerSideProps` (même réexporté), `getInitialProps` (dans la page,
+  ou dans `_app`, qui touche alors toutes les pages) ou `revalidate` dans `getStaticProps`.
+  `pages/api/**` reste sur le serveur. `app/` et `pages/` peuvent coexister. Les verdicts
+  ont été comparés à `next build` 16.5 sur un projet de test.
 - **Paquet `@naflow/bridge`** (B-015) : les fonctions du téléphone depuis un site web,
   typées. Dans l'app, il passe par le pont `window.naflow` ; dans un navigateur, il a un
   repli sans erreur (vibration, Wake Lock, presse-papiers, `window.open` ; liens dangereux
