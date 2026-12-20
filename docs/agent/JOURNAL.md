@@ -26,7 +26,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   (optimisation statique automatique). Je la classais connectée ; elle est embarquée.
   Après correction, les verdicts sont identiques à ceux de Next.js, sauf l'ISR (choix voulu).
 - Vérifié : 2 tests de fixtures + le test mixte, tous les tests de la CLI, rapport réel.
-- PR : #50.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #50, fusionnée.
 - Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
   ou B-013b2.
 
