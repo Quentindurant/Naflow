@@ -33,7 +33,11 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : 3 tests Node du script, tests de cohérence Java ↔ Rust, APK `web-shell-essai`
   construit (dex intègre, script présent). Pas d'émulateur ici (pas de KVM) : l'essai
   ajouté au script tourne en CI.
-- PR : #48.
+- Résultat : 14 jobs verts du premier coup. Dans le journal de l'émulateur : « ✅ pont
+  window.naflow : appareil lu, vibration jouée, presse-papiers refusé » puis « ✅ pont
+  window.naflow rebranché sur la nouvelle page ». Le port avec `source` nul fonctionne
+  donc dans la vraie WebView.
+- PR : #48, fusionnée.
 - Découvert : `build.rs` de `naflow-web-android` ne fait pas échouer la compilation quand `d8`
   échoue alors que les outils sont présents (seul `verifier-apk-coque-web.sh` le voit en
   CI). Idée : échouer quand javac et d8 existent mais échouent (backlog).
