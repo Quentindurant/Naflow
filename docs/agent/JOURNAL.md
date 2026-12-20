@@ -40,7 +40,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - PR : #48, fusionnée.
 - Découvert : `build.rs` de `naflow-web-android` ne fait pas échouer la compilation quand `d8`
   échoue alors que les outils sont présents (seul `verifier-apk-coque-web.sh` le voit en
-  CI). Idée : échouer quand javac et d8 existent mais échouent (backlog).
+  CI). Idée : échouer quand javac et d8 existent mais échouent (B-047 du backlog ; d'abord
+  numérotée B-046 par erreur, numéro déjà pris, corrigé après signalement de la session parente).
 - Prochain passage : B-015 (`@naflow/bridge` : types et repli dans le navigateur), ou
   B-064c (liste blanche dans `naflow.toml`).
 

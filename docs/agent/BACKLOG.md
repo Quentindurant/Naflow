@@ -58,7 +58,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-043 | Production d'AAB (Google Play) | Publication Play | AAB construit en CI | M | — |
 | B-044 | Tests unitaires de `naflow-core` (layout, mesure du texte, hit-test, édition) | Aujourd'hui surtout des tests de bout en bout | Couverture des modules principaux | M | — |
 | B-045 | Tests de propriétés (proptest) sur l'édition de texte UTF-8 et le diff de `for_each` | Robustesse | Tests verts | S | — |
-| B-046 | `build.rs` de `naflow-web-android` (et de `naflow-android`) : échouer quand `javac` et `d8` sont présents mais échouent (aujourd'hui : dex vide, vu seulement par `verifier-apk-coque-web.sh` en CI) | Une régression Java ne doit pas passer en silence | Test : source Java invalide → compilation en échec avec le message de d8 | S | — |
+| B-047 | `build.rs` de `naflow-web-android` (et de `naflow-android`) : échouer quand `javac` et `d8` sont présents mais échouent (aujourd'hui : dex vide, vu seulement par `verifier-apk-coque-web.sh` en CI) | Une régression Java ne doit pas passer en silence | Test : source Java invalide → compilation en échec avec le message de d8 | S | — |
 | B-046 | Documentation Rust (`cargo doc`) sans avertissement, exemples dans la doc | Adoption | `cargo doc` en CI | S | — |
 
 ## 🔐 Sécurité (voir [SECURITY.md](../../SECURITY.md))
