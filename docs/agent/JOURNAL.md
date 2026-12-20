@@ -27,7 +27,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   `index.ts` d'un paquet ne menait nulle part), et `extends: "./tsconfig.base"` n'ajoutait
   pas `.json`, parce que `.base` passait pour une extension.
 - Vérifié : 3 tests, les 9 précédents (dont le projet de référence) inchangés.
-- PR : #51.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #51, fusionnée.
 - Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
   ou B-013b3 (`next/image`).
 
