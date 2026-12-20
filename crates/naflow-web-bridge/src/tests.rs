@@ -113,3 +113,25 @@ fn methodes_par_defaut_ne_lisent_rien_de_l_utilisateur() {
         assert!(!m.starts_with("permissions.") && *m != "clipboard.getString", "{m}");
     }
 }
+
+/// Le script `window.naflow` dans Node (`tests/pont.test.mjs`). Node requis : lancé en CI
+/// par `cargo test -p naflow-web-bridge --release -- --ignored`.
+#[test]
+#[ignore = "demande Node"]
+fn script_du_pont_dans_node() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let sortie = std::process::Command::new("node")
+        .args(["--test", "--test-timeout=10000", "tests/pont.test.mjs"])
+        .current_dir(dir)
+        .output()
+        .expect("node introuvable");
+    let texte = String::from_utf8_lossy(&sortie.stdout);
+    assert!(sortie.status.success(), "{texte}\n{}", String::from_utf8_lossy(&sortie.stderr));
+    assert!(texte.contains("# pass 3") && texte.contains("# fail 0"), "{texte}");
+}
+
+#[test]
+fn script_et_message_du_port_coherents() {
+    assert!(SCRIPT.contains(&format!("event.data !== \"{PORT_MESSAGE}\"")));
+    assert!(SCRIPT.contains("event.source !== null"), "seul un port venu de l'app est accepté");
+}

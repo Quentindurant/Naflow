@@ -33,6 +33,33 @@ permissions::request(Permission::Camera, |reponse| {
 | `linking` | `Linking.openURL`, `getInitialURL` | `open_url` : ouvre un lien dans l'app qui sait le traiter ; schémas dangereux (`javascript:`, `file:`, `content:`, `intent:`, `data:`…) refusés. `initial_url` : le lien qui a lancé l'app (schéma déclaré par `[liens]` dans `naflow.toml`) | ✅ `Intent.ACTION_VIEW` (JNI) ; `NoHandler` si aucune app ; lien de lancement : `getIntent().getDataString()` | ⏳ (B-073c) | `xdg-open`, `open`, `rundll32 url.dll` |
 | `keep_awake` | `expo-keep-awake` | `activate`, `deactivate` : garde l'écran allumé tant que l'app est affichée ; aucune permission | ✅ `FLAG_KEEP_SCREEN_ON` posé sur le thread UI Java (classe Java de `naflow-android`), réappliqué si l'activité est recréée | ⏳ (B-073c) | sans effet |
 
+## Depuis un site : `window.naflow`
+
+Dans une coque web (`naflow web`, `naflow init`), les pages du site appellent les mêmes
+modules par le pont `window.naflow` :
+
+```js
+window.addEventListener("naflowready", async () => {
+  const appareil = await window.naflow.call("device.info");    // { platform: "android", … }
+  await window.naflow.call("haptics.impact", "light");
+  await window.naflow.call("linking.openURL", "https://maps.example/…");
+});
+```
+
+`window.naflow.call(méthode, paramètres)` renvoie une promesse. En cas de refus, l'erreur
+a un `code` : `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed` ou
+`failed`. `window.naflow.ready` est une promesse résolue quand le pont est branché.
+
+Méthodes ouvertes par défaut : `device.info`, `application.info`, `haptics.*`,
+`keepAwake.*`, `clipboard.setString`, `linking.openURL`, `linking.getInitialURL`. La
+lecture du presse-papiers et les permissions sont refusées (`not_allowed`). La vibration
+demande toujours `[modules] haptics = true` dans `naflow.toml`.
+
+Sécurité : seules les pages du périmètre de l'app reçoivent le pont, dans le cadre
+principal. Un iframe ou une page d'un autre site n'y a jamais accès. Chaque message est
+vérifié en Rust (voir [SECURITY.md](../../SECURITY.md)). Android seulement pour l'instant ;
+la coque iOS viendra avec B-017.
+
 Les autres modules ( stockage, position, caméra,
 notifications…) suivent : voir le [backlog](../agent/BACKLOG.md), section « Parité Expo ».
 

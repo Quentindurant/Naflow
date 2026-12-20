@@ -10,9 +10,13 @@ build = "build.rs"
 
 [dependencies]
 naflow-web.workspace = true
+# Pont window.naflow : protocole et script injecté (testés sans téléphone).
+naflow-web-bridge.workspace = true
 
 # Android : JNI (même version que celle d'android-activity, déjà dans l'arbre via winit).
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
+# Modules natifs appelés par le pont : l'activité leur est confiée au démarrage.
+naflow-android.workspace = true
 android-activity = { version = "0.6", features = ["native-activity"] }
 log.workspace = true

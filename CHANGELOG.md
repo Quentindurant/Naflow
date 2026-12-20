@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Pont `window.naflow` sur Android** (B-064b). Les pages du site dans une coque web
+  appellent les modules natifs : `window.naflow.call("haptics.impact", "light")`, une
+  promesse ; l'évènement `naflowready` signale que le pont est branché. Après chaque page
+  du périmètre, la coque injecte un petit script et donne à la page un port de messages
+  réservé à son origine. Il n'y a aucune interface Java visible des iframes. Chaque message
+  est jugé en Rust avec l'URL de la page affichée.
 - **Pont `window.naflow`, le protocole** (B-064a, crate `naflow-web-bridge`). C'est la
   façon dont le site affiché dans une coque web appellera les modules natifs (haptique,
   liens, presse-papiers…). Chaque message est contrôlé :
@@ -19,8 +25,7 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   - la liste blanche : par défaut, rien qui lise des données de l'utilisateur.
 
   Les refus ont des codes stables (`origin`, `too_large`, `invalid`, `unknown_method`,
-  `not_allowed`, `failed`). Le transport Android (l'interface Java de la WebView) viendra
-  ensuite.
+  `not_allowed`, `failed`).
 - **`naflow init <url>` : l'app mobile d'un dépôt web existant** (B-014b1). À la racine du
   dépôt d'un site (un `package.json`), la commande ajoute `mobile/` : la coque web du site
   déployé, avec le nom, les icônes et la couleur lus sur le site. Elle ajoute aussi

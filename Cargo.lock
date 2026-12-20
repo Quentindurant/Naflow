@@ -1430,7 +1430,9 @@ dependencies = [
  "android-activity",
  "jni",
  "log",
+ "naflow-android",
  "naflow-web",
+ "naflow-web-bridge",
 ]
 
 [[package]]

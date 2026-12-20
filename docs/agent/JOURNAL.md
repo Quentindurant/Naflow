@@ -12,6 +12,34 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-20 — Pont `window.naflow` sur Android (B-064b)
+- Élément : B-064b, suite directe de B-064a (priorités n° 1 et n° 5).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - Transport par **port de messages** (`createWebMessageChannel` + `postWebMessage` avec
+    l'origine de la page) plutôt que par `addJavascriptInterface`, qui serait visible de
+    tous les cadres, iframes de tiers compris. Le port est donné après chaque page du
+    périmètre (`onPageFinished`). Les messages arrivent sur le thread UI : Java lit
+    `getUrl()` et confie le tout à Rust (`Bridge::handle`, méthode native `bridge`).
+  - Script `window.naflow` (`naflow-web-bridge/src/pont.js`) injecté par
+    `evaluateJavascript`, et port envoyé dans son rappel. Il accepte seulement un port de
+    l'app (`source` nul), et un nouveau port remplace l'ancien (page restaurée par le bfcache).
+  - Activité confiée à `naflow-android` au démarrage de la coque (écran allumé).
+- Corrigé en chemin : `d8` 8.2 plante (`NullPointerException` interne) sur toute classe
+  compilée par javac 21 qui implémente une interface générique (`ValueCallback<String>`).
+  `build.rs` produisait alors un dex **vide** sans échouer ; je l'ai vu dans
+  `dex-erreur.txt`. Contourné par le type brut (`ValueCallback`). Isolé par 5 essais
+  `javac` + `d8` à la main.
+- Vérifié : 3 tests Node du script, tests de cohérence Java ↔ Rust, APK `web-shell-essai`
+  construit (dex intègre, script présent). Pas d'émulateur ici (pas de KVM) : l'essai
+  ajouté au script tourne en CI.
+- PR : #48.
+- Découvert : `build.rs` de `naflow-web-android` ne fait pas échouer la compilation quand `d8`
+  échoue alors que les outils sont présents (seul `verifier-apk-coque-web.sh` le voit en
+  CI). Idée : échouer quand javac et d8 existent mais échouent (backlog).
+- Prochain passage : B-015 (`@naflow/bridge` : types et repli dans le navigateur), ou
+  B-064c (liste blanche dans `naflow.toml`).
+
 ## 2026-12-19 (4) — Pont `window.naflow`, le protocole (B-064a)
 - Élément : priorité n° 1 → B-015 (`@naflow/bridge`) était le suivant, mais sans pont natif
   le paquet n'aurait aucun effet. B-064 passe donc d'abord, découpé : B-064a protocole ;
