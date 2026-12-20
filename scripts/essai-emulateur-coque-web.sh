@@ -113,8 +113,8 @@ PY
   echo "✅ écran de lancement : la WebView est peinte de $COULEUR_FOND (lu $lu)"
 fi
 
-attendre "Pont : android, refus not_allowed" 30
-echo "✅ pont window.naflow : appareil lu, vibration jouée, presse-papiers refusé (liste blanche)"
+attendre "Pont : android, refus not_allowed, ua naflow" 30
+echo "✅ pont window.naflow : appareil lu, vibration jouée, presse-papiers refusé (liste blanche), repère « Naflow » dans le user-agent"
 
 toucher "Aller à la page 2"
 attendre "$PAGE2"

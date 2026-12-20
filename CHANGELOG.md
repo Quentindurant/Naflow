@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Paquet `@naflow/bridge`** (B-015) : les fonctions du téléphone depuis un site web,
+  typées. Dans l'app, il passe par le pont `window.naflow` ; dans un navigateur, il a un
+  repli sans erreur (vibration, Wake Lock, presse-papiers, `window.open` ; liens dangereux
+  refusés partout). Il ne touche pas à `window` au chargement, donc le rendu serveur marche.
+  Exemple : le bouton « Ajouter » de `examples/next-nest`.
+- La coque web ajoute « Naflow » au user-agent de la WebView : le site sait qu'il est dans
+  l'app dès le chargement (`isNaflow()`).
 - **Pont `window.naflow` sur Android** (B-064b). Les pages du site dans une coque web
   appellent les modules natifs : `window.naflow.call("haptics.impact", "light")`, une
   promesse ; l'évènement `naflowready` signale que le pont est branché. Après chaque page

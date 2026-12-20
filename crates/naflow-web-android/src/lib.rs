@@ -143,6 +143,15 @@ mod tests {
         // Chaque message est jugé en Rust avec l'URL de la page affichée, sur le thread UI.
         assert!(JAVA_SOURCE.contains("new Handler(Looper.getMainLooper())"));
         assert!(JAVA_SOURCE.contains("bridge(current != null ? current : \"\", data != null ? data : \"\")"));
+        // Repère du user-agent : le même en Java, en Rust et dans @naflow/bridge.
+        let mark = JAVA_SOURCE
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("static final String USER_AGENT_MARK = "))
+            .expect("USER_AGENT_MARK en Java");
+        assert_eq!(mark.trim_end_matches(';'), format!("\"{}\"", naflow_web_bridge::USER_AGENT_MARK));
+        assert!(JAVA_SOURCE.contains("settings.setUserAgentString(settings.getUserAgentString() + USER_AGENT_MARK);"));
+        let paquet = include_str!("../../../packages/naflow-bridge/index.js");
+        assert!(paquet.contains(&format!("const USER_AGENT_MARK = \"{}\";", naflow_web_bridge::USER_AGENT_MARK)));
         // d8 8.2 plante sur une classe qui implémente une interface générique (dex vide).
         assert!(!JAVA_SOURCE.contains("ValueCallback<"), "type brut obligatoire");
         // Pas d'interface Java exposée à tous les cadres de la page.

@@ -46,9 +46,19 @@ window.addEventListener("naflowready", async () => {
 });
 ```
 
+Plus simple, avec les types et un repli sans erreur dans un navigateur : le paquet
+[`@naflow/bridge`](../../packages/naflow-bridge/README.md), utilisé par `examples/next-nest`.
+
+```ts
+import { haptics, isNaflow } from "@naflow/bridge";
+await haptics.impact("light"); // vibre dans l'app ; navigateur : navigator.vibrate s'il existe
+```
+
 `window.naflow.call(méthode, paramètres)` renvoie une promesse. En cas de refus, l'erreur
 a un `code` : `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed` ou
-`failed`. `window.naflow.ready` est une promesse résolue quand le pont est branché.
+`failed`. `window.naflow.ready` est une promesse résolue quand le pont est branché. La
+coque ajoute « Naflow » au user-agent : le site sait qu'il est dans l'app dès le
+chargement, avant que le pont soit branché.
 
 Méthodes ouvertes par défaut : `device.info`, `application.info`, `haptics.*`,
 `keepAwake.*`, `clipboard.setString`, `linking.openURL`, `linking.getInitialURL`. La

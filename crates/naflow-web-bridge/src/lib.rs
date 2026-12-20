@@ -36,6 +36,10 @@ use url::Url;
 /// à l'origine du site). Il n'accepte qu'un port venu de l'app (`event.source === null`).
 pub const SCRIPT: &str = include_str!("pont.js");
 
+/// Repère ajouté au user-agent de la WebView : le site sait qu'il est dans l'app dès le
+/// chargement (`@naflow/bridge`, `isNaflow()`).
+pub const USER_AGENT_MARK: &str = " Naflow";
+
 /// Message qui accompagne le port envoyé à la page.
 pub const PORT_MESSAGE: &str = "naflow:port";
 

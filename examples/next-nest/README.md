@@ -37,6 +37,11 @@ L'API NestJS (`GET /produits`, `GET /produits/:id`) reste sur le serveur. Elle a
 origines de `CORS_ORIGINES` (séparées par des virgules) : c'est là que l'origine de l'app
 devra être ajoutée.
 
+Le bouton « Ajouter » de `/produits` utilise [`@naflow/bridge`](../../packages/naflow-bridge) :
+le téléphone vibre dans l'app, rien ne casse dans un navigateur. Le paquet vient du dépôt
+(`file:`) et `.npmrc` (`install-links=true`) l'installe comme une copie empaquetée, comme
+depuis le registre npm.
+
 Le site déclare un manifeste web (`public/manifest.webmanifest`) avec une icône « any » et
 une icône « maskable ». `naflow web http://localhost:3000` en tire le nom, l'icône,
 l'icône adaptative Android et la couleur de lancement.
