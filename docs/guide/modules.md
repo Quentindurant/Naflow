@@ -62,8 +62,9 @@ chargement, avant que le pont soit branché.
 
 Méthodes ouvertes par défaut : `device.info`, `application.info`, `haptics.*`,
 `keepAwake.*`, `clipboard.setString`, `linking.openURL`, `linking.getInitialURL`. La
-lecture du presse-papiers et les permissions sont refusées (`not_allowed`). La vibration
-demande toujours `[modules] haptics = true` dans `naflow.toml`.
+lecture du presse-papiers et les permissions sont refusées (`not_allowed`). Pour choisir
+soi-même : `pont = ["device.info", "clipboard.getString"]` sous `[web]` dans `naflow.toml`
+(`pont = []` coupe le pont). La vibration demande toujours `[modules] haptics = true`.
 
 Sécurité : seules les pages du périmètre de l'app reçoivent le pont, dans le cadre
 principal. Un iframe ou une page d'un autre site n'y a jamais accès. Chaque message est

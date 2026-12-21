@@ -195,7 +195,26 @@ struct RawWeb {
     url: String,
     #[serde(default, alias = "scope")]
     perimetre: Option<String>,
+    #[serde(default, alias = "bridge")]
+    pont: Option<Vec<String>>,
 }
+
+/// Méthodes que le pont `window.naflow` peut ouvrir à un site (`[web] pont`). Doit rester
+/// égal à `naflow_modules::json::METHODS` (vérifié par un test de `naflow-web-bridge`).
+pub const BRIDGE_METHODS: &[&str] = &[
+    "device.info",
+    "application.info",
+    "permissions.status",
+    "haptics.impact",
+    "haptics.notification",
+    "haptics.selection",
+    "keepAwake.activate",
+    "keepAwake.deactivate",
+    "clipboard.getString",
+    "clipboard.setString",
+    "linking.getInitialURL",
+    "linking.openURL",
+];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -393,6 +412,9 @@ pub struct AppConfig {
     modules: BTreeMap<Module, ModuleConfig>,
     links: Links,
     web: Option<naflow_web::WebShell>,
+    /// Méthodes du pont `window.naflow` (`[web] pont`) : `None` = liste par défaut du pont,
+    /// vide = pont coupé.
+    web_bridge: Option<Vec<String>>,
     android: AndroidConfig,
 }
 
@@ -509,6 +531,12 @@ impl AppConfig {
     /// Coque web (si l'app est un site web empaqueté, RFC 0002).
     pub fn web(&self) -> Option<&naflow_web::WebShell> {
         self.web.as_ref()
+    }
+
+    /// Méthodes du pont `window.naflow` ouvertes au site (`[web] pont`) : `None` si la clé est
+    /// absente (liste par défaut du pont), une liste vide si le pont est coupé.
+    pub fn web_bridge_methods(&self) -> Option<&[String]> {
+        self.web_bridge.as_deref()
     }
 
     /// Réglages Android.
@@ -809,6 +837,25 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         })
         .unwrap_or_default();
 
+    let web_bridge = raw.web.as_ref().and_then(|w| w.pont.clone());
+    if let Some(methods) = &web_bridge {
+        let mut seen = std::collections::BTreeSet::new();
+        for method in methods {
+            if !BRIDGE_METHODS.contains(&method.as_str()) {
+                errors.push(
+                    "web.pont",
+                    format!("méthode « {method} » inconnue ; possibles : {}", BRIDGE_METHODS.join(", ")),
+                );
+            } else if !seen.insert(method.as_str()) {
+                errors.push("web.pont", format!("« {method} » est en double"));
+            } else if method.starts_with("haptics.") && !modules.contains_key(&Module::Haptics) {
+                errors.push(
+                    "web.pont",
+                    format!("« {method} » fait vibrer le téléphone : ajoute `haptics = true` sous [modules]"),
+                );
+            }
+        }
+    }
     let web = raw.web.and_then(|w| {
         let shell = naflow_web::WebShell::new(&w.url).and_then(|shell| match &w.perimetre {
             Some(scope) => shell.with_scope(scope),
@@ -872,7 +919,21 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
         );
     }
 
-    AppConfig { name, id, version, icon, adaptive_icon, color, orientation, splash, modules, links, web, android }
+    AppConfig {
+        name,
+        id,
+        version,
+        icon,
+        adaptive_icon,
+        color,
+        orientation,
+        splash,
+        modules,
+        links,
+        web,
+        web_bridge,
+        android,
+    }
 }
 
 /// Mots réservés de Java/Kotlin, interdits comme segment d'un package Android.

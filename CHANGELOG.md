@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Méthodes du pont `window.naflow` choisies dans `naflow.toml`** (B-064c) :
+  `[web] pont = ["device.info", "clipboard.getString"]`. `pont = []` coupe le pont (aucun
+  script injecté) ; sans la clé, la liste par défaut reste. Une méthode inconnue, en double,
+  ou une vibration sans `[modules] haptics = true` est refusée avec un message clair. Les
+  projets générés et les exemples appellent `naflow_web_android::set_bridge_methods` ; les
+  projets existants compilent sans changement.
 - **`naflow analyser` suit les alias et les paquets du monorepo** (B-013b2). Il lit les
   `paths` de `tsconfig.json` ou `jsconfig.json` : `baseUrl`, `extends`, commentaires et
   virgules finales acceptés. Il suit aussi les paquets des espaces de travail npm ou Yarn

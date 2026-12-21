@@ -37,6 +37,7 @@ domaines = ["monapp.exemple.fr"]     # domains : https://monapp.exemple.fr/… o
 [web]                                # coque web (RFC 0002) : l'app affiche ce site
 url = "https://monsite.fr/app/"
 perimetre = "/"                      # scope : ce qui reste dans l'app (le reste part dans le navigateur)
+pont = ["device.info", "haptics.impact"]  # bridge : méthodes de window.naflow ouvertes au site (facultatif)
 
 [android]
 sdk_min = 26                         # min_sdk : Android 8 par défaut
@@ -72,6 +73,7 @@ Les règles :
 | `liens.schema` | Minuscules, commence par une lettre. Les schémas du système (`http`, `file`, `intent`…) sont refusés. |
 | `liens.domaines` | Noms de domaine (`*.exemple.fr` accepté), sans `https://`, sans doublon. |
 | `web.url` | `https://`. `http://` n'est accepté que pour le développement local (`localhost`, réseau privé, `10.0.2.2`). |
+| `web.pont` | Méthodes du pont `window.naflow` ouvertes aux pages du site ([guide](modules.md#depuis-un-site--windownaflow)). Sans la clé : la liste par défaut, qui ne lit aucune donnée de l'utilisateur. `pont = []` coupe le pont : aucun script n'est injecté. Possibles : `device.info`, `application.info`, `permissions.status`, `haptics.impact`, `haptics.notification`, `haptics.selection` (avec `[modules] haptics = true`), `keepAwake.activate`, `keepAwake.deactivate`, `clipboard.getString` (lecture du presse-papiers, à ouvrir en connaissance de cause), `clipboard.setString`, `linking.getInitialURL`, `linking.openURL`. Une méthode inconnue ou en double est refusée. |
 | `architectures` | Parmi `arm64`, `armv7`, `x86_64`, `x86` (noms Android `arm64-v8a`… et cibles Rust acceptés), sans doublon, au moins une. |
 | tout le fichier | **Aucun secret.** Les champs `token`, `password`, `api_key`… et les valeurs qui ressemblent à une clé (GitHub, Stripe, AWS, Google, Slack, clé privée) sont refusés. Utilisez le module `secure_store`, ou les secrets de la CI. |
 

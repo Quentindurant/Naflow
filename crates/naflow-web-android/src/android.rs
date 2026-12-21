@@ -29,6 +29,17 @@ const DEX_ERROR: &str = include_str!(env!("NAFLOW_WEB_DEX_ERREUR"));
 static SHELL: RwLock<Option<WebShell>> = RwLock::new(None);
 /// Le pont `window.naflow` de la coque, lu par la méthode native `bridge`.
 static BRIDGE: RwLock<Option<Bridge>> = RwLock::new(None);
+/// Méthodes du pont choisies par l'app (`[web] pont`) ; `None` : liste par défaut.
+static BRIDGE_METHODS: RwLock<Option<Vec<String>>> = RwLock::new(None);
+
+/// Choisit les méthodes du pont `window.naflow` ouvertes au site, avant [`run_with`] :
+/// `AppConfig::web_bridge_methods()` de `naflow.toml` (`[web] pont`). `None` garde la liste
+/// par défaut ; une liste vide coupe le pont (aucun script injecté dans les pages).
+pub fn set_bridge_methods(methods: Option<&[String]>) {
+    if let Ok(mut guard) = BRIDGE_METHODS.write() {
+        *guard = methods.map(<[String]>::to_vec);
+    }
+}
 /// La classe Java, chargée une fois par processus puis réutilisée par chaque activité.
 static CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
@@ -183,8 +194,18 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
         return Err(StartError::MissingDex(DEX_ERROR));
     }
     let start_url = shell.start_url().to_string();
+    let methods = BRIDGE_METHODS.read().ok().and_then(|g| g.clone());
+    let bridge = match crate::bridge_for(shell.clone(), methods.as_deref()) {
+        Ok(bridge) => bridge,
+        Err(e) => {
+            // Liste invalide (naflow.toml la valide déjà) : pont coupé plutôt qu'ouvert.
+            log::error!("coque web : pont window.naflow coupé : {e}");
+            None
+        }
+    };
+    let bridge_on = bridge.is_some();
     if let Ok(mut guard) = BRIDGE.write() {
-        *guard = Some(Bridge::new(shell.clone()));
+        *guard = bridge;
     }
     if let Ok(mut guard) = SHELL.write() {
         *guard = Some(shell);
@@ -198,7 +219,8 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
             let class = CLASS.get().ok_or(JniError::NullPtr("classe de la coque"))?;
             let url = env.new_string(&start_url)?;
             let (background, with_background) = options.java_background();
-            let script = env.new_string(naflow_web_bridge::SCRIPT)?;
+            // Pont coupé : pas de script, donc ni `window.naflow` ni port dans les pages.
+            let script = if bridge_on { env.new_string(naflow_web_bridge::SCRIPT)? } else { JString::null() };
             env.call_static_method(
                 class,
                 jni_str!("start"),

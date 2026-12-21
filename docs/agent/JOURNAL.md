@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-21 (2) — Méthodes du pont choisies dans `naflow.toml` (B-064c)
+- Élément : B-064c (priorités n° 1 et n° 5), proposé depuis plusieurs passages.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `naflow-config` : `[web] pont` (alias `bridge`), validé (inconnue, doublon, `haptics.*`
+    sans le module) ; `BRIDGE_METHODS` ; `AppConfig::web_bridge_methods()`.
+  - `naflow-web-android` : `bridge_for` (testable sans téléphone) et `set_bridge_methods`,
+    à appeler avant `run_with`. Une fonction en plus plutôt qu'un champ de `ShellOptions` :
+    les projets déjà générés, qui construisent `ShellOptions` champ par champ, compilent
+    toujours. `pont = []` → aucun script injecté ; une liste invalide coupe le pont (journal)
+    plutôt que de l'ouvrir.
+  - Projets générés (`naflow new --web`, `naflow web`, `naflow init`) et exemples l'appellent.
+  - Test qui vérifie que la liste de `naflow-config` est celle de `naflow-modules`. Pour
+    éviter une dépendance circulaire, la liste est recopiée plutôt que partagée.
+- Vérifié : tests de configuration, de la coque, des listes, de la CLI ; clippy Android des
+  exemples. Pas d'essai sur émulateur d'une liste choisie ni du pont coupé.
+- PR : #53.
+- Prochain passage : B-047 (`d8` en silence), B-013b3 (`next/image`), ou B-064d.
+
 ## 2026-12-21 — Analyse d'un dépôt non fiable bornée (B-066)
 - Élément : B-066, ajouté au backlog sur signalement de la session parente après la PR #51 ;
   pris en premier (priorité n° 5 : `naflow init` analyse un dépôt tiers).

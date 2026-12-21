@@ -1440,6 +1440,7 @@ dependencies = [
 name = "naflow-web-bridge"
 version = "0.1.0"
 dependencies = [
+ "naflow-config",
  "naflow-modules",
  "naflow-web",
  "serde_json",
