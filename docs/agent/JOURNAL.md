@@ -23,7 +23,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     vérifiée par un test) et par 3 tests.
 - Vérifié : tests (avec `CI=1`, donc outils obligatoires), clippy du poste et Android, MSRV
   1.97, `cargo check` Android : dex non vides.
-- PR : à venir.
+- PR : #54, fusionnée (14 jobs verts).
 - Découvert : rien de nouveau.
 - Prochain passage : B-064d (méthodes asynchrones dans le pont), ou B-013b3 (`next/image`).
 
