@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser` repère les images de `next/image`** (B-013b3). Avec le chargeur par
+  défaut, Next.js écrit des adresses `/_next/image`, redimensionnées par son serveur : la
+  page est classée connectée, avec la ligne et le remède (`images: { unoptimized: true }`).
+  Ne comptent pas : `unoptimized` sur l'image, un SVG, `images.unoptimized` ou un autre
+  chargeur dans `next.config`. App Router et Pages Router (`_app` compris), composants
+  client suivis. Règles comparées au HTML généré par `next build` 16.5.
 - **Méthodes du pont `window.naflow` choisies dans `naflow.toml`** (B-064c) :
   `[web] pont = ["device.info", "clipboard.getString"]`. `pont = []` coupe le pont (aucun
   script injecté) ; sans la clé, la liste par défaut reste. Une méthode inconnue, en double,
@@ -296,6 +302,8 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- `naflow analyser` lit le JSX des fichiers `.js` et `.mjs`, comme Next.js. Avant, une page
+  `page.js` avec du JSX était classée « fichier illisible », donc connectée.
 - **Une erreur dans les classes Java des coques Android fait échouer la compilation**
   (B-047). Quand `javac` ou `d8` sont installés mais échouent, `naflow-web-android` et
   `naflow-android` s'arrêtaient avec un dex vide, sans le dire : l'APK partait sans pont ni
