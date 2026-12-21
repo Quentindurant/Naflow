@@ -28,7 +28,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     « illisible »), corrigé.
 - Vérifié : 3 tests ; `naflow analyser` sur le projet d'essai donne les verdicts du HTML
   généré.
-- PR : à venir.
+- PR : #55, fusionnée (14 jobs verts).
 - Découvert : rien de nouveau.
 - Prochain passage : B-013c (rapport JSON), ou B-098 (permissions Android, débloque B-064d).
 
