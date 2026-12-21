@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-21 (4) — `naflow analyser` repère les images de `next/image` (B-013b3)
+- Élément : B-013b3 (priorité n° 1). B-064d écarté pour ce passage : sans B-098, une
+  demande de permission ne peut que répondre « non disponible » sur Android.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - D'abord mesuré avec `next build` 16.5 sur 6 pages d'essai : le chargeur par défaut
+    écrit `/_next/image?url=…` (image statique, chaîne, `getImageProps`) ; `unoptimized` et
+    les SVG gardent l'adresse du fichier ; `images.unoptimized` ou un chargeur personnalisé
+    (ou Cloudinary) changent tout. Avec `output: "export"`, Next 16.5 ne refuse plus : il
+    écrit des adresses `/_next/image` absentes de `out/`.
+  - `Cause::ImageOptimizer` dans les deux routeurs, composants client compris ; lecture de
+    `next.config` (bornée au projet, taille plafonnée).
+  - Défaut trouvé en chemin : le JSX des fichiers `.js` n'était pas lu (page classée
+    « illisible »), corrigé.
+- Vérifié : 3 tests ; `naflow analyser` sur le projet d'essai donne les verdicts du HTML
+  généré.
+- PR : à venir.
+- Découvert : rien de nouveau.
+- Prochain passage : B-013c (rapport JSON), ou B-098 (permissions Android, débloque B-064d).
+
 ## 2026-12-21 (3) — Une erreur Java fait échouer la compilation des coques (B-047)
 - Élément : B-047 (outillage, priorité n° 4 traçabilité), découvert au passage B-064b.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

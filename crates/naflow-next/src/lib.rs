@@ -9,10 +9,11 @@
 //! commentaire ou une chaîne ne compte pas. Les imports locaux sont suivis (chemins relatifs
 //! et alias `@/`), pour trouver une action serveur ou un `cookies()` dans un composant.
 //!
-//! Limites connues (documentées dans `docs/guide/next.md`) : le dossier `pages/` (Pages
-//! Router) n'est pas analysé ; les alias de `tsconfig.json` autres que `@/` ne sont pas
-//! suivis ; `searchParams` n'est repéré que dans la déstructuration des paramètres ou
-//! `props.searchParams`.
+//! Le Pages Router (`pages/`), les alias de `tsconfig.json`, les paquets du monorepo et les
+//! images de `next/image` (optimiseur du serveur) sont pris en compte.
+//!
+//! Limites connues (documentées dans `docs/guide/next.md`) : `searchParams` n'est repéré que
+//! dans la déstructuration des paramètres ou `props.searchParams`.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
@@ -20,8 +21,9 @@ use std::path::{Path, PathBuf};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingPattern, CallExpression, Declaration, Expression, FunctionBody, ImportDeclaration,
-    ImportDeclarationSpecifier, ModuleExportName, Program, PropertyKey, Statement, StaticMemberExpression,
+    Argument, BindingPattern, CallExpression, Declaration, Expression, FunctionBody, ImportDeclaration,
+    ImportDeclarationSpecifier, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXElementName, JSXExpression,
+    JSXOpeningElement, ModuleExportName, ObjectPropertyKind, Program, PropertyKey, Statement, StaticMemberExpression,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
@@ -69,6 +71,9 @@ pub enum Cause {
     /// Import vers un fichier hors du projet (ou du monorepo) : non lu, la route est classée
     /// connectée par prudence.
     OutsideProject(String),
+    /// `<Image>` ou `getImageProps` de `next/image` avec le chargeur par défaut : l'image est
+    /// redimensionnée par le serveur Next.js (`/_next/image`), absente des fichiers générés.
+    ImageOptimizer,
 }
 
 /// Une raison, avec l'endroit où elle a été trouvée (chemin relatif au projet, ligne ≥ 1).
@@ -142,7 +147,9 @@ pub fn analyze(project: &Path) -> Result<Report, Error> {
     let Some(base) = app_rel.clone().or_else(|| pages_rel.clone()) else {
         return Err(Error::NoAppDir(project.to_path_buf()));
     };
-    let mut analyzer = Analyzer { project, resolver: Resolver::new(project), modules: HashMap::new() };
+    let resolver = Resolver::new(project);
+    let image_optimizer = !image_loader_bypassed(project, &resolver);
+    let mut analyzer = Analyzer { project, resolver, modules: HashMap::new(), image_optimizer };
     let mut routes = Vec::new();
     let mut notes = Vec::new();
     if let Some(app) = &app_rel {
@@ -340,6 +347,8 @@ struct ModuleInfo {
     revalidate_property: Option<(String, u32)>,
     /// Pages Router : `getInitialProps` affecté ou déclaré en méthode statique.
     initial_props: Option<u32>,
+    /// Images de `next/image` passées par l'optimiseur (sans `unoptimized`, hors SVG), lignes.
+    images: Vec<u32>,
     parse_error: Option<String>,
 }
 
@@ -357,6 +366,9 @@ struct Analyzer<'p> {
     project: &'p Path,
     resolver: Resolver,
     modules: HashMap<PathBuf, ModuleInfo>,
+    /// Les images de `next/image` passent par l'optimiseur du serveur (chargeur par défaut,
+    /// sans `images.unoptimized` dans `next.config`).
+    image_optimizer: bool,
 }
 
 impl Analyzer<'_> {
@@ -417,6 +429,7 @@ impl Analyzer<'_> {
         }
 
         // Le code exécuté au rendu : ces fichiers et leurs imports locaux.
+        let image_optimizer = self.image_optimizer;
         let mut seen = HashSet::new();
         let mut queue = roots.clone();
         while let Some(file) = queue.pop() {
@@ -433,6 +446,12 @@ impl Analyzer<'_> {
             }
             for (spec, line) in &info.outside_imports {
                 reasons.push(Reason { cause: Cause::OutsideProject(spec.clone()), file: rel(&file), line: *line });
+            }
+            // Les composants client comptent aussi : leurs images sont rendues dans le HTML.
+            if image_optimizer {
+                for line in &info.images {
+                    reasons.push(Reason { cause: Cause::ImageOptimizer, file: rel(&file), line: *line });
+                }
             }
             if !info.use_client && !force_static {
                 for (name, line) in &info.request_calls {
@@ -492,9 +511,107 @@ impl Analyzer<'_> {
             // la page au build (optimisation statique automatique, paramètres lus par le client) ;
             // avec, il exige `getStaticPaths`. Vérifié avec `next build` 16.5.
         }
+        let roots: Vec<PathBuf> = app.into_iter().map(Path::to_path_buf).chain([page.to_path_buf()]).collect();
+        for (file, line) in self.optimized_images(&roots) {
+            reasons.push(Reason { cause: Cause::ImageOptimizer, file: rel(&file), line });
+        }
+        reasons.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
         let verdict = if reasons.is_empty() { Verdict::Embarquee } else { Verdict::Connectee };
         Route { path: String::new(), file: rel(page), verdict, reasons }
     }
+}
+
+impl Analyzer<'_> {
+    /// Images passées par l'optimiseur dans `roots` et leurs imports locaux (fichier, ligne).
+    fn optimized_images(&mut self, roots: &[PathBuf]) -> Vec<(PathBuf, u32)> {
+        let mut found = Vec::new();
+        if !self.image_optimizer {
+            return found;
+        }
+        let mut seen = HashSet::new();
+        let mut queue = roots.to_vec();
+        while let Some(file) = queue.pop() {
+            if !seen.insert(file.clone()) {
+                continue;
+            }
+            let info = self.module(&file);
+            found.extend(info.images.iter().map(|line| (file.clone(), *line)));
+            queue.extend(info.local_imports.iter().map(|(target, _)| target.clone()));
+        }
+        found
+    }
+}
+
+/// Fichiers de configuration de Next.js, dans l'ordre où il les cherche.
+const NEXT_CONFIGS: [&str; 5] =
+    ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts", "next.config.cjs"];
+
+/// `next.config` sort les images de l'optimiseur du serveur : `images.unoptimized: true`, ou
+/// un autre chargeur (`loader: "custom"`, `loaderFile`, Cloudinary…), dont les adresses ne
+/// passent pas par `/_next/image`. Vérifié avec `next build` 16.5.
+fn image_loader_bypassed(project: &Path, resolver: &Resolver) -> bool {
+    let Some(path) = NEXT_CONFIGS.iter().map(|name| project.join(name)).find(|p| p.is_file()) else {
+        return false;
+    };
+    if !resolver.contains(&path) {
+        // Lien symbolique vers l'extérieur : non lu, l'optimiseur est supposé actif.
+        return false;
+    }
+    let Some(source) = resolve::read_capped(&path, resolve::MAX_CONFIG) else { return false };
+    let source_type = SourceType::from_path(&path).unwrap_or_else(|_| SourceType::mjs());
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, &source, source_type).parse();
+    if parsed.fatal_error {
+        return false;
+    }
+    let mut finder = ImagesConfig::default();
+    finder.visit_program(&parsed.program);
+    finder.bypassed
+}
+
+/// Cherche `images: { unoptimized: true }` ou `images: { loader: … }` dans `next.config`.
+#[derive(Default)]
+struct ImagesConfig {
+    bypassed: bool,
+}
+
+impl<'a> Visit<'a> for ImagesConfig {
+    fn visit_object_property(&mut self, it: &oxc_ast::ast::ObjectProperty<'a>) {
+        if property_name(&it.key) == Some("images") {
+            if let Expression::ObjectExpression(images) = it.value.without_parentheses() {
+                for property in images.properties.iter() {
+                    let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
+                    let value = literal_text(&property.value);
+                    let bypass = match property_name(&property.key) {
+                        Some("unoptimized") => value.as_deref() == Some("true"),
+                        Some("loader") => value.as_deref() != Some("default"),
+                        Some("loaderFile") => true,
+                        _ => false,
+                    };
+                    self.bypassed |= bypass;
+                }
+            }
+        }
+        walk::walk_object_property(self, it);
+    }
+}
+
+/// Nom d'une clé d'objet écrite en clair (`images`, `"images"`).
+fn property_name<'b>(key: &'b PropertyKey) -> Option<&'b str> {
+    match key {
+        PropertyKey::StaticIdentifier(id) => Some(id.name.as_str()),
+        PropertyKey::StringLiteral(s) => s.value.as_str(),
+        _ => None,
+    }
+}
+
+/// Modules de Next.js qui exportent le composant `Image` et `getImageProps`.
+const IMAGE_MODULES: [&str; 2] = ["next/image", "next/legacy/image"];
+
+/// Une source d'image écrite en clair qui ne passe pas par l'optimiseur : Next.js sert les
+/// SVG tels quels (`dangerouslyAllowSVG` désactivé par défaut).
+fn is_svg(src: &str) -> bool {
+    src.split(['?', '#']).next().is_some_and(|path| path.to_ascii_lowercase().ends_with(".svg"))
 }
 
 fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
@@ -510,6 +627,8 @@ fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
         }
     };
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
+    // Next.js accepte le JSX dans les fichiers `.js` (pas dans les `.ts`).
+    let source_type = if source_type.is_typescript() { source_type } else { source_type.with_jsx(true) };
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, &source, source_type).parse();
     if parsed.fatal_error || !parsed.diagnostics.is_empty() {
@@ -518,8 +637,14 @@ fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
         return ModuleInfo { parse_error: Some(message), ..Default::default() };
     }
     let lines = LineIndex::new(&source);
-    let mut collector =
-        Collector { lines: &lines, info: ModuleInfo::default(), tracked: BTreeMap::new(), imports: Vec::new() };
+    let mut collector = Collector {
+        lines: &lines,
+        info: ModuleInfo::default(),
+        tracked: BTreeMap::new(),
+        imports: Vec::new(),
+        image_components: HashSet::new(),
+        image_props: HashSet::new(),
+    };
     collector.read_program(&parsed.program);
     collector.visit_program(&parsed.program);
     let mut info = collector.info;
@@ -549,6 +674,10 @@ struct Collector<'l> {
     tracked: BTreeMap<String, &'static str>,
     /// Imports non résolus (spécificateur, ligne).
     imports: Vec<(String, u32)>,
+    /// Noms locaux du composant `Image` de `next/image`.
+    image_components: HashSet<String>,
+    /// Noms locaux de `getImageProps`.
+    image_props: HashSet<String>,
 }
 
 impl Collector<'_> {
@@ -629,7 +758,20 @@ impl<'a> Visit<'a> for Collector<'_> {
         // Tous les imports : le résolveur ne garde que ceux du projet (relatifs, alias de
         // tsconfig.json, paquets du monorepo).
         self.imports.push((source.to_string(), line));
+        let image_module = IMAGE_MODULES.contains(&source);
         for specifier in it.specifiers.iter().flatten() {
+            if image_module {
+                let (imported, local) = match specifier {
+                    ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => ("default", &s.local),
+                    ImportDeclarationSpecifier::ImportSpecifier(s) => (module_export_name(&s.imported), &s.local),
+                    ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => continue,
+                };
+                match imported {
+                    "default" => self.image_components.insert(local.name.as_str().to_string()),
+                    "getImageProps" => self.image_props.insert(local.name.as_str().to_string()),
+                    _ => false,
+                };
+            }
             let ImportDeclarationSpecifier::ImportSpecifier(s) = specifier else { continue };
             let imported = module_export_name(&s.imported);
             if let Some((_, name)) = REQUEST_APIS.iter().find(|(m, n)| *m == source && *n == imported) {
@@ -644,8 +786,22 @@ impl<'a> Visit<'a> for Collector<'_> {
                 let line = self.line(it.span);
                 self.info.request_calls.push((name, line));
             }
+            if self.image_props.contains(id.name.as_str()) && !image_props_bypass(it) {
+                let line = self.line(it.span);
+                self.info.images.push(line);
+            }
         }
         walk::walk_call_expression(self, it);
+    }
+
+    fn visit_jsx_opening_element(&mut self, it: &JSXOpeningElement<'a>) {
+        if let JSXElementName::IdentifierReference(name) = &it.name {
+            if self.image_components.contains(name.name.as_str()) && !image_element_bypass(it) {
+                let line = self.line(it.span);
+                self.info.images.push(line);
+            }
+        }
+        walk::walk_jsx_opening_element(self, it);
     }
 
     fn visit_function_body(&mut self, it: &FunctionBody<'a>) {
@@ -712,6 +868,37 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 }
 
+/// `<Image unoptimized …>`, `unoptimized={true}`, ou `src="….svg"` : l'image ne passe pas
+/// par l'optimiseur.
+fn image_element_bypass(element: &JSXOpeningElement) -> bool {
+    element.attributes.iter().any(|attribute| {
+        let JSXAttributeItem::Attribute(attribute) = attribute else { return false };
+        let JSXAttributeName::Identifier(name) = &attribute.name else { return false };
+        match (name.name.as_str(), &attribute.value) {
+            ("unoptimized", None) => true,
+            ("unoptimized", Some(JSXAttributeValue::ExpressionContainer(c))) => {
+                matches!(&c.expression, JSXExpression::BooleanLiteral(b) if b.value)
+            }
+            ("src", Some(JSXAttributeValue::StringLiteral(s))) => s.value.as_str().is_some_and(is_svg),
+            _ => false,
+        }
+    })
+}
+
+/// `getImageProps({ unoptimized: true, … })` ou `src: "….svg"`.
+fn image_props_bypass(call: &CallExpression) -> bool {
+    let Some(Argument::ObjectExpression(object)) = call.arguments.first() else { return false };
+    object.properties.iter().any(|property| {
+        let ObjectPropertyKind::ObjectProperty(property) = property else { return false };
+        let value = literal_text(&property.value);
+        match property_name(&property.key) {
+            Some("unoptimized") => value.as_deref() == Some("true"),
+            Some("src") => value.as_deref().is_some_and(is_svg),
+            _ => false,
+        }
+    })
+}
+
 fn module_export_name<'b>(name: &'b ModuleExportName) -> &'b str {
     match name {
         ModuleExportName::IdentifierName(n) => n.name.as_str(),
@@ -766,6 +953,11 @@ impl fmt::Display for Cause {
             Cause::OutsideProject(spec) => {
                 write!(f, "import « {spec} » hors du projet, non lu : classé connecté par prudence")
             }
+            Cause::ImageOptimizer => write!(
+                f,
+                "image de `next/image` redimensionnée par le serveur (`/_next/image`) ; \
+                 `images: {{ unoptimized: true }}` dans `next.config` permet d'embarquer"
+            ),
         }
     }
 }

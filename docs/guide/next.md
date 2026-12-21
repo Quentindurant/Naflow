@@ -43,7 +43,15 @@ Rien n'est installé ni exécuté : le code est lu par un parseur TypeScript/JSX
 | `export const dynamic = "force-dynamic"` | Rendu forcé à chaque requête |
 | `export const revalidate = 60` (toute valeur sauf `false`) | Régénération par le serveur (ISR) |
 | `[id]`, `[...slug]`, `[[...slug]]` sans `generateStaticParams` (dans la page, ou un layout du segment ou plus profond) | Valeurs inconnues au build |
+| `<Image>` ou `getImageProps` de `next/image` (aussi `next/legacy/image`, même dans un composant client), sans `images.unoptimized` dans `next.config` | Image redimensionnée par le serveur (`/_next/image`) : absente des fichiers générés, elle ne s'afficherait pas sans serveur |
 | Fichier illisible pour le parseur | Classée connectée par prudence |
+
+Les images ne comptent pas quand elles ne passent pas par le serveur : `unoptimized` sur
+l'image, `src` en `.svg` (Next.js les sert telles quelles), ou dans `next.config` :
+`images: { unoptimized: true }`, ou un autre chargeur (`loader: "custom"` et `loaderFile`,
+Cloudinary…), dont les adresses mènent ailleurs. Ces règles ont été comparées au HTML que
+génère `next build` 16.5. Même avec `output: "export"`, Next.js écrit des adresses
+`/_next/image` sans créer les fichiers : il faut `unoptimized`.
 
 Ne comptent pas : un appel dans un commentaire ou une chaîne, un composant `"use client"`
 (il ne peut pas lire la requête), une page en `dynamic = "force-static"` (Next.js y rend
@@ -72,6 +80,7 @@ emplacements parallèles `@slot` et les routes d'interception `(.)` ne sont pas 
 | `getInitialProps` dans la page, ou dans `_app` (alors **toutes** les pages) | connectée |
 | `revalidate` retourné par `getStaticProps` (sauf `false`) | connectée (régénération par le serveur) |
 | `pages/api/**` | serveur |
+| `<Image>` de `next/image` dans la page, `_app` ou leurs imports (mêmes règles qu'au-dessus) | connectée (toutes les pages si c'est dans `_app`) |
 
 `_app`, `_document` et `_error` ne sont pas des routes. Les règles ont été comparées à ce
 que décide `next build` 16.5 sur un projet de test : verdicts identiques, sauf la page en

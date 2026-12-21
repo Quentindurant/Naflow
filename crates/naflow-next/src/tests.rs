@@ -476,3 +476,89 @@ fn fichiers_trop_gros_non_lus() {
     assert_eq!(report.route("/alias").unwrap().verdict, Verdict::Embarquee, "alias de ~ non lu");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+const LAYOUT: &str = "export default function L({ children }) { return <html><body>{children}</body></html>; }\n";
+
+/// Les cas vérifiés avec `next build` 16.5 : le HTML généré contient `/_next/image?url=…`
+/// (statique, chaîne, `getImageProps`), ou l'adresse du fichier (`unoptimized`, SVG).
+fn pages_avec_images(config: Option<&str>) -> Report {
+    let mut fichiers = vec![
+        ("app/layout.js", LAYOUT),
+        ("app/page.js", PAGE),
+        ("app/statique/page.js", "import Image from \"next/image\";\nimport p from \"./p.png\";\nexport default function P() { return <Image src={p} alt=\"a\" />; }\n"),
+        ("app/chaine/page.js", "import Photo from \"next/image\";\nexport default function P() {\n  return <Photo src=\"/p.png\" width={10} height={10} alt=\"a\" />;\n}\n"),
+        ("app/svg/page.js", "import Image from \"next/image\";\nexport default function P() { return <Image src=\"/logo.SVG?v=2\" width={10} height={10} alt=\"a\" />; }\n"),
+        ("app/brute/page.js", "import Image from \"next/image\";\nexport default function P() { return <><Image unoptimized src=\"/a.png\" alt=\"\" /><Image unoptimized={true} src=\"/b.png\" alt=\"\" /></>; }\n"),
+        ("app/props/page.js", "import { getImageProps } from \"next/image\";\nexport default function P() {\n  const { props } = getImageProps({ src: \"/p.png\", width: 10, height: 10, alt: \"a\" });\n  return <img {...props} />;\n}\n"),
+        ("app/client/page.js", "import Galerie from \"./galerie\";\nexport default function P() { return <Galerie />; }\n"),
+        ("app/client/galerie.js", "\"use client\";\nimport { default as Img } from \"next/legacy/image\";\nexport default function G() { return <Img src=\"/p.png\" width={10} height={10} />; }\n"),
+        ("app/autre/page.js", "import Image from \"./image\";\nexport default function P() { return <Image src=\"/p.png\" />; }\n"),
+        ("app/autre/image.js", "export default function Image(props) { return <img {...props} />; }\n"),
+    ];
+    if let Some(config) = config {
+        fichiers.push(("next.config.mjs", config));
+    }
+    let nom = format!("images-{}", config.map_or(0, |c| c.len()));
+    analyze(&projet(&nom, &fichiers)).unwrap()
+}
+
+#[test]
+fn images_de_next_image_passent_par_le_serveur() {
+    let report = pages_avec_images(None);
+    let connectees: Vec<&str> =
+        report.routes.iter().filter(|r| r.verdict == Verdict::Connectee).map(|r| r.path.as_str()).collect();
+    assert_eq!(connectees, ["/chaine", "/client", "/props", "/statique"], "{report}");
+    let chaine = &report.route("/chaine").unwrap().reasons;
+    assert_eq!(
+        (&chaine[0].cause, chaine[0].file.as_path(), chaine[0].line),
+        (&Cause::ImageOptimizer, Path::new("app/chaine/page.js"), 3)
+    );
+    let client = &report.route("/client").unwrap().reasons;
+    assert_eq!(client[0].file, Path::new("app/client/galerie.js"), "composant client suivi");
+    assert_eq!(causes(&report, "/props"), [Cause::ImageOptimizer]);
+    assert!(report.to_string().contains("`images: { unoptimized: true }` dans `next.config`"), "{report}");
+}
+
+#[test]
+fn next_config_sans_optimiseur() {
+    for config in [
+        "export default { output: \"export\", images: { unoptimized: true } };\n",
+        "const nextConfig = { images: { loader: \"custom\", loaderFile: \"./loader.js\" } };\nexport default nextConfig;\n",
+        "module.exports = withPlugin({ \"images\": { loader: \"cloudinary\", path: \"https://res.cloudinary.com/x/\" } });\n",
+    ] {
+        let report = pages_avec_images(Some(config));
+        assert_eq!(report.count(Verdict::Connectee), 0, "{config}\n{report}");
+    }
+    for config in [
+        "export default { output: \"export\" };\n",
+        "export default { images: { unoptimized: false, loader: \"default\" } };\n",
+        "export default { images: { remotePatterns: [] } };\n",
+    ] {
+        let report = pages_avec_images(Some(config));
+        assert_eq!(report.count(Verdict::Connectee), 4, "{config}\n{report}");
+    }
+}
+
+#[test]
+fn images_du_pages_router_et_de_app() {
+    let dir = projet(
+        "images-pages",
+        &[
+            ("pages/index.tsx", "import Image from \"next/image\";\nexport default function P() { return <Image src=\"/p.png\" width={1} height={1} alt=\"\" />; }\n"),
+            ("pages/texte.tsx", PAGE),
+            ("pages/_app.tsx", "import Logo from \"../composants/logo\";\nexport default function App({ Component, pageProps }) { return <><Logo /><Component {...pageProps} /></>; }\n"),
+            ("composants/logo.tsx", "import Image from \"next/image\";\nexport default function Logo() { return <Image src=\"/logo.svg\" width={1} height={1} alt=\"\" />; }\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    assert_eq!(verdicts(&report), [("/", Verdict::Connectee), ("/texte", Verdict::Embarquee)], "{report}");
+    // Une image (non SVG) dans `_app` vaut pour toutes les pages.
+    std::fs::write(
+        dir.join("composants/logo.tsx"),
+        "import Image from \"next/image\";\nexport default function Logo() { return <Image src=\"/logo.png\" width={1} height={1} alt=\"\" />; }\n",
+    )
+    .unwrap();
+    let report = analyze(&dir).unwrap();
+    assert_eq!(report.count(Verdict::Connectee), 2, "{report}");
+    assert_eq!(report.route("/texte").unwrap().reasons[0].file, Path::new("composants/logo.tsx"));
+}
