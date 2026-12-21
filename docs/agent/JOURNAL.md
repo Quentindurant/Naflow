@@ -27,7 +27,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - Lectures plafonnées : 2 Mio par source, 256 Kio par configuration.
 - Vérifié : 3 tests, dont une contre-épreuve (vérifications retirées → 2 échecs). Les
   12 tests précédents de l'analyseur et ceux de la CLI passent.
-- PR : #52.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #52, fusionnée.
 - Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
   ou B-013b3 (`next/image`).
 
