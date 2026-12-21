@@ -78,6 +78,14 @@ que décide `next build` 16.5 sur un projet de test : verdicts identiques, sauf 
 ISR (`revalidate`), pré-rendue par Next.js mais classée connectée parce que le serveur la
 régénère.
 
+## Dépôt non fiable
+
+`naflow init` peut analyser un dépôt qui n'est pas le vôtre. L'analyse ne lit rien hors de
+sa racine : celle du monorepo, sinon le projet. Les liens symboliques sont résolus avant
+cette vérification. Un import qui sort de la racine n'est pas lu, et sa route est classée
+connectée par prudence. Les fichiers de plus de 2 Mio (sources) ou 256 Kio
+(`tsconfig.json`, `package.json`) ne sont pas lus.
+
 ## Limites actuelles
 - `next/image` (optimiseur d'images du serveur) n'est pas encore signalé (B-013b3).
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
