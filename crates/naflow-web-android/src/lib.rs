@@ -113,6 +113,69 @@ impl Lifecycle {
     }
 }
 
+/// La compilation Java → dex du `build.rs`, testée ici (B-047).
+#[cfg(test)]
+#[path = "../build/dex.rs"]
+#[allow(dead_code)]
+mod dex;
+
+#[cfg(test)]
+mod dex_tests {
+    use super::dex::{build_dex, DexError};
+    use std::path::PathBuf;
+
+    /// En CI (`CI` défini), le SDK Android et `javac` doivent être là : pas de test qui passe
+    /// sans rien vérifier.
+    fn outils_obligatoires() -> bool {
+        std::env::var_os("CI").is_some()
+    }
+
+    fn dossier(nom: &str, source: &str) -> (PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("naflow-dex-{nom}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let java = base.join("java/dev/naflow/essai");
+        std::fs::create_dir_all(&java).unwrap();
+        std::fs::write(java.join("Essai.java"), source).unwrap();
+        let out = base.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        (base.join("java"), out)
+    }
+
+    #[test]
+    fn java_valide_donne_un_dex() {
+        let (java, out) = dossier(
+            "valide",
+            "package dev.naflow.essai;\npublic final class Essai { static int un() { return 1; } }\n",
+        );
+        match build_dex(&java, &out) {
+            Ok(()) => {
+                let dex = std::fs::read(out.join("classes.dex")).unwrap();
+                assert!(dex.starts_with(b"dex\n"), "en-tête dex");
+            }
+            Err(DexError::Missing(raison)) if !outils_obligatoires() => eprintln!("outils absents : {raison}"),
+            autre => panic!("{autre:?}"),
+        }
+    }
+
+    #[test]
+    fn java_invalide_fait_echouer_avec_le_message_de_javac() {
+        let (java, out) = dossier("invalide", "package dev.naflow.essai;\npublic final class Essai { int x = ; }\n");
+        match build_dex(&java, &out) {
+            Err(DexError::Failed(message)) => {
+                assert!(message.contains("javac") && message.contains("Essai.java"), "{message}");
+                assert!(!message.contains("Picked up "), "lignes de la JVM retirées : {message}");
+            }
+            Err(DexError::Missing(raison)) if !outils_obligatoires() => eprintln!("outils absents : {raison}"),
+            autre => panic!("une erreur Java doit faire échouer la compilation : {autre:?}"),
+        }
+    }
+
+    #[test]
+    fn meme_compilation_dans_naflow_android() {
+        assert_eq!(include_str!("../build/dex.rs"), include_str!("../../naflow-android/build/dex.rs"));
+    }
+}
+
 /// Source Java de la coque, embarquée pour les tests de cohérence avec ce fichier.
 #[cfg(test)]
 const JAVA_SOURCE: &str = include_str!("../java/dev/naflow/web/WebShell.java");
