@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-21 (3) — Une erreur Java fait échouer la compilation des coques (B-047)
+- Élément : B-047 (outillage, priorité n° 4 traçabilité), découvert au passage B-064b.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `build/dex.rs` : compilation `javac` + `d8` commune, erreur `Missing` (outil ou SDK
+    absent : dex vide, comme avant) ou `Failed` (outil présent qui échoue, ou dex vide :
+    `build.rs` s'arrête avec le message, lignes « Picked up » de la JVM retirées).
+  - Utilisé par les `build.rs` de `naflow-web-android` et `naflow-android` (copie identique,
+    vérifiée par un test) et par 3 tests.
+- Vérifié : tests (avec `CI=1`, donc outils obligatoires), clippy du poste et Android, MSRV
+  1.97, `cargo check` Android : dex non vides.
+- PR : à venir.
+- Découvert : rien de nouveau.
+- Prochain passage : B-064d (méthodes asynchrones dans le pont), ou B-013b3 (`next/image`).
+
 ## 2026-12-21 (2) — Méthodes du pont choisies dans `naflow.toml` (B-064c)
 - Élément : B-064c (priorités n° 1 et n° 5), proposé depuis plusieurs passages.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

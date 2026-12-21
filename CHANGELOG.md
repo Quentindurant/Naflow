@@ -296,6 +296,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Une erreur dans les classes Java des coques Android fait échouer la compilation**
+  (B-047). Quand `javac` ou `d8` sont installés mais échouent, `naflow-web-android` et
+  `naflow-android` s'arrêtaient avec un dex vide, sans le dire : l'APK partait sans pont ni
+  fonctions Java. La compilation échoue maintenant avec le message de l'outil. Sans SDK
+  Android, le comportement ne change pas (dex vide et raison affichée).
 - iOS : la surface de rendu était d'abord dimensionnée à la zone sûre (`inner_size`), puis
   à la fenêtre entière au premier redimensionnement. Elle prend maintenant tout de suite
   toute la fenêtre (`outer_size`, comme les évènements `Resized` d'iOS).
