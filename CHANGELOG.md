@@ -310,6 +310,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   d'appareil.
 
 ### Sécurité
+- **`naflow analyser` et `naflow init` ne lisent rien hors du dépôt analysé** (B-066).
+  Un `tsconfig.json` malveillant (alias `paths`, `extends`), un import en `../` ou un lien
+  symbolique ne peuvent plus faire lire de fichier hors de la racine (celle du monorepo,
+  sinon le projet ; chemins canonicalisés). La route est alors classée connectée par
+  prudence. La recherche du monorepo s'arrête au dépôt git, les dossiers de routes en lien
+  symbolique ne sont pas parcourus, et les tailles lues sont plafonnées (2 Mio par source,
+  256 Kio par configuration). Signalé par une relecture de la PR #51.
 - WebView de la coque : pas d'accès aux fichiers ni aux content providers, pas de contenu
   mixte ; une erreur dans la décision de navigation la **refuse**. Seule exception à
   `forbid(unsafe_code)` : deux blocs `unsafe` JNI justifiés dans `naflow-web-android`.

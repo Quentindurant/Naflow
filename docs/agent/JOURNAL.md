@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-21 — Analyse d'un dépôt non fiable bornée (B-066)
+- Élément : B-066, ajouté au backlog sur signalement de la session parente après la PR #51 ;
+  pris en premier (priorité n° 5 : `naflow init` analyse un dépôt tiers).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `Resolver` a une racine canonique : le monorepo, sinon le projet. Tout import est
+    canonicalisé, et hors racine il donne `Resolved::Outside` (non lu, cause
+    `OutsideProject`, route connectée).
+  - `extends` hors racine est ignoré. La recherche du monorepo ne dépasse pas le dépôt
+    git, et un paquet dont le dossier sort est ignoré.
+  - Un fichier de route en lien vers l'extérieur n'est pas lu. Les dossiers de routes en
+    lien symbolique ne sont pas parcourus (risque de boucle aussi) ; une note le signale.
+  - Lectures plafonnées : 2 Mio par source, 256 Kio par configuration.
+- Vérifié : 3 tests, dont une contre-épreuve (vérifications retirées → 2 échecs). Les
+  12 tests précédents de l'analyseur et ceux de la CLI passent.
+- PR : #52.
+- Prochain passage : B-064c (liste blanche dans `naflow.toml`), B-047 (`d8` en silence),
+  ou B-013b3 (`next/image`).
+
 ## 2026-12-20 (4) — `naflow analyser` suit alias et monorepo (B-013b2)
 - Élément : B-013b2, suite de B-013b (B-013b3 `next/image` reste).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

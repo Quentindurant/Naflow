@@ -66,6 +66,9 @@ pub enum Cause {
     GetInitialProps,
     /// Fichier que le parseur n'a pas pu lire : la route est classée connectée par prudence.
     Unreadable(String),
+    /// Import vers un fichier hors du projet (ou du monorepo) : non lu, la route est classée
+    /// connectée par prudence.
+    OutsideProject(String),
 }
 
 /// Une raison, avec l'endroit où elle a été trouvée (chemin relatif au projet, ligne ≥ 1).
@@ -130,6 +133,9 @@ const EXTENSIONS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 /// Analyse le projet Next.js du dossier `project` (celui qui contient `app/` ou `pages/`,
 /// éventuellement sous `src/`). Les deux routeurs peuvent coexister.
 pub fn analyze(project: &Path) -> Result<Report, Error> {
+    // Chemin canonique : la racine de lecture est comparée à des chemins canoniques.
+    let canonical = std::fs::canonicalize(project).map_err(|e| Error::Io(project.to_path_buf(), e))?;
+    let project = canonical.as_path();
     let find = |names: [&str; 2]| names.into_iter().map(PathBuf::from).find(|p| project.join(p).is_dir());
     let app_rel = find(["app", "src/app"]);
     let pages_rel = find(["pages", "src/pages"]);
@@ -145,7 +151,7 @@ pub fn analyze(project: &Path) -> Result<Report, Error> {
     if let Some(pages) = &pages_rel {
         let dir = project.join(pages);
         let app = find_with_extension(&dir, "_app");
-        walk_pages(&mut analyzer, &dir, &[], app.as_deref(), &mut routes)?;
+        walk_pages(&mut analyzer, &dir, &[], app.as_deref(), &mut routes, &mut notes)?;
     }
     routes.sort_by(|a, b| a.path.cmp(&b.path));
 
@@ -172,6 +178,7 @@ fn walk_pages(
     parts: &[String],
     app: Option<&Path>,
     routes: &mut Vec<Route>,
+    notes: &mut Vec<String>,
 ) -> Result<(), Error> {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
         .map_err(|e| Error::Io(dir.to_path_buf(), e))?
@@ -180,10 +187,15 @@ fn walk_pages(
     entries.sort();
     for path in entries {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        if std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) && path.is_dir() {
+            // Dossier en lien symbolique : peut sortir du dépôt ou boucler, non suivi.
+            notes.push(format!("{} : lien symbolique, non suivi", relative(analyzer.project, &path).display()));
+            continue;
+        }
         if path.is_dir() {
             let mut next = parts.to_vec();
             next.push(name);
-            walk_pages(analyzer, &path, &next, app, routes)?;
+            walk_pages(analyzer, &path, &next, app, routes, notes)?;
             continue;
         }
         let Some((stem, ext)) = name.rsplit_once('.') else { continue };
@@ -260,6 +272,14 @@ fn walk_app(
         .filter(|p| p.is_dir())
         .collect();
     children.sort();
+    // Un dossier en lien symbolique peut sortir du dépôt ou boucler : il n'est pas suivi.
+    children.retain(|child| {
+        let link = std::fs::symlink_metadata(child).is_ok_and(|m| m.file_type().is_symlink());
+        if link {
+            notes.push(format!("{} : lien symbolique, non suivi", relative(analyzer.project, child).display()));
+        }
+        !link
+    });
     for child in children {
         let name = child.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
         match segment_kind(&name) {
@@ -309,6 +329,8 @@ struct ModuleInfo {
     search_params: Option<u32>,
     /// Imports locaux résolus (fichier, ligne de l'import).
     local_imports: Vec<(PathBuf, u32)>,
+    /// Imports vers des fichiers hors de la racine (texte de l'import, ligne) : non lus.
+    outside_imports: Vec<(String, u32)>,
     /// Configuration du segment (`export const dynamic`, `revalidate`…).
     dynamic: Option<(String, u32)>,
     revalidate: Option<(String, u32)>,
@@ -340,7 +362,12 @@ struct Analyzer<'p> {
 impl Analyzer<'_> {
     fn module(&mut self, path: &Path) -> &ModuleInfo {
         if !self.modules.contains_key(path) {
-            let info = analyze_module(&self.resolver, path);
+            let info = if self.resolver.contains(path) {
+                analyze_module(&self.resolver, path)
+            } else {
+                // Fichier de route qui est un lien vers l'extérieur : jamais lu.
+                ModuleInfo { parse_error: Some("hors du projet, non lu".into()), ..Default::default() }
+            };
             self.modules.insert(path.to_path_buf(), info);
         }
         &self.modules[path]
@@ -403,6 +430,9 @@ impl Analyzer<'_> {
             }
             for line in &info.inline_actions {
                 reasons.push(Reason { cause: Cause::ServerAction, file: rel(&file), line: *line });
+            }
+            for (spec, line) in &info.outside_imports {
+                reasons.push(Reason { cause: Cause::OutsideProject(spec.clone()), file: rel(&file), line: *line });
             }
             if !info.use_client && !force_static {
                 for (name, line) in &info.request_calls {
@@ -468,9 +498,16 @@ impl Analyzer<'_> {
 }
 
 fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
-    let source = match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) => return ModuleInfo { parse_error: Some(e.to_string()), ..Default::default() },
+    let source = match resolve::read_capped(path, resolve::MAX_SOURCE) {
+        Some(s) => s,
+        None => {
+            let error = match std::fs::metadata(path) {
+                Ok(m) if m.len() > resolve::MAX_SOURCE => format!("plus de {} Mio", resolve::MAX_SOURCE >> 20),
+                Ok(_) => "lecture impossible".to_string(),
+                Err(e) => e.to_string(),
+            };
+            return ModuleInfo { parse_error: Some(error), ..Default::default() };
+        }
     };
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
     let allocator = Allocator::default();
@@ -486,11 +523,13 @@ fn analyze_module(resolver: &Resolver, path: &Path) -> ModuleInfo {
     collector.read_program(&parsed.program);
     collector.visit_program(&parsed.program);
     let mut info = collector.info;
-    info.local_imports = collector
-        .imports
-        .into_iter()
-        .filter_map(|(spec, line)| resolver.resolve(path, &spec).map(|p| (p, line)))
-        .collect();
+    for (spec, line) in collector.imports {
+        match resolver.resolve(path, &spec) {
+            resolve::Resolved::Inside(file) => info.local_imports.push((file, line)),
+            resolve::Resolved::Outside => info.outside_imports.push((spec, line)),
+            resolve::Resolved::NotFound => {}
+        }
+    }
     info
 }
 
@@ -724,6 +763,9 @@ impl fmt::Display for Cause {
             Cause::GetInitialProps => write!(f, "`getInitialProps` : rendue par le serveur"),
             Cause::ApiRoute => write!(f, "route API"),
             Cause::Unreadable(e) => write!(f, "fichier illisible ({e}), classé connecté par prudence"),
+            Cause::OutsideProject(spec) => {
+                write!(f, "import « {spec} » hors du projet, non lu : classé connecté par prudence")
+            }
         }
     }
 }

@@ -364,3 +364,115 @@ fn jsonc_lu_comme_typescript() {
     assert_eq!(json["a"], "http://x/*pas un commentaire*/");
     assert_eq!(json["b"], serde_json::json!([1, 2]));
 }
+
+/// Un dépôt non fiable dans `<temp>/<nom>/depot` (avec `.git`), et à côté, hors du dépôt,
+/// un dossier `dehors` : rien de `dehors` ne doit être lu.
+#[cfg(unix)]
+fn depot_et_dehors(nom: &str, fichiers: &[(&str, &str)]) -> (PathBuf, PathBuf) {
+    let base =
+        projet(nom, &[("dehors/secret.ts", "import { cookies } from 'next/headers';\nexport const s = cookies();\n")]);
+    let depot = base.join("depot");
+    std::fs::create_dir_all(depot.join(".git")).unwrap();
+    for (chemin, contenu) in fichiers {
+        let chemin = depot.join(chemin);
+        std::fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+        std::fs::write(chemin, contenu).unwrap();
+    }
+    (base, depot)
+}
+
+#[test]
+#[cfg(unix)]
+fn depot_non_fiable_rien_n_est_lu_hors_de_la_racine() {
+    let (base, depot) = depot_et_dehors(
+        "hors-racine",
+        &[
+            // Alias de tsconfig vers l'extérieur du dépôt.
+            ("tsconfig.json", r#"{"compilerOptions": {"paths": {"@x/*": ["../dehors/*"], "@/*": ["./*"]}}}"#),
+            ("app/alias/page.tsx", "import { s } from '@x/secret';\nexport default function P() { return null; }\n"),
+            // Import relatif qui remonte au-dessus du dépôt.
+            (
+                "app/relatif/page.tsx",
+                "import { s } from '../../../dehors/secret';\nexport default function P() { return null; }\n",
+            ),
+            // Lien symbolique (créé plus bas) vers l'extérieur, importé normalement.
+            ("app/lien/page.tsx", "import { s } from '@/lib/lien';\nexport default function P() { return null; }\n"),
+            ("app/sain/page.tsx", PAGE),
+        ],
+    );
+    std::fs::create_dir_all(depot.join("lib")).unwrap();
+    std::os::unix::fs::symlink(base.join("dehors/secret.ts"), depot.join("lib/lien.ts")).unwrap();
+    // Dossier de routes en lien vers l'extérieur : ni parcouru, ni lu.
+    std::fs::create_dir_all(base.join("dehors/routes")).unwrap();
+    std::fs::write(base.join("dehors/routes/page.tsx"), PAGE).unwrap();
+    std::os::unix::fs::symlink(base.join("dehors/routes"), depot.join("app/piege")).unwrap();
+
+    let report = analyze(&depot).unwrap();
+    assert_eq!(
+        verdicts(&report),
+        [
+            ("/alias", Verdict::Connectee),
+            ("/lien", Verdict::Connectee),
+            ("/relatif", Verdict::Connectee),
+            ("/sain", Verdict::Embarquee),
+        ],
+        "/piege absent"
+    );
+    for (route, import) in [("/alias", "@x/secret"), ("/relatif", "../../../dehors/secret"), ("/lien", "@/lib/lien")] {
+        // Classée connectée par prudence, sans avoir lu le fichier (pas de `cookies()` trouvé).
+        assert_eq!(causes(&report, route), [Cause::OutsideProject(import.into())], "{route}");
+    }
+    assert!(
+        report.notes.iter().any(|n| n.contains("app/piege") && n.contains("lien symbolique")),
+        "{:?}",
+        report.notes
+    );
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn configuration_hors_du_depot_ignoree() {
+    let (base, depot) = depot_et_dehors(
+        "config-hors",
+        &[
+            // `extends` vers l'extérieur : ignoré, la convention `@/` s'applique.
+            ("apps/web/tsconfig.json", r#"{"extends": "../../../dehors/base.json"}"#),
+            ("apps/web/app/page.tsx", "import { Pied } from '@/composants/pied';\nimport { s } from '@acme/secret';\nexport default function P() { return <Pied />; }\n"),
+            ("apps/web/composants/pied.tsx", "export function Pied() { return null; }\n"),
+        ],
+    );
+    std::fs::write(base.join("dehors/base.json"), r#"{"compilerOptions": {"paths": {"@/*": ["../dehors/*"]}}}"#)
+        .unwrap();
+    // Un monorepo AU-DESSUS du dépôt git : jamais pris comme racine.
+    std::fs::write(base.join("package.json"), r#"{"workspaces": ["dehors"]}"#).unwrap();
+    std::fs::write(base.join("dehors/package.json"), r#"{"name": "@acme/secret", "main": "secret.ts"}"#).unwrap();
+
+    let report = analyze(&depot.join("apps/web")).unwrap();
+    assert_eq!(verdicts(&report), [("/", Verdict::Embarquee)], "{:?}", report.route("/"));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn fichiers_trop_gros_non_lus() {
+    let gros = format!("export const x = \"{}\";\n", "a".repeat(2 * 1024 * 1024 + 1));
+    let tsconfig = format!(
+        "{{\"compilerOptions\": {{\"paths\": {{\"~/*\": [\"./*\"]}}}}, \"x\": \"{}\"}}",
+        "a".repeat(300 * 1024)
+    );
+    let dir = projet(
+        "trop-gros",
+        &[
+            ("app/page.tsx", "import { x } from './gros';\nexport default function P() { return null; }\n"),
+            ("app/gros.ts", &gros),
+            // tsconfig.json de plus de 256 Kio : ignoré (convention `@/`).
+            ("tsconfig.json", &tsconfig),
+            ("app/alias/page.tsx", "import { y } from '~/lib/y';\nexport default function P() { return null; }\n"),
+            ("lib/y.ts", "import { cookies } from 'next/headers';\nexport const y = cookies();\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    assert_eq!(causes(&report, "/"), [Cause::Unreadable("plus de 2 Mio".into())]);
+    assert_eq!(report.route("/alias").unwrap().verdict, Verdict::Embarquee, "alias de ~ non lu");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

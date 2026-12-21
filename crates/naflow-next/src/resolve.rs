@@ -3,6 +3,11 @@
 //! paquets d'un monorepo (espaces de travail npm ou Yarn).
 //!
 //! Sans `paths` déclarés, l'alias `@/` de `create-next-app` est supposé (racine, puis `src/`).
+//!
+//! Le dépôt analysé n'est pas forcément de confiance (`naflow init` sur un dépôt tiers) :
+//! rien n'est lu hors de sa **racine** (celle du monorepo, sinon le projet), chemins
+//! canonicalisés, donc liens symboliques sortants compris. La recherche du monorepo s'arrête
+//! au dépôt git. Les fichiers lus ont une taille plafonnée ([`MAX_SOURCE`], [`MAX_CONFIG`]).
 
 use std::path::{Component, Path, PathBuf};
 
@@ -20,21 +25,45 @@ struct Alias {
     targets: Vec<String>,
 }
 
+/// Taille maximale d'un fichier source lu (2 Mio).
+pub(crate) const MAX_SOURCE: u64 = 2 * 1024 * 1024;
+/// Taille maximale d'un `tsconfig.json` ou `package.json` lu (256 Kio).
+pub(crate) const MAX_CONFIG: u64 = 256 * 1024;
+
+/// Ce qu'un import désigne.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Resolved {
+    /// Un fichier sous la racine (chemin canonique).
+    Inside(PathBuf),
+    /// Un fichier hors de la racine : il n'est pas lu.
+    Outside,
+    /// Rien dans le projet (paquet npm, module de Next.js…).
+    NotFound,
+}
+
 /// Résout les imports d'un projet.
 #[derive(Debug, Clone)]
 pub(crate) struct Resolver {
+    /// Racine canonique : rien n'est lu en dehors.
+    root: PathBuf,
     aliases: Vec<Alias>,
     /// Paquets du monorepo : nom (`@acme/ui`) et dossier.
     packages: Vec<(String, PathBuf)>,
 }
 
 impl Resolver {
+    /// Résolveur du projet `project` (chemin canonique).
     pub(crate) fn new(project: &Path) -> Self {
+        let git = project.ancestors().find(|d| d.join(".git").exists()).map(Path::to_path_buf);
+        let (root, packages) = match workspace_packages(project, git.as_deref()) {
+            Some((root, packages)) => (root, packages),
+            None => (project.to_path_buf(), Vec::new()),
+        };
         let aliases = ["tsconfig.json", "jsconfig.json"]
             .iter()
             .map(|name| project.join(name))
             .find(|p| p.is_file())
-            .and_then(|config| aliases_from(&config, 0))
+            .and_then(|config| aliases_from(&config, 0, &root))
             .unwrap_or_else(|| {
                 // Convention de create-next-app : `@/x` à la racine du projet ou dans `src/`.
                 vec![Alias {
@@ -44,11 +73,26 @@ impl Resolver {
                     targets: vec![format!("{}/*", project.display()), format!("{}/*", project.join("src").display())],
                 }]
             });
-        Resolver { aliases, packages: workspace_packages(project) }
+        Resolver { root, aliases, packages }
     }
 
-    /// Le fichier du projet (ou du monorepo) importé par `spec` depuis `from`, s'il y en a un.
-    pub(crate) fn resolve(&self, from: &Path, spec: &str) -> Option<PathBuf> {
+    /// `true` si `path` (canonicalisé) est sous la racine.
+    pub(crate) fn contains(&self, path: &Path) -> bool {
+        std::fs::canonicalize(path).is_ok_and(|p| p.starts_with(&self.root))
+    }
+
+    /// Ce que désigne l'import `spec` du fichier `from`.
+    pub(crate) fn resolve(&self, from: &Path, spec: &str) -> Resolved {
+        match self.candidate(from, spec) {
+            None => Resolved::NotFound,
+            Some(file) => match std::fs::canonicalize(&file) {
+                Ok(real) if real.starts_with(&self.root) => Resolved::Inside(real),
+                _ => Resolved::Outside,
+            },
+        }
+    }
+
+    fn candidate(&self, from: &Path, spec: &str) -> Option<PathBuf> {
         if spec == "." || spec.starts_with("./") || spec.starts_with("../") {
             return file_for(&from.parent()?.join(spec));
         }
@@ -93,11 +137,12 @@ fn file_for(base: &Path) -> Option<PathBuf> {
 }
 
 /// Les alias d'un fichier de configuration TypeScript (`extends` suivi, 5 niveaux au plus).
-fn aliases_from(config: &Path, depth: usize) -> Option<Vec<Alias>> {
-    if depth > 5 {
+fn aliases_from(config: &Path, depth: usize, root: &Path) -> Option<Vec<Alias>> {
+    // Pas plus de 5 `extends`, jamais hors de la racine.
+    if depth > 5 || !std::fs::canonicalize(config).is_ok_and(|c| c.starts_with(root)) {
         return None;
     }
-    let text = std::fs::read_to_string(config).ok()?;
+    let text = read_capped(config, MAX_CONFIG)?;
     let json: serde_json::Value = serde_json::from_str(&strip_jsonc(&text)).ok()?;
     let dir = config.parent()?;
     let options = json.get("compilerOptions");
@@ -134,7 +179,7 @@ fn aliases_from(config: &Path, depth: usize) -> Option<Vec<Alias>> {
     // `./tsconfig.base` désigne `./tsconfig.base.json` : `.json` est ajouté si besoin.
     let path = dir.join(parent);
     let path = if path.is_file() { path } else { PathBuf::from(format!("{}.json", path.display())) };
-    aliases_from(&path, depth + 1)
+    aliases_from(&path, depth + 1, root)
 }
 
 /// JSON avec commentaires (`//`, `/* */`) et virgules finales, comme `tsconfig.json`.
@@ -211,12 +256,16 @@ pub(crate) fn strip_jsonc(text: &str) -> String {
     cleaned
 }
 
-/// Les paquets des espaces de travail du monorepo qui contient `project` (le premier
-/// `package.json` avec `workspaces`, en remontant de 6 dossiers au plus).
-fn workspace_packages(project: &Path) -> Vec<(String, PathBuf)> {
+/// La racine du monorepo qui contient `project` et ses paquets : le premier `package.json`
+/// avec `workspaces`, en remontant de 6 dossiers au plus, sans dépasser le dépôt git `git`.
+/// Un paquet dont le dossier (canonicalisé) sort de la racine est ignoré.
+fn workspace_packages(project: &Path, git: Option<&Path>) -> Option<(PathBuf, Vec<(String, PathBuf)>)> {
     let mut dir = Some(project);
     for _ in 0..6 {
         let Some(current) = dir else { break };
+        if git.is_some_and(|g| !current.starts_with(g)) {
+            break;
+        }
         let manifest = current.join("package.json");
         if let Some(json) = read_json(&manifest) {
             let patterns: Vec<String> = json
@@ -230,6 +279,10 @@ fn workspace_packages(project: &Path) -> Vec<(String, PathBuf)> {
                 let mut packages = Vec::new();
                 for pattern in patterns {
                     for package_dir in expand(current, &pattern) {
+                        let Ok(package_dir) = std::fs::canonicalize(&package_dir) else { continue };
+                        if !package_dir.starts_with(current) {
+                            continue;
+                        }
                         let name = read_json(&package_dir.join("package.json"))
                             .and_then(|p| p.get("name").and_then(|n| n.as_str()).map(str::to_string));
                         if let Some(name) = name {
@@ -239,16 +292,25 @@ fn workspace_packages(project: &Path) -> Vec<(String, PathBuf)> {
                 }
                 // Le nom le plus long d'abord (`@acme/ui-kit` avant `@acme/ui`).
                 packages.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
-                return packages;
+                return Some((current.to_path_buf(), packages));
             }
         }
         dir = current.parent();
     }
-    Vec::new()
+    None
 }
 
 fn read_json(path: &Path) -> Option<serde_json::Value> {
-    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+    serde_json::from_str(&read_capped(path, MAX_CONFIG)?).ok()
+}
+
+/// Le contenu de `path` s'il fait au plus `max` octets.
+pub(crate) fn read_capped(path: &Path, max: u64) -> Option<String> {
+    let size = std::fs::metadata(path).ok()?.len();
+    if size > max {
+        return None;
+    }
+    std::fs::read_to_string(path).ok()
 }
 
 /// `packages/ui` → ce dossier ; `packages/*` → ses sous-dossiers. Les motifs sortant du

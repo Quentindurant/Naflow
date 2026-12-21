@@ -35,6 +35,14 @@ rétroportage sur les anciennes séries.
   - WebView Android (`naflow-web-android`) : accès aux fichiers et aux content providers
     coupé, contenu mixte http/https interdit, chaque navigation décidée en Rust ; si la
     décision échoue ou panique, la navigation est **refusée** (code 0 = refus).
+- **Analyse d'un dépôt tiers** (`naflow analyser`, `naflow init`, B-066) :
+  - rien n'est lu hors de la racine du dépôt (celle du monorepo, sinon le projet). Les
+    chemins sont canonicalisés, liens symboliques sortants compris ;
+  - un import vers l'extérieur n'est pas lu, et sa route est classée connectée par prudence ;
+  - la recherche du monorepo s'arrête au dépôt git ;
+  - les dossiers de routes en lien symbolique ne sont pas parcourus ;
+  - les fichiers lus ont une taille plafonnée : 2 Mio par source, 256 Kio par
+    `tsconfig.json`/`package.json`.
 - **Pont `window.naflow`** (`naflow-web-bridge`, B-064). Il passe par un port de messages
   donné à la seule page du cadre principal, réservé à son origine (`postWebMessage`). Il
   n'y a pas d'interface Java visible de tous les cadres (`addJavascriptInterface`), donc un
