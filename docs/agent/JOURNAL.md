@@ -28,7 +28,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
     éviter une dépendance circulaire, la liste est recopiée plutôt que partagée.
 - Vérifié : tests de configuration, de la coque, des listes, de la CLI ; clippy Android des
   exemples. Pas d'essai sur émulateur d'une liste choisie ni du pont coupé.
-- PR : #53.
+- Résultat : 14 jobs verts du premier coup.
+- PR : #53, fusionnée.
 - Prochain passage : B-047 (`d8` en silence), B-013b3 (`next/image`), ou B-064d.
 
 ## 2026-12-21 — Analyse d'un dépôt non fiable bornée (B-066)
