@@ -12,3 +12,7 @@ naflow-web.workspace = true
 naflow-modules = { workspace = true, features = ["json"] }
 serde_json = "1"
 url = "2.5"
+
+[dev-dependencies]
+# Vérifie que la liste des méthodes acceptées par naflow.toml est celle du pont.
+naflow-config.workspace = true

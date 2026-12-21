@@ -445,3 +445,27 @@ fn pas_de_couleur_de_lancement_sans_ecran_de_lancement() {
     let c = AppConfig::from_toml("[app]\nnom = \"A\"\nidentifiant = \"fr.exemple.a\"\nversion = \"1.0.0\"\n").unwrap();
     assert!(c.launch_background().is_none());
 }
+
+#[test]
+fn methodes_du_pont_window_naflow() {
+    let web = |extra: &str| app(&format!("[modules]\nhaptics = true\n\n[web]\nurl = \"https://monsite.fr/\"\n{extra}"));
+    // Sans la clé : liste par défaut du pont (None) ; vide : pont coupé.
+    assert_eq!(AppConfig::from_toml(&web("")).unwrap().web_bridge_methods(), None);
+    assert_eq!(AppConfig::from_toml(&web("pont = []\n")).unwrap().web_bridge_methods(), Some(&[][..]));
+    let c = AppConfig::from_toml(&web("pont = [\"clipboard.getString\", \"haptics.impact\"]\n")).unwrap();
+    assert_eq!(c.web_bridge_methods().unwrap(), ["clipboard.getString", "haptics.impact"]);
+    // Alias anglais.
+    assert!(AppConfig::from_toml(&web("bridge = [\"device.info\"]\n")).unwrap().web_bridge_methods().is_some());
+    // Refus : inconnue, asynchrone, doublon, vibration sans le module.
+    for (pont, attendu) in [
+        ("[\"fichiers.lire\"]", "inconnue"),
+        ("[\"permissions.request\"]", "inconnue"),
+        ("[\"device.info\", \"device.info\"]", "en double"),
+    ] {
+        let e = erreurs(&web(&format!("pont = {pont}\n")));
+        assert!(e.concerns("web.pont") && e.to_string().contains(attendu), "{pont} : {e}");
+    }
+    let sans_module = app("[web]\nurl = \"https://monsite.fr/\"\npont = [\"haptics.selection\"]\n");
+    let e = erreurs(&sans_module);
+    assert!(e.concerns("web.pont") && e.to_string().contains("haptics = true"), "{e}");
+}

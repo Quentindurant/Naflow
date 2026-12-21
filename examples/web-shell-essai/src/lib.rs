@@ -30,6 +30,7 @@ fn android_main(app: naflow_web_android::AndroidApp) {
         android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("naflow"),
     );
     let options = naflow_web_android::ShellOptions { background_argb: launch_background() };
+    naflow_web_android::set_bridge_methods(config().web_bridge_methods());
     naflow_web_android::run_with(app, web_shell(), options);
 }
 

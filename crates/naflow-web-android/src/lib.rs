@@ -34,7 +34,7 @@ use naflow_web::Navigation;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "android")]
-pub use android::{run, run_with, start, start_with, StartError};
+pub use android::{run, run_with, set_bridge_methods, start, start_with, StartError};
 /// Réexporté pour écrire `android_main` sans dépendre directement d'`android-activity`.
 #[cfg(target_os = "android")]
 pub use android_activity::AndroidApp;
@@ -73,6 +73,21 @@ impl ShellOptions {
             Some(argb) => (i32::from_ne_bytes(argb.to_ne_bytes()), true),
             None => (0, false),
         }
+    }
+}
+
+/// Le pont `window.naflow` de `shell` pour les méthodes `methods` (`[web] pont` de
+/// `naflow.toml`, voir `AppConfig::web_bridge_methods`) : `None` = liste par défaut ;
+/// liste vide = pont coupé (`Ok(None)` : aucun script injecté).
+pub fn bridge_for(
+    shell: naflow_web::WebShell,
+    methods: Option<&[String]>,
+) -> Result<Option<naflow_web_bridge::Bridge>, String> {
+    let bridge = naflow_web_bridge::Bridge::new(shell);
+    match methods {
+        None => Ok(Some(bridge)),
+        Some([]) => Ok(None),
+        Some(list) => bridge.with_methods(list).map(Some),
     }
 }
 
@@ -156,6 +171,19 @@ mod tests {
         assert!(!JAVA_SOURCE.contains("ValueCallback<"), "type brut obligatoire");
         // Pas d'interface Java exposée à tous les cadres de la page.
         assert!(!JAVA_SOURCE.contains("addJavascriptInterface"));
+    }
+
+    #[test]
+    fn methodes_du_pont_choisies_dans_naflow_toml() {
+        let shell = || WebShell::new("https://monsite.fr/").unwrap();
+        // Sans liste : méthodes par défaut ; liste vide : pont coupé.
+        let defaut = bridge_for(shell(), None).unwrap().unwrap();
+        assert_eq!(defaut.methods().len(), naflow_web_bridge::DEFAULT_METHODS.len());
+        assert!(bridge_for(shell(), Some(&[])).unwrap().is_none());
+        let choix = vec!["clipboard.getString".to_string(), "device.info".to_string()];
+        let pont = bridge_for(shell(), Some(&choix)).unwrap().unwrap();
+        assert_eq!(pont.methods(), choix.as_slice());
+        assert!(bridge_for(shell(), Some(&["fichiers.lire".to_string()])).unwrap_err().contains("inconnue"));
     }
 
     #[test]

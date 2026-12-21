@@ -425,6 +425,8 @@ fn android_main(app: naflow_web_android::AndroidApp) {{
         android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("naflow"),
     );
     let options = naflow_web_android::ShellOptions {{ background_argb: launch_background() }};
+    // Méthodes du pont window.naflow ouvertes au site : `[web] pont` de naflow.toml.
+    naflow_web_android::set_bridge_methods(config().web_bridge_methods());
     naflow_web_android::run_with(app, web_shell(), options);
 }}
 
@@ -816,6 +818,7 @@ mod tests {
 
         let lib = file(&files, "src/lib.rs");
         assert!(lib.contains("naflow_web_android::run_with(app, web_shell(), options);"));
+        assert!(lib.contains("naflow_web_android::set_bridge_methods(config().web_bridge_methods());"));
         assert!(lib.contains(r#"assert_eq!(coque.start_url().as_str(), "https://monsite.fr/app/");"#));
         assert!(file(&files, "README.md").contains("https://monsite.fr/app/"));
     }

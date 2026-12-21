@@ -135,3 +135,8 @@ fn script_et_message_du_port_coherents() {
     assert!(SCRIPT.contains(&format!("event.data !== \"{PORT_MESSAGE}\"")));
     assert!(SCRIPT.contains("event.source !== null"), "seul un port venu de l'app est accepté");
 }
+
+#[test]
+fn naflow_toml_accepte_exactement_les_methodes_du_pont() {
+    assert_eq!(naflow_config::BRIDGE_METHODS, naflow_modules::json::METHODS);
+}
