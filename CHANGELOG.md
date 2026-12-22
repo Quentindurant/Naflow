@@ -328,6 +328,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- CI, comparaison des performances : la copie de travail pouvait réutiliser des crates
+  compilés depuis la révision de référence (même dossier `target`, sources de la référence
+  plus récentes). La comparaison mesurait alors en partie la référence des deux côtés. Les
+  sources sont maintenant remises à jour avant le build de la copie de travail.
 - `naflow analyser` lit le JSX des fichiers `.js` et `.mjs`, comme Next.js. Avant, une page
   `page.js` avec du JSX était classée « fichier illisible », donc connectée.
 - **Une erreur dans les classes Java des coques Android fait échouer la compilation**
