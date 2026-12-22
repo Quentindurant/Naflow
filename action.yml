@@ -27,6 +27,10 @@ inputs:
   keystore-password:
     description: Mot de passe de la clé de publication (secret)
     required: false
+  next:
+    description: "Dossier d'une app Next.js du dépôt (ex. apps/web) : son rapport `naflow analyser` (routes embarquables ou connectées) va dans le résumé du job"
+    required: false
+    default: ""
 
 outputs:
   apk:
@@ -35,6 +39,9 @@ outputs:
   signature:
     description: "« publication » ou « développement » (à ne pas publier sur un store)"
     value: ${{ steps.build.outputs.signature }}
+  next-report:
+    description: "Avec `next` : chemin du rapport JSON de `naflow analyser` (format : docs/guide/next.md)"
+    value: ${{ steps.next.outputs.report }}
 
 runs:
   using: composite
@@ -52,6 +59,19 @@ runs:
         cargo install cargo-apk --version 0.10.0 --locked
         # --force : toujours la CLI de cette version de Naflow, jamais une copie en cache.
         cargo install --path "$NAFLOW_SRC/crates/naflow-cli" --locked --force
+
+    - name: Rapport Next.js (naflow analyser)
+      id: next
+      if: inputs.next != ''
+      shell: bash
+      env:
+        NEXT_APP: ${{ inputs.next }}
+      run: |
+        set -euo pipefail
+        report="$RUNNER_TEMP/naflow-next.json"
+        naflow analyser "$NEXT_APP" --json > "$report"
+        naflow analyser "$NEXT_APP" --markdown >> "$GITHUB_STEP_SUMMARY"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
 
     - name: Environnement (naflow doctor --corriger)
       shell: bash

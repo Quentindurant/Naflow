@@ -95,6 +95,19 @@ cette vérification. Un import qui sort de la racine n'est pas lu, et sa route e
 connectée par prudence. Les fichiers de plus de 2 Mio (sources) ou 256 Kio
 (`tsconfig.json`, `package.json`) ne sont pas lus.
 
+## Dans la CI : résumé du job et rapport JSON
+
+`naflow analyser --markdown` écrit un tableau des routes pour le résumé d'un job GitHub
+Actions. L'[action Naflow](../deploiement/github-actions.md) le fait avec l'entrée `next`
+(que `naflow init` remplit) :
+
+```yaml
+      - uses: Quentindurant/Naflow@main
+        with:
+          project: mobile
+          next: apps/web
+```
+
 ## Rapport JSON (`--json`)
 
 ```bash

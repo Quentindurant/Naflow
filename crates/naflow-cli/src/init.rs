@@ -85,10 +85,20 @@ fn expand(root: &Path, pattern: &str) -> Vec<PathBuf> {
 }
 
 /// Le workflow de la racine du dépôt : celui de `naflow new`, pour le dossier `mobile/`.
-pub fn workflow() -> String {
+/// Avec l'app Next.js `next` (relative au dépôt), l'action ajoute aussi le rapport de
+/// `naflow analyser` au résumé du job.
+pub fn workflow(next: Option<&Path>) -> String {
+    let next = match next {
+        Some(dir) if dir.as_os_str().is_empty() => "\n          next: .".to_string(),
+        Some(dir) => {
+            let parts: Vec<_> = dir.components().map(|c| c.as_os_str().to_string_lossy()).collect();
+            format!("\n          next: {}", parts.join("/"))
+        }
+        None => String::new(),
+    };
     ANDROID_WORKFLOW.replacen(
         "        with:\n          keystore-base64:",
-        &format!("        with:\n          project: {MOBILE_DIR}\n          keystore-base64:"),
+        &format!("        with:\n          project: {MOBILE_DIR}{next}\n          keystore-base64:"),
         1,
     )
 }
@@ -102,7 +112,7 @@ pub enum Workflow {
 }
 
 /// Écrit le workflow à la racine du dépôt, sans jamais écraser un fichier existant.
-pub fn write_workflow(root: &Path) -> Result<Workflow, CliError> {
+pub fn write_workflow(root: &Path, next: Option<&Path>) -> Result<Workflow, CliError> {
     let path = root.join(WORKFLOW_PATH);
     if path.exists() {
         return Ok(Workflow::Kept(PathBuf::from(WORKFLOW_PATH)));
@@ -110,7 +120,7 @@ pub fn write_workflow(root: &Path) -> Result<Workflow, CliError> {
     let parent = path.parent().expect("chemin du workflow avec un dossier");
     std::fs::create_dir_all(parent)
         .map_err(|e| CliError::new(format!("création de {} impossible : {e}", parent.display())))?;
-    std::fs::write(&path, workflow())
+    std::fs::write(&path, workflow(next))
         .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     Ok(Workflow::Written(PathBuf::from(WORKFLOW_PATH)))
 }
@@ -176,13 +186,18 @@ mod tests {
 
     #[test]
     fn workflow_pour_le_dossier_mobile_jamais_ecrase() {
-        let w = workflow();
+        let w = workflow(None);
         assert!(w.contains("          project: mobile\n          keystore-base64:"), "{w}");
         assert!(w.contains("persist-credentials: false") && w.contains("contents: read"));
+        assert!(!w.contains("next:"), "{w}");
+        // App Next.js : son rapport va dans le résumé du job.
+        let w = workflow(Some(Path::new("apps/web")));
+        assert!(w.contains("          project: mobile\n          next: apps/web\n          keystore-base64:"), "{w}");
+        assert!(workflow(Some(Path::new(""))).contains("          next: .\n"));
         let dir = depot("workflow", &[]);
-        assert_eq!(write_workflow(&dir).unwrap(), Workflow::Written(PathBuf::from(WORKFLOW_PATH)));
+        assert_eq!(write_workflow(&dir, None).unwrap(), Workflow::Written(PathBuf::from(WORKFLOW_PATH)));
         std::fs::write(dir.join(WORKFLOW_PATH), "# à moi").unwrap();
-        assert_eq!(write_workflow(&dir).unwrap(), Workflow::Kept(PathBuf::from(WORKFLOW_PATH)));
+        assert_eq!(write_workflow(&dir, None).unwrap(), Workflow::Kept(PathBuf::from(WORKFLOW_PATH)));
         assert_eq!(std::fs::read_to_string(dir.join(WORKFLOW_PATH)).unwrap(), "# à moi");
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -220,6 +220,15 @@ jobs:
         uses: ./
         with:
           project: examples/demo
+          next: examples/next-nest/apps/web
+      # Le Markdown du résumé est testé en Rust (naflow-next) ; ici, la sortie de l'action.
+      - name: Rapport Next.js de l'action (sortie next-report)
+        env:
+          REPORT: ${{ steps.naflow.outputs.next-report }}
+        run: |
+          set -euo pipefail
+          test "$(jq -c .summary "$REPORT")" = '{"connectee":3,"embarquee":3,"serveur":1}'
+          test "$(jq -r '.routes[] | select(.path == "/compte") | .reasons[0].code' "$REPORT")" = request_api
       - name: Cargo.toml de la démo à jour (naflow sync --verifier)
         run: naflow -C examples/demo sync --verifier
       - name: Un projet créé par `naflow new` va jusqu'à l'APK

@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Rapport Next.js dans l'action GitHub** (B-013c2). Avec la nouvelle entrée `next:
+  apps/web`, l'action met le tableau des routes (embarquées, connectées, raisons avec
+  fichier et ligne) dans le résumé du job, et le rapport JSON dans la sortie
+  `next-report`. `naflow init` remplit `next` quand le dépôt contient une app Next.js.
+  Nouvelle option : `naflow analyser --markdown`.
 - **`naflow analyser --json`** (B-013c1) : le rapport en JSON, au format stable (version,
   routes, verdicts, raisons avec un `code` et une précision, fichier et ligne, remarques,
   totaux). Il est fait pour les scripts et la CI ; le format est décrit dans

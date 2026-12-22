@@ -483,9 +483,17 @@ fn args_of(line: &str) -> Vec<String> {
 fn analyser_un_projet_next() {
     assert_eq!(
         parse(args("analyser apps/web")).unwrap().command,
-        Command::Analyze { project: Some(PathBuf::from("apps/web")), json: false }
+        Command::Analyze { project: Some(PathBuf::from("apps/web")), format: ReportFormat::Text }
     );
-    assert_eq!(parse(args("analyze --json")).unwrap().command, Command::Analyze { project: None, json: true });
+    assert_eq!(
+        parse(args("analyze --json")).unwrap().command,
+        Command::Analyze { project: None, format: ReportFormat::Json }
+    );
+    assert_eq!(
+        parse(args("analyser --markdown .")).unwrap().command,
+        Command::Analyze { project: Some(PathBuf::from(".")), format: ReportFormat::Markdown }
+    );
+    assert_eq!(parse(args("analyser --json --markdown")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser --jsn")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser a b")).unwrap_err().code, 2);
 
@@ -518,6 +526,15 @@ fn analyser_un_projet_next() {
             "file": "app/compte/page.tsx",
             "line": 5,
         })
+    );
+
+    // En Markdown : le résumé d'un job GitHub Actions.
+    let (code, out, err) = naflow("analyser apps/web --markdown", &FakeHost::new(), &exemple);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.starts_with("### 🔎 Next.js : 3 embarquée(s), 3 connectée(s), 1 route(s) API\n"), "{out}");
+    assert!(
+        out.contains("| `/compte` | 🌐 connectée | `cookies()` dépend de la requête (`app/compte/page.tsx:5`) |"),
+        "{out}"
     );
 
     // Pas un projet Next.js : erreur claire.
@@ -567,7 +584,7 @@ fn naflow_init_ajoute_l_app_mobile_a_un_depot_next() {
     assert!(!dir.join("mobile/.github").exists());
     assert_eq!(naflow("-C mobile sync --verifier", &FakeHost::new(), &dir).0, 0);
     let workflow = std::fs::read_to_string(dir.join(".github/workflows/naflow-android.yml")).unwrap();
-    assert!(workflow.contains("project: mobile"), "{workflow}");
+    assert!(workflow.contains("project: mobile\n          next: apps/web\n"), "{workflow}");
     // Le code web n'a pas bougé.
     assert_eq!(
         std::fs::read_to_string(dir.join("apps/web/app/page.tsx")).unwrap(),

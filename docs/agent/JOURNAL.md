@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-22 (2) — Rapport Next.js dans l'action GitHub (B-013c2)
+- Élément : B-013c2 (priorités n° 1 et n° 3).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `Report::to_markdown` ; `|` échappé, y compris dans les chemins, parce qu'il coupe une
+    cellule GitHub même entre accents graves.
+  - `naflow analyser --markdown`.
+  - Action : entrée `next`, étape « Rapport Next.js » (variables d'environnement, pas
+    d'interpolation), sortie `next-report`.
+  - `naflow init` écrit `next: <dossier>` dans le workflow.
+  - CI : l'action tourne avec `next`, et la sortie est vérifiée avec `jq`.
+- Vérifié : tests Rust (Markdown, commande, workflow d'init) ; YAML relu. La partie
+  « action » n'est vérifiable que par la CI de la PR.
+- PR : à venir.
+- Découvert : B-013c3 (échec optionnel si une route attendue embarquée ne l'est plus).
+  `$GITHUB_STEP_SUMMARY` est propre à chaque étape : le résumé n'est pas relu par la CI.
+- Prochain passage : B-098 (permissions Android, débloque B-064d), ou B-013c3.
+
 ## 2026-12-22 — `naflow analyser --json` (B-013c1)
 - Élément : B-013c (priorités n° 1 et n° 3), découpé : B-013c1 (format JSON) puis B-013c2
   (rapport dans l'Action GitHub).
