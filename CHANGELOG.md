@@ -10,6 +10,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser --json`** (B-013c1) : le rapport en JSON, au format stable (version,
+  routes, verdicts, raisons avec un `code` et une précision, fichier et ligne, remarques,
+  totaux). Il est fait pour les scripts et la CI ; le format est décrit dans
+  `docs/guide/next.md`.
 - **`naflow analyser` repère les images de `next/image`** (B-013b3). Avec le chargeur par
   défaut, Next.js écrit des adresses `/_next/image`, redimensionnées par son serveur : la
   page est classée connectée, avec la ligne et le remède (`images: { unoptimized: true }`).

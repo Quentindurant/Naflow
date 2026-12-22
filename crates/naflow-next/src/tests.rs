@@ -562,3 +562,67 @@ fn images_du_pages_router_et_de_app() {
     assert_eq!(report.count(Verdict::Connectee), 2, "{report}");
     assert_eq!(report.route("/texte").unwrap().reasons[0].file, Path::new("composants/logo.tsx"));
 }
+
+#[test]
+fn rapport_json_stable() {
+    let dir = projet(
+        "json",
+        &[
+            ("src/app/page.tsx", PAGE),
+            (
+                "src/app/blog/[slug]/page.tsx",
+                "export const revalidate = 60;\nexport default function P() { return <p />; }\n",
+            ),
+            ("src/app/api/ping/route.ts", "export function GET() { return Response.json({}); }\n"),
+            ("src/middleware.ts", "export function middleware() {}\n"),
+        ],
+    );
+    let json = analyze(&dir).unwrap().to_json();
+    assert_eq!(json["version"], JSON_VERSION);
+    assert_eq!(json["appDir"], "src/app", "chemins avec des / sur tous les systèmes");
+    assert_eq!(json["pagesDir"], serde_json::Value::Null);
+    let routes = json["routes"].as_array().unwrap();
+    assert_eq!(routes.len(), 3);
+    assert_eq!(routes[0]["path"], "/");
+    assert_eq!(routes[0]["verdict"], "embarquee");
+    assert_eq!(routes[0]["reasons"], serde_json::json!([]));
+    assert_eq!(routes[1]["path"], "/api/ping");
+    assert_eq!(routes[1]["verdict"], "serveur");
+    assert_eq!(routes[1]["reasons"][0]["code"], "api_route");
+    assert_eq!(routes[1]["reasons"][0]["detail"], serde_json::Value::Null);
+    let blog: Vec<(&str, &str)> = routes[2]["reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["code"].as_str().unwrap(), r["detail"].as_str().unwrap()))
+        .collect();
+    assert_eq!(blog, [("revalidate", "60"), ("dynamic_segment", "[slug]")], "triées par fichier et ligne");
+    assert_eq!(routes[2]["file"], "src/app/blog/[slug]/page.tsx");
+    assert!(json["notes"][0].as_str().unwrap().starts_with("src/middleware.ts"), "{json}");
+    assert_eq!(json["summary"], serde_json::json!({"embarquee": 1, "connectee": 1, "serveur": 1}));
+}
+
+#[test]
+fn chaque_cause_a_un_code_distinct() {
+    let causes = [
+        Cause::RequestApi("cookies"),
+        Cause::SearchParams,
+        Cause::ServerAction,
+        Cause::ForceDynamic,
+        Cause::Revalidate("1".into()),
+        Cause::DynamicSegment("[id]".into()),
+        Cause::ApiRoute,
+        Cause::GetServerSideProps,
+        Cause::GetInitialProps,
+        Cause::Unreadable("e".into()),
+        Cause::OutsideProject("x".into()),
+        Cause::ImageOptimizer,
+    ];
+    let codes: HashSet<&str> = causes.iter().map(Cause::code).collect();
+    assert_eq!(codes.len(), causes.len());
+    // Le guide documente chaque code.
+    let guide = include_str!("../../../docs/guide/next.md");
+    for code in codes {
+        assert!(guide.contains(&format!("`{code}`")), "code « {code} » absent de docs/guide/next.md");
+    }
+}

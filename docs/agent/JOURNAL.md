@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-22 — `naflow analyser --json` (B-013c1)
+- Élément : B-013c (priorités n° 1 et n° 3), découpé : B-013c1 (format JSON) puis B-013c2
+  (rapport dans l'Action GitHub).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `Report::to_json`, `JSON_VERSION`, `Cause::code` et `Cause::detail`, `Verdict::code`.
+    Chemins écrits avec des `/`.
+  - `naflow analyser --json` : seulement le rapport sur la sortie.
+  - Format et table des codes dans `docs/guide/next.md`. Un test vérifie que chaque code y
+    figure.
+  - Ligne périmée du guide retirée (`next/image` « pas encore signalé », oubliée au passage
+    précédent).
+- Vérifié : 2 tests de `naflow-next`, 1 test de la CLI ; l'exemple du guide correspond à la
+  sortie réelle sur `examples/next-nest`.
+- PR : à venir.
+- Découvert : B-013c2 (résumé dans l'Action).
+- Prochain passage : B-013c2, ou B-098 (permissions Android, débloque B-064d).
+
 ## 2026-12-21 (4) — `naflow analyser` repère les images de `next/image` (B-013b3)
 - Élément : B-013b3 (priorité n° 1). B-064d écarté pour ce passage : sans B-098, une
   demande de permission ne peut que répondre « non disponible » sur Android.
