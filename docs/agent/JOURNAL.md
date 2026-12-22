@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-22 (4) — Retour sur le thread de l'interface (B-098b1, ADR 0014)
+- Élément : B-098b (la demande de permission), découpé. En préparant la demande, j'ai
+  constaté qu'aucun mécanisme ne ramenait une réponse sur le thread de l'interface. Or
+  le moteur JavaScript est local au thread : une réponse arrivée sur le thread Java
+  serait perdue en silence. C'est la brique préalable.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `naflow_core::ui` : `handle`, `UiHandle::post`, `set_waker`, `run_pending`,
+    `has_pending`. Une file par thread, vidée au début d'`App::frame` ; `needs_frame` la
+    voit.
+  - `naflow-shell` : réveil par `EventLoopProxy` et `user_event`.
+  - `naflow_modules::ui` : `set_poster` et `poster`. `naflow::connect_modules_to_ui` est
+    appelée par `run`, `run_android` et `Headless::new`.
+  - ADR 0014, avec la suite prévue : `Fragment` Java sans interface, et un amendement
+    de l'ADR 0011 pour l'enregistrement de la méthode native.
+- Vérifié : 3 tests du noyau, 1 test headless de bout en bout (contre-test : il échoue
+  sans le vidage de la file).
+- PR : à venir.
+- Prochain passage : B-098b2 (Fragment Java, méthode native, amendement de l'ADR 0011,
+  essai sur émulateur), puis B-064d.
+
 ## 2026-12-22 (3) — État des permissions sur Android (B-098a)
 - Élément : B-098, découpé (B-098a l'état, B-098b la demande). Il débloquera B-064d.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

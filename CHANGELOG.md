@@ -10,6 +10,14 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Retour sur le thread de l'interface** (`naflow_core::ui`, [ADR 0014](docs/adr/0014-file-du-thread-de-l-interface.md),
+  B-098b1).
+  - Code d'un autre thread (réponse d'Android, travail en arrière-plan) : il confie une
+    tâche avec `ui::handle().post(…)`.
+  - La tâche s'exécute au début de la frame suivante, sur le thread de l'interface, et
+    la boucle d'événements est réveillée.
+  - Modules natifs : ils passent par `naflow_modules::ui::poster()`, branché par `naflow`.
+  - Prépare la demande de permission sur Android (B-098b2).
 - **État des permissions sur Android** (B-098a). `permissions::status` (et
   `permissions.status` en TypeScript) lit l'état réel (`checkSelfPermission`) au lieu de
   répondre « non disponible ».

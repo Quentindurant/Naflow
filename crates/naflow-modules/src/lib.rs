@@ -42,6 +42,7 @@ pub mod keep_awake;
 pub mod linking;
 pub mod mock;
 pub mod permissions;
+pub mod ui;
 
 mod parse;
 mod platform;
