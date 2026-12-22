@@ -15,6 +15,7 @@ pub mod scene;
 pub mod text;
 pub mod theme;
 pub mod tree;
+pub mod ui;
 pub mod view;
 pub mod widgets;
 

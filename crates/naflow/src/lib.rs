@@ -61,13 +61,23 @@ pub mod prelude {
 /// Lance l'application sur desktop / iOS.
 #[cfg(not(target_os = "android"))]
 pub fn run<V: naflow_core::view::View>(config: Config, build: impl FnOnce() -> V) {
+    connect_modules_to_ui();
     naflow_shell::run(config, build);
 }
 
 /// Lance l'application sur Android.
 #[cfg(target_os = "android")]
 pub fn run_android<V: naflow_core::view::View>(app: AndroidApp, config: Config, build: impl FnOnce() -> V) {
+    connect_modules_to_ui();
     naflow_shell::run_android(app, config, build);
+}
+
+/// Branche les modules natifs sur la file du thread courant (le thread de l'interface) :
+/// une réponse qui arrive d'un autre thread y revient (ADR 0014). Appelé par [`run`],
+/// [`run_android`] et [`headless::Headless::new`].
+pub fn connect_modules_to_ui() {
+    let ui = naflow_core::ui::handle();
+    naflow_modules::ui::set_poster(std::sync::Arc::new(move |task| ui.post(task)));
 }
 
 /// Charge une image PNG/JPEG et la rend disponible pour `image(id)`.

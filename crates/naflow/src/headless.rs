@@ -26,6 +26,7 @@ pub struct Headless {
 impl Headless {
     /// `width`/`height` en points logiques (ex. iPhone 14 : 390×844 à 3×).
     pub fn new<V: View>(build: impl FnOnce() -> V, width: u32, height: u32, scale: f32) -> Result<Self, String> {
+        crate::connect_modules_to_ui();
         let mut app = App::new(build);
         app.resize((width as f32 * scale) as u32, (height as f32 * scale) as u32, scale);
         let mut h = Self { app, gpu: None, time: 0.0, last_frame_ms: 0.0 };

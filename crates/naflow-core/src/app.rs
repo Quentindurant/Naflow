@@ -97,7 +97,10 @@ impl App {
 
     /// `true` s'il faut produire une nouvelle frame (sinon l'app dort : 0 % CPU).
     pub fn needs_frame(&self) -> bool {
-        self.animating || anim::is_animating() || with_tree(|t| t.needs_paint || !t.dirty_text.is_empty())
+        self.animating
+            || anim::is_animating()
+            || crate::ui::has_pending()
+            || with_tree(|t| t.needs_paint || !t.dirty_text.is_empty())
     }
 
     /// Rectangle (px logiques) du champ de saisie actif, pour placer le clavier virtuel / l'IME.
@@ -112,6 +115,9 @@ impl App {
 
     /// Produit la frame à l'instant `now` (secondes, horloge monotone).
     pub fn frame(&mut self, now: f64) -> &Scene {
+        // Les réponses arrivées d'autres threads (modules natifs…), avant le layout : leurs
+        // changements de signaux sont dans cette frame.
+        crate::ui::run_pending();
         self.now = now;
         let dt = self.last_frame.map(|l| (now - l) as f32).unwrap_or(1.0 / 60.0).clamp(0.0, 1.0 / 20.0);
         self.last_frame = Some(now);

@@ -341,6 +341,13 @@ where
         }
     }
 
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, (): ()) {
+        // Réveil par `naflow_core::ui` : les tâches s'exécutent au début de la frame.
+        if let Some(s) = self.surface.as_ref() {
+            s.window.request_redraw();
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         event_loop.set_control_flow(ControlFlow::Wait);
         if let (Some(app), Some(s)) = (self.app.as_ref(), self.surface.as_ref()) {
@@ -431,6 +438,12 @@ where
     V: View,
 {
     event_loop.set_control_flow(ControlFlow::Wait);
+    // Une tâche confiée au thread de l'interface depuis un autre thread réveille la boucle
+    // (`user_event`), qui demande une frame : la tâche s'y exécute (ADR 0014).
+    let proxy = std::sync::Mutex::new(event_loop.create_proxy());
+    naflow_core::ui::set_waker(move || {
+        let _ = proxy.lock().unwrap_or_else(std::sync::PoisonError::into_inner).send_event(());
+    });
     let mut shell = Shell {
         config,
         build: Some(build),
