@@ -1032,6 +1032,45 @@ impl Report {
         self.routes.iter().find(|r| r.path == path)
     }
 
+    /// Le rapport en Markdown, pour le résumé d'un job GitHub Actions
+    /// (`naflow analyser --markdown >> "$GITHUB_STEP_SUMMARY"`) : un titre avec les totaux,
+    /// un tableau des routes et de leurs raisons, puis les remarques.
+    pub fn to_markdown(&self) -> String {
+        // Dans un tableau GitHub, `|` coupe la cellule même entre accents graves.
+        let cell = |text: &str| text.replace('|', "\\|").replace('\n', " ");
+        let mut md = format!(
+            "### 🔎 Next.js : {} embarquée(s), {} connectée(s), {} route(s) API\n\n\
+             | Route | Verdict | Raisons |\n|---|---|---|\n",
+            self.count(Verdict::Embarquee),
+            self.count(Verdict::Connectee),
+            self.count(Verdict::Serveur)
+        );
+        for route in &self.routes {
+            let verdict = match route.verdict {
+                Verdict::Embarquee => "✅ embarquée",
+                Verdict::Connectee => "🌐 connectée",
+                Verdict::Serveur => "🔌 serveur",
+            };
+            let reasons: Vec<String> = if route.verdict == Verdict::Connectee {
+                route
+                    .reasons
+                    .iter()
+                    .map(|r| format!("{} (`{}:{}`)", cell(&r.cause.to_string()), cell(&slash_path(&r.file)), r.line))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            md.push_str(&format!("| `{}` | {verdict} | {} |\n", cell(&route.path), reasons.join("<br>")));
+        }
+        if !self.notes.is_empty() {
+            md.push('\n');
+            for note in &self.notes {
+                md.push_str(&format!("- ℹ️ {}\n", cell(note)));
+            }
+        }
+        md
+    }
+
     /// Le rapport en JSON, pour les outils (`naflow analyser --json`, l'Action GitHub). Le
     /// format est décrit dans `docs/guide/next.md` ; sa version est [`JSON_VERSION`].
     pub fn to_json(&self) -> serde_json::Value {

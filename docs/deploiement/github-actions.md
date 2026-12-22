@@ -49,20 +49,25 @@ jobs:
 | `debug` | `false` | `true` : build de débogage |
 | `keystore-base64` | (vide) | Clé de publication `.jks` en base64 (`base64 -w0 cle.jks`), **en secret** |
 | `keystore-password` | (vide) | Son mot de passe, **en secret** |
+| `next` | (vide) | Dossier d'une app Next.js du dépôt (`apps/web`, `.`) : son rapport `naflow analyser` va dans le résumé du job. `naflow init` le remplit quand il trouve Next.js |
 
 | Sortie | Valeur |
 |---|---|
 | `apk` | Chemin de l'APK construit |
 | `signature` | `publication`, ou `développement` (clé jetable : ne pas publier sur un store) |
+| `next-report` | Avec `next` : chemin du rapport JSON de `naflow analyser` ([format](../guide/next.md#rapport-json---json)) |
 
 ## Ce que fait l'action
 
 1. Installe Rust stable et la cible Android, puis **cargo-apk 0.10.0** et la **CLI `naflow`**
    de la version de Naflow choisie (`@main`, `@v0.2.0`…), en versions verrouillées
    (`--locked`).
-2. Lance `naflow doctor --corriger` : vérifie le SDK et le NDK du runner et ajoute les cibles
+2. Avec `next` : lance `naflow analyser`, met le tableau des routes (embarquées, connectées
+   et pourquoi) dans le résumé du job, et le rapport JSON dans la sortie `next-report`.
+   Le rapport ne fait pas échouer le build.
+3. Lance `naflow doctor --corriger` : vérifie le SDK et le NDK du runner et ajoute les cibles
    Rust des `architectures` de `naflow.toml`.
-3. Lance `naflow build android` : `sync`, puis compilation, signature et APK. Un résumé
+4. Lance `naflow build android` : `sync`, puis compilation, signature et APK. Un résumé
    (nom, taille) s'affiche dans la page du job.
 
 ## Sécurité
@@ -78,5 +83,6 @@ jobs:
 
 ## Vérifié
 
-La CI de Naflow utilise cette action sur la démo du dépôt (`uses: ./`), à chaque push
-(voir [verification.md](../verification.md)).
+La CI de Naflow utilise cette action sur la démo du dépôt (`uses: ./`), à chaque push,
+avec `next: examples/next-nest/apps/web` : elle vérifie les totaux et une raison dans
+`next-report` (voir [verification.md](../verification.md)).

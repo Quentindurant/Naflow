@@ -626,3 +626,36 @@ fn chaque_cause_a_un_code_distinct() {
         assert!(guide.contains(&format!("`{code}`")), "code « {code} » absent de docs/guide/next.md");
     }
 }
+
+#[test]
+fn rapport_markdown_pour_le_resume_d_un_job() {
+    let dir = projet(
+        "markdown",
+        &[
+            ("app/page.tsx", PAGE),
+            (
+                "app/a|b/page.tsx",
+                "export const dynamic = \"force-dynamic\";\nexport default function P() { return <p />; }\n",
+            ),
+            ("app/api/ping/route.ts", "export function GET() {}\n"),
+            ("middleware.ts", "export function middleware() {}\n"),
+        ],
+    );
+    let md = analyze(&dir).unwrap().to_markdown();
+    let lignes: Vec<&str> = md.lines().collect();
+    assert_eq!(
+        lignes,
+        [
+            "### 🔎 Next.js : 1 embarquée(s), 1 connectée(s), 1 route(s) API",
+            "",
+            "| Route | Verdict | Raisons |",
+            "|---|---|---|",
+            "| `/` | ✅ embarquée |  |",
+            "| `/api/ping` | 🔌 serveur |  |",
+            "| `/a\\|b` | 🌐 connectée | `dynamic = \"force-dynamic\"` (`app/a\\|b/page.tsx:1`) |",
+            "",
+            "- ℹ️ middleware.ts : s'exécute sur le serveur avant chaque requête ; il ne s'applique pas aux pages embarquées",
+        ],
+        "{md}"
+    );
+}

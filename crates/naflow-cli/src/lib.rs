@@ -98,6 +98,7 @@ COMMANDES
   analyser [dossier]     Projet Next.js : quelles routes peuvent être embarquées dans l'app,
                          lesquelles restent connectées au serveur, et pourquoi
       --json                 rapport en JSON (format stable, pour les outils et la CI)
+      --markdown             rapport en Markdown (résumé d'un job GitHub Actions)
   sync                   Écrit dans Cargo.toml ce que naflow.toml décide
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
@@ -116,6 +117,14 @@ Documentation : https://github.com/Quentindurant/Naflow/blob/main/docs/guide/cli
 ";
 
 /// Commande analysée.
+/// Format du rapport de `naflow analyser`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportFormat {
+    Text,
+    Json,
+    Markdown,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// `naflow new`.
@@ -171,8 +180,8 @@ pub enum Command {
     Analyze {
         /// Le projet Next.js (par défaut : le dossier de travail).
         project: Option<PathBuf>,
-        /// `--json` : le rapport en JSON (format stable), pour les outils.
-        json: bool,
+        /// Texte, `--json` (format stable, pour les outils) ou `--markdown` (résumé de CI).
+        format: ReportFormat,
     },
     /// `naflow dev`.
     Dev,
@@ -380,9 +389,11 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
         "analyser" | "analyze" => {
             let mut project = None;
             let mut json = false;
+            let mut markdown = false;
             for arg in it.by_ref() {
                 match arg.as_str() {
                     "--json" => json = true,
+                    "--markdown" => markdown = true,
                     a if a.starts_with('-') => {
                         return Err(CliError::usage(format!("option inconnue pour analyser : {a}")))
                     }
@@ -390,7 +401,17 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     a => return Err(CliError::usage(format!("un seul projet à la fois (argument en trop : {a})"))),
                 }
             }
-            Command::Analyze { project, json }
+            if json && markdown {
+                return Err(CliError::usage("--json ou --markdown, pas les deux"));
+            }
+            let format = if json {
+                ReportFormat::Json
+            } else if markdown {
+                ReportFormat::Markdown
+            } else {
+                ReportFormat::Text
+            };
+            Command::Analyze { project, format }
         }
         "dev" => {
             if let Some(a) = it.next() {
@@ -439,8 +460,8 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
-        Command::Analyze { project, json } => {
-            cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), json, out)
+        Command::Analyze { project, format } => {
+            cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), format, out)
         }
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
         Command::Init { new, site } => cmd_init(&new, site, host, dir, out),
@@ -454,11 +475,15 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 }
 
 /// `naflow analyser` : le rapport de compatibilité d'un projet Next.js (RFC 0003).
-fn cmd_analyze(project: &Path, json: bool, out: &mut dyn Write) -> Result<(), CliError> {
+fn cmd_analyze(project: &Path, format: ReportFormat, out: &mut dyn Write) -> Result<(), CliError> {
     let report = naflow_next::analyze(project).map_err(|e| CliError::new(e.to_string()))?;
-    if json {
-        let text = serde_json::to_string_pretty(&report.to_json()).map_err(|e| CliError::new(e.to_string()))?;
-        return writeln!(out, "{text}").map_err(io);
+    match format {
+        ReportFormat::Json => {
+            let text = serde_json::to_string_pretty(&report.to_json()).map_err(|e| CliError::new(e.to_string()))?;
+            return writeln!(out, "{text}").map_err(io);
+        }
+        ReportFormat::Markdown => return write!(out, "{}", report.to_markdown()).map_err(io),
+        ReportFormat::Text => {}
     }
     let routers: Vec<String> = [(&report.app_dir, "App Router"), (&report.pages_dir, "Pages Router")]
         .into_iter()
@@ -567,7 +592,7 @@ fn cmd_init(
     // celui de la racine du dépôt.
     let _ = std::fs::remove_dir_all(project.join(".github"));
     writeln!(out, "✅ App mobile (coque web) créée dans {}/", init::MOBILE_DIR).map_err(io)?;
-    match init::write_workflow(dir)? {
+    match init::write_workflow(dir, web.next_app.as_deref())? {
         init::Workflow::Written(path) => {
             writeln!(out, "✅ {} : un APK à chaque push (onglet Actions)", path.display()).map_err(io)?
         }
