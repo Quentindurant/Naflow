@@ -29,7 +29,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   dédiée. Piste retenue : un `Fragment` Java sans interface (à décider par un ADR).
 - Vérifié : tests ; clippy Android de `naflow-modules`, `naflow-android` et de l'exemple.
   L'émulateur (pas de KVM ici) ne tourne qu'en CI.
-- PR : à venir.
+- PR : #58, fusionnée (14 jobs verts ; lignes « position : Granted » et « caméra : Undetermined » lues dans logcat sur l'émulateur).
 - Prochain passage : B-098b (ADR puis demande), ou B-013c3.
 
 ## 2026-12-22 (2) — Rapport Next.js dans l'action GitHub (B-013c2)
