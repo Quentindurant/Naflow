@@ -70,9 +70,14 @@ attendre() {
   echec "« $1 » n'est pas apparu à l'écran"
 }
 
+# Touche l'élément $1. Il est attendu jusqu'à 15 secondes : après un retour arrière, le
+# titre de la page est lu avant ses liens dans l'arbre d'accessibilité de la WebView.
 toucher() {
-  local pos
-  pos="$(element "$1")" || echec "élément « $1 » introuvable"
+  local pos fin=$((SECONDS + 15))
+  until pos="$(element "$1")"; do
+    [ "$SECONDS" -lt "$fin" ] || echec "élément « $1 » introuvable"
+    sleep 1
+  done
   # shellcheck disable=SC2086
   adb shell input tap $pos
 }

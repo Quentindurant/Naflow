@@ -28,6 +28,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - PR : à venir.
 - Découvert : B-013c3 (échec optionnel si une route attendue embarquée ne l'est plus).
   `$GITHUB_STEP_SUMMARY` est propre à chaque étape : le résumé n'est pas relu par la CI.
+  Job émulateur rouge sur la PR : « Lien extérieur introuvable » juste après le retour
+  arrière. Cause : `toucher` lisait l'écran une seule fois, avant que la WebView ait
+  exposé les liens de la page. Il attend maintenant jusqu'à 15 s.
 - Prochain passage : B-098 (permissions Android, débloque B-064d), ou B-013c3.
 
 ## 2026-12-22 — `naflow analyser --json` (B-013c1)
