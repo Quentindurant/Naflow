@@ -95,8 +95,65 @@ cette vérification. Un import qui sort de la racine n'est pas lu, et sa route e
 connectée par prudence. Les fichiers de plus de 2 Mio (sources) ou 256 Kio
 (`tsconfig.json`, `package.json`) ne sont pas lus.
 
+## Rapport JSON (`--json`)
+
+```bash
+naflow analyser apps/web --json > rapport.json
+```
+
+La sortie ne contient que le rapport, pour un script ou la CI :
+
+```json
+{
+  "version": 1,
+  "appDir": "app",
+  "pagesDir": null,
+  "routes": [
+    {
+      "path": "/compte",
+      "file": "app/compte/page.tsx",
+      "verdict": "connectee",
+      "reasons": [
+        {
+          "code": "request_api",
+          "detail": "cookies",
+          "message": "`cookies()` dépend de la requête",
+          "file": "app/compte/page.tsx",
+          "line": 5
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "summary": { "embarquee": 3, "connectee": 3, "serveur": 1 }
+}
+```
+
+- `version` ne change que si un champ change de sens ou disparaît ; un champ ajouté ne la
+  change pas.
+- `verdict` : `embarquee`, `connectee` ou `serveur`. Les routes sont triées par adresse ;
+  `reasons` est vide pour une route embarquée, triée par fichier puis ligne sinon.
+- Les chemins sont relatifs au projet et écrits avec des `/`, sur tous les systèmes.
+- L'ordre des clés d'un objet n'est pas garanti (celui des listes l'est).
+- `message` est le texte en français affiché par `naflow analyser` ; un outil s'appuie sur
+  `code` et `detail` :
+
+| `code` | `detail` | Cause |
+|---|---|---|
+| `request_api` | la fonction : `cookies`, `headers`, `draftMode`, `connection`, `unstable_noStore` | Dépend de la requête |
+| `search_params` | — | Paramètres de l'adresse |
+| `server_action` | — | Action serveur |
+| `force_dynamic` | — | `dynamic = "force-dynamic"` |
+| `revalidate` | la valeur (`60`) | Régénération par le serveur (ISR) |
+| `dynamic_segment` | le segment (`[id]`) | Segment sans `generateStaticParams` |
+| `api_route` | — | Route API (verdict `serveur`) |
+| `get_server_side_props` | — | Pages Router : rendue à chaque requête |
+| `get_initial_props` | — | Pages Router : rendue par le serveur |
+| `image_optimizer` | — | Image de `next/image` passée par `/_next/image` |
+| `unreadable` | l'erreur | Fichier illisible, classée connectée par prudence |
+| `outside_project` | l'import | Import hors du projet, non lu |
+
 ## Limites actuelles
-- `next/image` (optimiseur d'images du serveur) n'est pas encore signalé (B-013b3).
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
   entièrement : si un seul de ses composants lit un cookie, toute page qui importe le paquet
   est classée connectée. C'est prudent ; importer le composant par son chemin évite cela.

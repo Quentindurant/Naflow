@@ -962,6 +962,59 @@ impl fmt::Display for Cause {
     }
 }
 
+impl Cause {
+    /// Code stable de la cause, pour le rapport JSON (`request_api`, `image_optimizer`…).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Cause::RequestApi(_) => "request_api",
+            Cause::SearchParams => "search_params",
+            Cause::ServerAction => "server_action",
+            Cause::ForceDynamic => "force_dynamic",
+            Cause::Revalidate(_) => "revalidate",
+            Cause::DynamicSegment(_) => "dynamic_segment",
+            Cause::ApiRoute => "api_route",
+            Cause::GetServerSideProps => "get_server_side_props",
+            Cause::GetInitialProps => "get_initial_props",
+            Cause::Unreadable(_) => "unreadable",
+            Cause::OutsideProject(_) => "outside_project",
+            Cause::ImageOptimizer => "image_optimizer",
+        }
+    }
+
+    /// La précision qui accompagne certaines causes : la fonction (`cookies`), la valeur de
+    /// `revalidate`, le segment (`[id]`), l'erreur de lecture ou l'import hors du projet.
+    pub fn detail(&self) -> Option<&str> {
+        match self {
+            Cause::RequestApi(name) => Some(name),
+            Cause::Revalidate(value) => Some(value),
+            Cause::DynamicSegment(segment) => Some(segment),
+            Cause::Unreadable(error) => Some(error),
+            Cause::OutsideProject(spec) => Some(spec),
+            _ => None,
+        }
+    }
+}
+
+impl Verdict {
+    /// Code stable du verdict, pour le rapport JSON.
+    pub fn code(self) -> &'static str {
+        match self {
+            Verdict::Embarquee => "embarquee",
+            Verdict::Connectee => "connectee",
+            Verdict::Serveur => "serveur",
+        }
+    }
+}
+
+/// Version du format de [`Report::to_json`] : changée seulement si un champ change de sens
+/// ou disparaît (un champ ajouté ne la change pas).
+pub const JSON_VERSION: u32 = 1;
+
+/// Chemin relatif écrit avec des `/`, sur tous les systèmes.
+fn slash_path(path: &Path) -> String {
+    path.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
+}
+
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} — {}:{}", self.cause, self.file.display(), self.line)
@@ -977,6 +1030,49 @@ impl Report {
     /// La route d'une adresse.
     pub fn route(&self, path: &str) -> Option<&Route> {
         self.routes.iter().find(|r| r.path == path)
+    }
+
+    /// Le rapport en JSON, pour les outils (`naflow analyser --json`, l'Action GitHub). Le
+    /// format est décrit dans `docs/guide/next.md` ; sa version est [`JSON_VERSION`].
+    pub fn to_json(&self) -> serde_json::Value {
+        use serde_json::json;
+        let routes: Vec<_> = self
+            .routes
+            .iter()
+            .map(|route| {
+                let reasons: Vec<_> = route
+                    .reasons
+                    .iter()
+                    .map(|reason| {
+                        json!({
+                            "code": reason.cause.code(),
+                            "detail": reason.cause.detail(),
+                            "message": reason.cause.to_string(),
+                            "file": slash_path(&reason.file),
+                            "line": reason.line,
+                        })
+                    })
+                    .collect();
+                json!({
+                    "path": route.path,
+                    "file": slash_path(&route.file),
+                    "verdict": route.verdict.code(),
+                    "reasons": reasons,
+                })
+            })
+            .collect();
+        json!({
+            "version": JSON_VERSION,
+            "appDir": self.app_dir.as_deref().map(slash_path),
+            "pagesDir": self.pages_dir.as_deref().map(slash_path),
+            "routes": routes,
+            "notes": self.notes,
+            "summary": {
+                "embarquee": self.count(Verdict::Embarquee),
+                "connectee": self.count(Verdict::Connectee),
+                "serveur": self.count(Verdict::Serveur),
+            },
+        })
     }
 }
 

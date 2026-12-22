@@ -97,6 +97,7 @@ COMMANDES
   check                  Valide naflow.toml et vérifie que Cargo.toml est à jour
   analyser [dossier]     Projet Next.js : quelles routes peuvent être embarquées dans l'app,
                          lesquelles restent connectées au serveur, et pourquoi
+      --json                 rapport en JSON (format stable, pour les outils et la CI)
   sync                   Écrit dans Cargo.toml ce que naflow.toml décide
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
@@ -170,6 +171,8 @@ pub enum Command {
     Analyze {
         /// Le projet Next.js (par défaut : le dossier de travail).
         project: Option<PathBuf>,
+        /// `--json` : le rapport en JSON (format stable), pour les outils.
+        json: bool,
     },
     /// `naflow dev`.
     Dev,
@@ -376,8 +379,10 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
         }
         "analyser" | "analyze" => {
             let mut project = None;
+            let mut json = false;
             for arg in it.by_ref() {
                 match arg.as_str() {
+                    "--json" => json = true,
                     a if a.starts_with('-') => {
                         return Err(CliError::usage(format!("option inconnue pour analyser : {a}")))
                     }
@@ -385,7 +390,7 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     a => return Err(CliError::usage(format!("un seul projet à la fois (argument en trop : {a})"))),
                 }
             }
-            Command::Analyze { project }
+            Command::Analyze { project, json }
         }
         "dev" => {
             if let Some(a) = it.next() {
@@ -434,7 +439,9 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
-        Command::Analyze { project } => cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), out),
+        Command::Analyze { project, json } => {
+            cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), json, out)
+        }
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
         Command::Init { new, site } => cmd_init(&new, site, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
@@ -447,8 +454,12 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 }
 
 /// `naflow analyser` : le rapport de compatibilité d'un projet Next.js (RFC 0003).
-fn cmd_analyze(project: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+fn cmd_analyze(project: &Path, json: bool, out: &mut dyn Write) -> Result<(), CliError> {
     let report = naflow_next::analyze(project).map_err(|e| CliError::new(e.to_string()))?;
+    if json {
+        let text = serde_json::to_string_pretty(&report.to_json()).map_err(|e| CliError::new(e.to_string()))?;
+        return writeln!(out, "{text}").map_err(io);
+    }
     let routers: Vec<String> = [(&report.app_dir, "App Router"), (&report.pages_dir, "Pages Router")]
         .into_iter()
         .filter_map(|(dir, name)| dir.as_ref().map(|d| format!("{}/ ({name})", d.display())))

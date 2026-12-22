@@ -483,9 +483,10 @@ fn args_of(line: &str) -> Vec<String> {
 fn analyser_un_projet_next() {
     assert_eq!(
         parse(args("analyser apps/web")).unwrap().command,
-        Command::Analyze { project: Some(PathBuf::from("apps/web")) }
+        Command::Analyze { project: Some(PathBuf::from("apps/web")), json: false }
     );
-    assert_eq!(parse(args("analyze")).unwrap().command, Command::Analyze { project: None });
+    assert_eq!(parse(args("analyze --json")).unwrap().command, Command::Analyze { project: None, json: true });
+    assert_eq!(parse(args("analyser --jsn")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser a b")).unwrap_err().code, 2);
 
     // Le projet de référence, depuis la racine du monorepo.
@@ -499,6 +500,25 @@ fn analyser_un_projet_next() {
         "{out}"
     );
     assert!(out.contains("3 embarquée(s), 3 connectée(s), 1 route(s) API sur le serveur"), "{out}");
+
+    // En JSON : rien d'autre que le rapport sur la sortie, lisible par un outil.
+    let (code, out, err) = naflow("analyser apps/web --json", &FakeHost::new(), &exemple);
+    assert_eq!(code, 0, "{err}");
+    let rapport: serde_json::Value = serde_json::from_str(&out).expect("JSON seul sur la sortie");
+    assert_eq!(rapport["version"], 1);
+    assert_eq!(rapport["summary"], serde_json::json!({"embarquee": 3, "connectee": 3, "serveur": 1}));
+    let compte = rapport["routes"].as_array().unwrap().iter().find(|r| r["path"] == "/compte").unwrap();
+    assert_eq!(compte["verdict"], "connectee");
+    assert_eq!(
+        compte["reasons"][0],
+        serde_json::json!({
+            "code": "request_api",
+            "detail": "cookies",
+            "message": "`cookies()` dépend de la requête",
+            "file": "app/compte/page.tsx",
+            "line": 5,
+        })
+    );
 
     // Pas un projet Next.js : erreur claire.
     let dir = temp("analyser");
