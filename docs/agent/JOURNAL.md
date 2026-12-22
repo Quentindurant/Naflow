@@ -37,7 +37,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   depuis B-003, une régression de performance dans un crate du dépôt pouvait échapper à la
   comparaison. Corrigé : `touch -c` des sources suivies après le build de la référence
   (vérifié en local sur le même `target`).
-- PR : à venir.
+- PR : #59, fusionnée (14 jobs verts après la correction du bench ; performances identiques à la référence, de −1,9 % à +0,0 %).
 - Prochain passage : B-098b2 (Fragment Java, méthode native, amendement de l'ADR 0011,
   essai sur émulateur), puis B-064d.
 
