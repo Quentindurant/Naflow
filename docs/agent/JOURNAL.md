@@ -25,7 +25,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - CI : l'action tourne avec `next`, et la sortie est vérifiée avec `jq`.
 - Vérifié : tests Rust (Markdown, commande, workflow d'init) ; YAML relu. La partie
   « action » n'est vérifiable que par la CI de la PR.
-- PR : à venir.
+- PR : #57, fusionnée (14 jobs verts, après la correction du script d'émulateur).
 - Découvert : B-013c3 (échec optionnel si une route attendue embarquée ne l'est plus).
   `$GITHUB_STEP_SUMMARY` est propre à chaque étape : le résumé n'est pas relu par la CI.
   Job émulateur rouge sur la PR : « Lien extérieur introuvable » juste après le retour
