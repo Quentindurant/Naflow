@@ -36,6 +36,12 @@ else
     comparer=0
   fi
   git -C "$RACINE" worktree remove --force "$SORTIE/source-reference"
+  # Même dossier `target` : les crates du dépôt ont le même nom d'artefact des deux côtés,
+  # et cargo ne juge leur fraîcheur qu'à la date des fichiers. Les sources de la référence
+  # (copiées après le checkout) sont plus récentes : sans ceci, la copie de travail
+  # réutiliserait les crates compilés depuis la référence (PR #59 : le bench « actuel »
+  # était en partie celui de la référence).
+  git -C "$RACINE" ls-files -z -- crates examples Cargo.toml Cargo.lock | (cd "$RACINE" && xargs -0 touch -c)
 fi
 
 (cd "$RACINE" && cargo build --release -p naflow-demo --bin bench)

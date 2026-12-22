@@ -32,6 +32,13 @@ comparé (il dépend du pilote).
 En local, comme la CI : `scripts/bench-comparer.sh origin/main /tmp/bench` (référence,
 dossier de sortie).
 
+Correctif du 2026-12-22 (PR #59) : la référence est compilée dans le même dossier
+`target`, et ses sources (`git worktree`) sont plus récentes que celles du checkout. Cargo
+pouvait donc garder, pour la copie de travail, des crates du dépôt compilés depuis la
+référence, et une régression dans ces crates pouvait passer inaperçue. Le script remet
+maintenant à jour la date des sources avant le second build. Les comparaisons des PR
+précédentes sont à lire avec cette réserve.
+
 Pourquoi 9 tours et la meilleure médiane ? En local, la médiane d'une même mesure, avec le
 même binaire, varie de 0,6 à 1,0 ms d'un lancement à l'autre (deux régimes de la machine).
 Sur 3 tours, deux binaires identiques ont montré un écart de 23,5 %, presque le seuil. Sur

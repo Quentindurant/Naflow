@@ -29,6 +29,14 @@ Une entrée par passage, **la plus récente en haut**. Format :
     de l'ADR 0011 pour l'enregistrement de la méthode native.
 - Vérifié : 3 tests du noyau, 1 test headless de bout en bout (contre-test : il échoue
   sans le vidage de la file).
+- Découvert (job Performance rouge sur la PR) : `scripts/bench-comparer.sh` compilait la
+  référence dans le même `target`. Les crates du dépôt y ont le même nom d'artefact, et
+  cargo juge leur fraîcheur à la date des fichiers ; or les sources de la référence
+  (`git worktree`) sont plus récentes que celles du checkout. Le build « actuel »
+  réutilisait donc des crates de la référence (reproduit en local). Conséquence probable :
+  depuis B-003, une régression de performance dans un crate du dépôt pouvait échapper à la
+  comparaison. Corrigé : `touch -c` des sources suivies après le build de la référence
+  (vérifié en local sur le même `target`).
 - PR : à venir.
 - Prochain passage : B-098b2 (Fragment Java, méthode native, amendement de l'ADR 0011,
   essai sur émulateur), puis B-064d.
