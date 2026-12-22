@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     précédent).
 - Vérifié : 2 tests de `naflow-next`, 1 test de la CLI ; l'exemple du guide correspond à la
   sortie réelle sur `examples/next-nest`.
-- PR : à venir.
+- PR : #56, fusionnée (14 jobs verts).
 - Découvert : B-013c2 (résumé dans l'Action).
 - Prochain passage : B-013c2, ou B-098 (permissions Android, débloque B-064d).
 
