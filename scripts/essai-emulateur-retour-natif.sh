@@ -12,6 +12,8 @@
 # Si la variable CONTROLE_AVANT_RETOUR contient une commande, elle est lancée pendant que
 # l'app est affichée, avant la touche retour ; son échec fait échouer l'essai (exemple :
 # lire un drapeau de la fenêtre dans `dumpsys window`).
+# Si la variable AVANT_LANCEMENT contient une commande, elle est lancée après l'installation
+# et avant le démarrage (exemple : accorder une permission avec `adb shell pm grant`).
 # Si la variable LIEN_DE_LANCEMENT contient un lien, l'app est lancée par une intention
 # VIEW sur ce lien (comme un lien cliqué ailleurs), résolue par le filtre du manifeste.
 # Captures et journaux sont écrits dans le dossier de sortie.
@@ -40,6 +42,9 @@ au_premier_plan() {
 
 adb logcat -c || true
 adb install -r "$APK" > /dev/null || echec "installation de $APK impossible"
+if [ -n "${AVANT_LANCEMENT:-}" ]; then
+  bash -c "$AVANT_LANCEMENT" || echec "commande avant le lancement en échec : $AVANT_LANCEMENT"
+fi
 if [ -n "${LIEN_DE_LANCEMENT:-}" ]; then
   adb shell am start -W -a android.intent.action.VIEW -d "'$LIEN_DE_LANCEMENT'" "$PAQUET" \
     > "$SORTIE/demarrage.txt" || echec "démarrage par le lien $LIEN_DE_LANCEMENT impossible"

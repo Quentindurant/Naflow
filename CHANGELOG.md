@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **État des permissions sur Android** (B-098a). `permissions::status` (et
+  `permissions.status` en TypeScript) lit l'état réel (`checkSelfPermission`) au lieu de
+  répondre « non disponible ».
+  - Accordée : `Granted`. Refusée une fois : `Denied` (explication attendue avant de
+    redemander). La position est accordée dès que l'approximative l'est.
+  - Notifications avant Android 13 : `Granted`, car il n'y a rien à demander.
+  - Limite : Android ne distingue pas « jamais demandée » de « refusée définitivement »
+    (`Undetermined` pour les deux) tant que la demande elle-même n'est pas branchée
+    (B-098b).
 - **Rapport Next.js dans l'action GitHub** (B-013c2). Avec la nouvelle entrée `next:
   apps/web`, l'action met le tableau des routes (embarquées, connectées, raisons avec
   fichier et ligne) dans le résumé du job, et le rapport JSON dans la sortie

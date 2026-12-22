@@ -90,6 +90,57 @@ impl Permission {
     }
 }
 
+impl Permission {
+    /// Les permissions Android **à l'exécution** qui décident de l'état sur un téléphone de
+    /// niveau d'API `api` ; liste vide : rien à accorder à ce niveau, la permission est
+    /// acquise (notifications avant Android 13).
+    ///
+    /// Limite : la galerie avant Android 13 dépend de `READ_EXTERNAL_STORAGE`, que le
+    /// manifeste ne déclare pas encore ; elle y est donc vue comme non accordée.
+    pub fn android_runtime_permissions(self, api: u32) -> &'static [&'static str] {
+        match self {
+            // POST_NOTIFICATIONS n'existe qu'à partir d'Android 13 (API 33).
+            Permission::Notifications if api < 33 => &[],
+            // Arrière-plan : permission à part depuis Android 10 ; avant, la position suffit.
+            Permission::LocationBackground if api < 29 => Permission::Location.android_permissions(),
+            _ => self.android_permissions(),
+        }
+    }
+
+    /// La position est accordée dès que la position approximative l'est (l'utilisateur peut
+    /// refuser la position précise) ; les autres exigent toutes leurs permissions Android.
+    const fn granted_with_any(self) -> bool {
+        matches!(self, Permission::Location)
+    }
+}
+
+/// Ce qu'Android dit d'une permission : accordée (`checkSelfPermission`), et faut-il
+/// expliquer avant de redemander (`shouldShowRequestPermissionRationale`, vrai après un
+/// premier refus).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AndroidState {
+    pub granted: bool,
+    pub rationale: bool,
+}
+
+/// L'état de `permission` d'après les réponses d'Android, une par nom de
+/// [`Permission::android_runtime_permissions`].
+///
+/// Android ne distingue pas « jamais demandée » de « refusée définitivement » : les deux
+/// répondent « non accordée, pas d'explication ». Sans trace des demandes faites (qui
+/// viendra avec la demande elle-même, B-098b), c'est [`PermissionStatus::Undetermined`].
+pub fn android_status(permission: Permission, states: &[AndroidState]) -> PermissionStatus {
+    let granted =
+        if permission.granted_with_any() { states.iter().any(|s| s.granted) } else { states.iter().all(|s| s.granted) };
+    if granted {
+        PermissionStatus::Granted
+    } else if states.iter().any(|s| !s.granted && s.rationale) {
+        PermissionStatus::Denied
+    } else {
+        PermissionStatus::Undetermined
+    }
+}
+
 /// Où en est une permission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PermissionStatus {

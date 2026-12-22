@@ -355,6 +355,8 @@ jobs:
           export CONTROLE_AVANT_RETOUR='adb shell dumpsys window windows | awk "/Window #[0-9]+ Window\\{/ { f = index(\$0, \"dev.naflow.essai.modules\") > 0 } f" | grep -m1 -E "fl=.*KEEP_SCREEN_ON"'
           # Lancée par un lien de son schéma : l'app doit le lire (getIntent().getDataString()).
           export LIEN_DE_LANCEMENT='naflow-essai://ecran/42?x=1'
+          # Permissions (B-098a) : la position est accordée avant le lancement, pas la caméra.
+          export AVANT_LANCEMENT='adb shell pm grant dev.naflow.essai.modules android.permission.ACCESS_COARSE_LOCATION'
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-essai-modules.apk \
             dev.naflow.essai.modules "$RUNNER_TEMP/essai/modules"
           journal="$RUNNER_TEMP/essai/modules/logcat.txt"
@@ -365,6 +367,8 @@ jobs:
           grep -F "essai modules : liens ok" "$journal"
           grep -F "essai modules : lien de lancement : naflow-essai://ecran/42?x=1" "$journal"
           grep -F "essai modules : écran allumé ok" "$journal"
+          grep -F "essai modules : permission position : Granted" "$journal"
+          grep -F "essai modules : permission caméra : Undetermined" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1
           fi

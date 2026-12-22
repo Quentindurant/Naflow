@@ -82,7 +82,8 @@ Chaque push sur `main` relance automatiquement ces vérifications ([ci.yml](../.
 | Modules `device` et `application` sur le bureau (Linux) | ✅ | `backend_natif_du_bureau`, `version_enregistree_a_la_compilation` |
 | Modules `device` et `application` sur Android (propriétés système, nom du processus) | 🟡 | `cargo check` ARM64 et ARMv7 ; non testé sur appareil |
 | Modules `device` et `application` sur iOS (Foundation) | 🟡 | `cargo check` appareil et simulateur ; non testé sur appareil |
-| Demande de permissions sur Android / iOS | ❌ | B-098 (Android), avec chaque module (iOS) |
+| État des permissions sur Android (`permissions::status`, B-098a) | ✅ émulateur (CI) | 2 tests de `naflow-modules` : permissions Android selon la version (notifications avant 13, arrière-plan avant 10) et combinaison des réponses (accordée, refusée, jamais demandée, position approximative suffisante, calendrier complet exigé). **Émulateur Android 14, à chaque push** : position accordée par `pm grant` avant le lancement → `Granted` ; caméra déclarée mais jamais demandée → `Undetermined`. Non essayé : `Denied` après un vrai refus (il faut la demande, B-098b), un téléphone physique, Android < 13 |
+| Demande de permissions sur Android / iOS | ❌ | B-098b (Android), avec chaque module (iOS) |
 | CLI `naflow` : `new`, `doctor`, `check`, `sync`, `build android`, `run android` (logique) | ✅ | 32 tests sur machine simulée et dossiers temporaires |
 | `naflow new` → `cargo test` → `naflow build android` → APK, sur une vraie machine Linux | ✅ | Fait à la main le 2026-12-09, puis à chaque CI (jobs Tests et APK) |
 | `naflow run android` sur un vrai téléphone | ⏳ | Commandes `adb` testées sur machine simulée seulement |

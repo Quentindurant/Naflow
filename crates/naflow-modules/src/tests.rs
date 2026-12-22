@@ -6,6 +6,7 @@ use crate::{
     application, backend, clipboard, device, haptics, keep_awake, linking, native_backend, permissions,
     set_thread_backend, AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
+use permissions::{android_status, AndroidState};
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
 fn demander(permission: Permission) -> crate::Result<PermissionStatus> {
@@ -446,4 +447,37 @@ fn lien_de_lancement() {
         linking::initial_url(),
         Err(Error::Unsupported { feature: "lien de lancement", platform: Platform::current() })
     );
+}
+
+#[test]
+fn permissions_android_selon_la_version() {
+    // Notifications : rien à accorder avant Android 13.
+    assert!(Permission::Notifications.android_runtime_permissions(32).is_empty());
+    assert_eq!(Permission::Notifications.android_runtime_permissions(33), ["android.permission.POST_NOTIFICATIONS"]);
+    // Arrière-plan : la position suffit avant Android 10.
+    assert_eq!(
+        Permission::LocationBackground.android_runtime_permissions(28),
+        Permission::Location.android_permissions()
+    );
+    assert_eq!(
+        Permission::LocationBackground.android_runtime_permissions(29),
+        ["android.permission.ACCESS_BACKGROUND_LOCATION"]
+    );
+    assert_eq!(Permission::Camera.android_runtime_permissions(26), ["android.permission.CAMERA"]);
+}
+
+#[test]
+fn etat_android_d_une_permission() {
+    let oui = AndroidState { granted: true, rationale: false };
+    let jamais = AndroidState { granted: false, rationale: false };
+    let refusee = AndroidState { granted: false, rationale: true };
+    assert_eq!(android_status(Permission::Camera, &[oui]), PermissionStatus::Granted);
+    assert_eq!(android_status(Permission::Camera, &[jamais]), PermissionStatus::Undetermined);
+    assert_eq!(android_status(Permission::Camera, &[refusee]), PermissionStatus::Denied);
+    // Rien à accorder (notifications avant Android 13) : acquise.
+    assert_eq!(android_status(Permission::Notifications, &[]), PermissionStatus::Granted);
+    // Position : l'approximative suffit ; le calendrier exige lecture et écriture.
+    assert_eq!(android_status(Permission::Location, &[oui, jamais]), PermissionStatus::Granted);
+    assert_eq!(android_status(Permission::Calendar, &[oui, jamais]), PermissionStatus::Undetermined);
+    assert_eq!(android_status(Permission::Calendar, &[oui, refusee]), PermissionStatus::Denied);
 }

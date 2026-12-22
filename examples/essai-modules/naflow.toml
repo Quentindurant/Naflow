@@ -18,6 +18,9 @@ clipboard = true
 haptics = true
 linking = true
 keep_awake = true
+# Permissions : leur état est lu (la CI accorde la position avant le lancement).
+location = { raison = "Essai de l'état des permissions" }
+camera = { raison = "Essai de l'état des permissions" }
 
 # Liens de l'app : la CI la lance par `naflow-essai://…` (lien de lancement).
 [liens]

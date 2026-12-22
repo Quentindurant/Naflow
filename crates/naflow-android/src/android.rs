@@ -406,3 +406,44 @@ pub fn launch_url() -> Result<Option<String>, Error> {
         Ok((!data.is_empty()).then_some(data))
     })
 }
+
+/// Pour chaque permission Android de `names` (`"android.permission.CAMERA"`…) : accordée
+/// (`checkSelfPermission`), et faut-il expliquer avant de redemander
+/// (`shouldShowRequestPermissionRationale`, vrai après un refus). Ne demande rien et
+/// n'affiche rien. Une permission absente du manifeste n'est jamais accordée.
+pub fn permission_states(names: &[&str]) -> Result<Vec<(bool, bool)>, Error> {
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
+    let Some(app) = app else {
+        return Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)"));
+    };
+    with_activity(&app, |env, activity| {
+        let mut states = Vec::with_capacity(names.len());
+        for name in names {
+            let permission = env.new_string(name)?;
+            // PackageManager.PERMISSION_GRANTED vaut 0.
+            let granted = env
+                .call_method(
+                    activity,
+                    jni_str!("checkSelfPermission"),
+                    jni_sig!("(Ljava/lang/String;)I"),
+                    &[JValue::Object(&permission)],
+                )?
+                .i()?
+                == 0;
+            let rationale = !granted
+                && env
+                    .call_method(
+                        activity,
+                        jni_str!("shouldShowRequestPermissionRationale"),
+                        jni_sig!("(Ljava/lang/String;)Z"),
+                        &[JValue::Object(&permission)],
+                    )?
+                    .z()?;
+            states.push((granted, rationale));
+        }
+        Ok(states)
+    })
+}
