@@ -9,7 +9,7 @@
 //! le focus peut lire le presse-papiers.
 
 use naflow::modules::haptics::{self, Impact, Notification};
-use naflow::modules::{clipboard, keep_awake, linking, Error};
+use naflow::modules::{clipboard, keep_awake, linking, permissions, Error, Permission};
 use naflow::prelude::*;
 
 /// Résultat d'un essai : nom et erreur éventuelle.
@@ -95,6 +95,18 @@ fn ecran_allume() -> Result<(), String> {
     keep_awake::activate().map_err(|e| format!("activation : {e}"))
 }
 
+/// Lit l'état de deux permissions déclarées dans `naflow.toml`, sans rien demander
+/// (`checkSelfPermission` sur Android). La CI accorde la position (`pm grant`) avant le
+/// lancement et laisse la caméra : elle attend « position : Granted » et
+/// « caméra : Undetermined ».
+fn etat_des_permissions() -> Result<(), String> {
+    for (permission, nom) in [(Permission::Location, "position"), (Permission::Camera, "caméra")] {
+        let etat = permissions::status(permission).map_err(|e| format!("{nom} : {e}"))?;
+        log::info!("essai modules : permission {nom} : {etat:?}");
+    }
+    Ok(())
+}
+
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
     let essais = vec![
@@ -102,6 +114,7 @@ pub fn essais() -> Vec<Essai> {
         Essai { nom: "haptique", erreur: retour_haptique().err() },
         Essai { nom: "liens", erreur: liens().err() },
         Essai { nom: "écran allumé", erreur: ecran_allume().err() },
+        Essai { nom: "permissions", erreur: etat_des_permissions().err() },
     ];
     for essai in &essais {
         match essai.erreur {

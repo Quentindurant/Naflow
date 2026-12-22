@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-22 (3) — État des permissions sur Android (B-098a)
+- Élément : B-098, découpé (B-098a l'état, B-098b la demande). Il débloquera B-064d.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - `Permission::android_runtime_permissions(api)`. Notifications : rien avant Android 13.
+    Arrière-plan : la position suffit avant Android 10. Galerie avant 13 : non gérée, car
+    `READ_EXTERNAL_STORAGE` n'est pas dans le manifeste.
+  - `permissions::android_status` : accordée, `Denied` si une explication est attendue,
+    sinon `Undetermined`. La position est accordée avec l'approximative seule.
+  - `naflow_android::permission_states` (JNI : `checkSelfPermission`,
+    `shouldShowRequestPermissionRationale`), sans nouveau bloc `unsafe`.
+  - L'app d'essai déclare `location` et `camera`. Le script d'émulateur accepte
+    `AVANT_LANCEMENT` (`pm grant`).
+- Étudié pour B-098b : cargo-apk 0.10 ne déclare qu'une activité, donc pas d'activité Java
+  dédiée. Piste retenue : un `Fragment` Java sans interface (à décider par un ADR).
+- Vérifié : tests ; clippy Android de `naflow-modules`, `naflow-android` et de l'exemple.
+  L'émulateur (pas de KVM ici) ne tourne qu'en CI.
+- PR : à venir.
+- Prochain passage : B-098b (ADR puis demande), ou B-013c3.
+
 ## 2026-12-22 (2) — Rapport Next.js dans l'action GitHub (B-013c2)
 - Élément : B-013c2 (priorités n° 1 et n° 3).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

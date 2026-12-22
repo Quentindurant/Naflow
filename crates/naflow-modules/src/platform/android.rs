@@ -1,14 +1,15 @@
 //! Android : propriétés système (`ro.*`) et nom du processus ; les API Java (presse-papiers)
 //! passent par `naflow-android`, où le JNI est confiné.
 //!
-//! Les demandes de permission ne sont pas encore branchées : `NativeActivity` ne reçoit pas
-//! `onRequestPermissionsResult` (voir B-098 dans le backlog).
+//! L'état des permissions est lu (`checkSelfPermission`) ; leur **demande** n'est pas encore
+//! branchée : `NativeActivity` ne reçoit pas `onRequestPermissionsResult` (B-098b).
 
 use android_system_properties::AndroidSystemProperties;
 
 use crate::application::{build_info, AppInfo};
 use crate::parse::{is_android_emulator, non_empty, package_from_cmdline};
-use crate::{Backend, DeviceInfo, Error, Platform, Result};
+use crate::permissions::{android_status, AndroidState};
+use crate::{Backend, DeviceInfo, Error, Permission, PermissionStatus, Platform, Result};
 
 pub(crate) struct AndroidBackend;
 
@@ -39,6 +40,17 @@ impl Backend for AndroidBackend {
         let mut systeme = AppInfo::new();
         systeme.id = id;
         systeme.or(build_info())
+    }
+
+    fn permission_status(&self, permission: Permission) -> Result<PermissionStatus> {
+        // Niveau d'API inconnu (propriété illisible) : celui de l'émulateur de la CI, prudent
+        // pour les notifications (permission à demander).
+        let api = self.device().android_api_level.unwrap_or(34);
+        let names = permission.android_runtime_permissions(api);
+        let states = naflow_android::permission_states(names).map_err(|e| Error::Platform(e.to_string()))?;
+        let states: Vec<AndroidState> =
+            states.into_iter().map(|(granted, rationale)| AndroidState { granted, rationale }).collect();
+        Ok(android_status(permission, &states))
     }
 
     fn clipboard_get(&self) -> Result<Option<String>> {
