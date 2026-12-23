@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-23 (4) — Dependabot taffy, puis demande de permission par le pont (B-064d)
+- Réparer d'abord : PR Dependabot #70 (`taffy` 0.17, moteur de mise en page). CI verte,
+  mais elle corrige des calculs flexbox. J'ai donc régénéré les 4 captures avec 0.17 :
+  pixels identiques à celles du dépôt. Fusionnée.
+- Élément : B-064d (priorités n° 1 et n° 5), débloqué par B-098b2.
+- Fait :
+  - `Bridge::handle_async` : réponse immédiate (`Some`), ou plus tard par un rappel pour
+    `permissions.request`. `handle` refuse une méthode asynchrone. La liste blanche et
+    `[web] pont` acceptent `permissions.request`.
+  - Coque Android : `bridge(url, message, génération)` renvoie `null` quand la réponse
+    viendra plus tard. `WebShell.repondre` la poste au port en cours, seulement s'il est
+    du même numéro.
+  - Trouvé en chemin : dans la coque web, la fenêtre de l'activité n'a jamais le focus
+    (WebView dans un `Dialog`). Le suivi de la demande aurait attendu 10 min.
+    `naflow_android::set_window_focus_check`, branché par la coque sur `WebShell.aLeFocus`.
+  - `@naflow/bridge` : `permissions.status` et `request`, types, repli par l'API
+    Permissions.
+  - Essai sur émulateur : bouton « Demander la caméra » dans `web-shell-essai`.
+- Vérifié en local : tests Rust et Node, `tsc`, clippy Android. L'émulateur ne tourne
+  qu'en CI.
+- PR : à venir.
+- Prochain passage : B-098c (trace des demandes, refus définitif rapide), ou B-013c3.
+
 ## 2026-12-23 (3) — PR Dependabot : trois fusionnées, oxc gardé à 0.158
 - Élément : réparer d'abord. 7 PR Dependabot ouvertes ; CI de `main` verte.
 - Fait :

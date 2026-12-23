@@ -142,3 +142,31 @@ export const linking = {
     }),
   getInitialURL: () => call("linking.getInitialURL", null, () => null),
 };
+
+/** Noms de l'API Permissions des navigateurs, quand ils diffèrent. */
+const WEB_PERMISSIONS = { location: "geolocation", locationBackground: "geolocation" };
+const WEB_STATES = { granted: "granted", denied: "denied", prompt: "undetermined" };
+
+/** État lu par l'API Permissions du navigateur ; « undetermined » si elle ne le dit pas. */
+async function webPermission(name) {
+  const nav = browserWindow() && browserWindow().navigator;
+  if (!nav || !nav.permissions || !nav.permissions.query) return "undetermined";
+  try {
+    const result = await nav.permissions.query({ name: WEB_PERMISSIONS[name] || String(name) });
+    return WEB_STATES[result.state] || "undetermined";
+  } catch {
+    return "undetermined";
+  }
+}
+
+/**
+ * Permissions (caméra, position…). Dans l'app, `request` affiche la demande du système et
+ * attend la réponse de l'utilisateur ; les deux méthodes doivent être ouvertes au site
+ * (`[web] pont` dans naflow.toml). Dans un navigateur, l'état vient de l'API Permissions s'il
+ * existe ; `request` ne fait que le lire (la demande vient de l'API web elle-même, par
+ * exemple `getUserMedia`).
+ */
+export const permissions = {
+  status: (name) => call("permissions.status", String(name), () => webPermission(name)),
+  request: (name) => call("permissions.request", String(name), () => webPermission(name)),
+};

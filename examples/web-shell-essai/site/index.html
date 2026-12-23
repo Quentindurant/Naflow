@@ -19,6 +19,10 @@
        « Pont : android, refus not_allowed, ua naflow » (appareil lu, vibration jouée,
        lecture du presse-papiers refusée par la liste blanche, repère dans le user-agent). -->
   <p id="pont">Pont : en attente</p>
+  <!-- Demande de permission par le pont (B-064d) : réponse différée, après la fenêtre du
+       système. L'essai touche le bouton, accepte la fenêtre, puis lit « Caméra : granted ». -->
+  <a href="#" id="camera">Demander la caméra</a>
+  <p id="reponse-camera">Caméra : en attente</p>
   <script>
     (function () {
       function ecrire(texte) { document.getElementById("pont").textContent = "Pont : " + texte; }
@@ -39,6 +43,14 @@
           function (e) { ecrire("échec " + (e.code || e.message)); }
         );
       }
+      document.getElementById("camera").addEventListener("click", function (event) {
+        event.preventDefault();
+        var sortie = document.getElementById("reponse-camera");
+        window.naflow.call("permissions.request", "camera").then(
+          function (etat) { sortie.textContent = "Caméra : " + etat; },
+          function (e) { sortie.textContent = "Caméra : refus " + (e.code || e.message); }
+        );
+      });
       if (window.naflow) window.naflow.ready.then(essai);
       else window.addEventListener("naflowready", essai);
     })();

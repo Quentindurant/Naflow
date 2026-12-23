@@ -107,12 +107,13 @@ impl Bridge {
         Bridge { shell, methods: DEFAULT_METHODS.iter().map(|m| m.to_string()).collect() }
     }
 
-    /// Remplace la liste blanche. Une méthode inconnue ou asynchrone est refusée.
+    /// Remplace la liste blanche. Une méthode inconnue est refusée ; les méthodes
+    /// asynchrones (`permissions.request`) demandent [`Bridge::handle_async`].
     pub fn with_methods<S: AsRef<str>>(mut self, methods: &[S]) -> Result<Self, String> {
         let mut list = Vec::new();
         for method in methods {
             let method = method.as_ref();
-            if !modules::METHODS.contains(&method) {
+            if !modules::METHODS.contains(&method) && !modules::ASYNC_METHODS.contains(&method) {
                 return Err(format!("méthode « {method} » inconnue du pont"));
             }
             list.push(method.to_string());
@@ -129,18 +130,61 @@ impl Bridge {
     /// Traite le message `message` envoyé par la page `page_url` ; renvoie la réponse JSON :
     /// `{"id": n, "ok": valeur}` ou `{"id": n, "error": {"code": …, "message": …}}`
     /// (`id` vaut `null` si le message est illisible).
+    ///
+    /// Une méthode asynchrone (`permissions.request`) n'est pas traitée ici : elle répond
+    /// [`Refusal::Failed`] ; le transport doit appeler [`Bridge::handle_async`].
     pub fn handle(&self, page_url: &str, message: &str) -> String {
-        let (id, result) = self.process(page_url, message);
-        let mut reply = Map::new();
-        reply.insert("id".into(), id);
-        match result {
-            Ok(value) => reply.insert("ok".into(), value),
-            Err((refusal, text)) => reply.insert("error".into(), json!({ "code": refusal.code(), "message": text })),
-        };
-        Value::Object(reply).to_string()
+        match self.check(page_url, message) {
+            Err((id, refusal)) => reply_json(id, Err(refusal)),
+            Ok(call) if modules::ASYNC_METHODS.contains(&call.method.as_str()) => reply_json(
+                call.id,
+                Err((Refusal::Failed, format!("méthode « {} » asynchrone : handle_async", call.method))),
+            ),
+            Ok(call) => {
+                let result = modules::call(&call.method, &call.params).map_err(|e| (Refusal::Failed, e));
+                reply_json(call.id, result)
+            }
+        }
     }
 
-    fn process(&self, page_url: &str, message: &str) -> (Value, Result<Value, (Refusal, String)>) {
+    /// Comme [`Bridge::handle`], pour toutes les méthodes : renvoie la réponse tout de suite
+    /// (`Some`), ou `None` pour une méthode asynchrone dont la réponse sera donnée plus tard
+    /// à `reply` (sur un autre thread, quand l'utilisateur aura répondu). `reply` n'est
+    /// appelé que dans ce second cas, une seule fois.
+    pub fn handle_async(
+        &self,
+        page_url: &str,
+        message: &str,
+        reply: impl FnOnce(String) + Send + 'static,
+    ) -> Option<String> {
+        match self.check(page_url, message) {
+            Err((id, refusal)) => Some(reply_json(id, Err(refusal))),
+            Ok(call) if modules::ASYNC_METHODS.contains(&call.method.as_str()) => {
+                let id = call.id;
+                modules::call_async(&call.method, &call.params, move |result| {
+                    reply(reply_json(id, result.map_err(|e| (Refusal::Failed, e))))
+                });
+                None
+            }
+            Ok(call) => {
+                let result = modules::call(&call.method, &call.params).map_err(|e| (Refusal::Failed, e));
+                Some(reply_json(call.id, result))
+            }
+        }
+    }
+
+    /// Vérifie le message (origine, taille, forme, liste blanche) ; renvoie l'appel à faire,
+    /// ou l'`id` (`null` si illisible) et le refus.
+    fn check(&self, page_url: &str, message: &str) -> Result<Call, (Value, (Refusal, String))> {
+        let (id, result) = self.process(page_url, message);
+        match result {
+            Ok((method, params)) => Ok(Call { id, method, params }),
+            Err(refusal) => Err((id, refusal)),
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn process(&self, page_url: &str, message: &str) -> (Value, Result<(String, Value), (Refusal, String)>) {
         // L'origine d'abord : une page hors périmètre n'obtient même pas l'analyse du message.
         let in_scope = Url::parse(page_url).is_ok_and(|url| self.shell.is_in_scope(&url));
         if !in_scope {
@@ -169,9 +213,26 @@ impl Bridge {
             return (id, Err((Refusal::NotAllowed, format!("méthode « {method} » non ouverte au site"))));
         }
         let params = fields.get("params").cloned().unwrap_or(Value::Null);
-        let result = modules::call(method, &params).map_err(|e| (Refusal::Failed, e));
-        (id, result)
+        (id, Ok((method.to_string(), params)))
     }
+}
+
+/// Un appel accepté par la liste blanche.
+struct Call {
+    id: Value,
+    method: String,
+    params: Value,
+}
+
+/// La réponse JSON : `{"id": n, "ok": valeur}` ou `{"id": n, "error": {"code", "message"}}`.
+fn reply_json(id: Value, result: Result<Value, (Refusal, String)>) -> String {
+    let mut reply = Map::new();
+    reply.insert("id".into(), id);
+    match result {
+        Ok(value) => reply.insert("ok".into(), value),
+        Err((refusal, text)) => reply.insert("error".into(), json!({ "code": refusal.code(), "message": text })),
+    };
+    Value::Object(reply).to_string()
 }
 
 #[cfg(test)]

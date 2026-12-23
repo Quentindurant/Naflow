@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Demande de permission depuis un site** (B-064d) : `window.naflow.call("permissions.request",
+  "camera")` et `permissions.request` dans `@naflow/bridge`.
+  - La promesse est tenue quand l'utilisateur a répondu à la fenêtre du système.
+  - La méthode est à ouvrir dans `[web] pont`, avec le module de la permission.
+  - Une réponse tardive n'est envoyée qu'à la page qui l'a demandée.
+  - `@naflow/bridge` gagne aussi `permissions.status`, avec l'API Permissions comme repli
+    dans un navigateur.
 - **Demande de permission sur Android** (B-098b2, [ADR 0015](docs/adr/0015-demande-de-permission-android.md)).
   `permissions::request` (et `permissions.request` en TypeScript) affiche la fenêtre du
   système et rend `Granted`, `Denied` ou `DeniedForever`, sur le thread de l'interface.

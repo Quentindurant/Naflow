@@ -476,7 +476,21 @@ pub fn permission_states(names: &[&str]) -> Result<Vec<(bool, bool)>, Error> {
 /// Code de requête des demandes de permission (« NF ») : aucune réponse n'est lue par code.
 const PERMISSION_REQUEST_CODE: i32 = 0x4E46;
 
+/// Lecture du focus fournie par une coque qui affiche l'interface dans sa propre fenêtre.
+type FocusCheck = Box<dyn Fn() -> Result<bool, String> + Send + Sync>;
+static FOCUS_CHECK: RwLock<Option<FocusCheck>> = RwLock::new(None);
+
+/// Pour une coque qui affiche l'interface dans **sa propre fenêtre** (la coque web : un
+/// `Dialog` plein écran) : la fenêtre de l'activité n'a alors jamais le focus, et le suivi
+/// d'une demande de permission doit lire celui de la fenêtre de la coque.
+pub fn set_window_focus_check(check: impl Fn() -> Result<bool, String> + Send + Sync + 'static) {
+    *FOCUS_CHECK.write().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(check));
+}
+
 fn has_window_focus(app: &AndroidApp) -> Result<bool, Error> {
+    if let Some(check) = FOCUS_CHECK.read().unwrap_or_else(PoisonError::into_inner).as_ref() {
+        return check().map_err(Error::new);
+    }
     with_activity(app, |env, activity| env.call_method(activity, jni_str!("hasWindowFocus"), jni_sig!("()Z"), &[])?.z())
 }
 
