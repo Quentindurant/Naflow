@@ -32,7 +32,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - Essai sur émulateur : bouton « Demander la caméra » dans `web-shell-essai`.
 - Vérifié en local : tests Rust et Node, `tsc`, clippy Android. L'émulateur ne tourne
   qu'en CI.
-- PR : à venir.
+- PR : #71, fusionnée (14 jobs verts au premier essai ; sur l'émulateur, la page reçoit « Caméra : granted »).
 - Prochain passage : B-098c (trace des demandes, refus définitif rapide), ou B-013c3.
 
 ## 2026-12-23 (3) — PR Dependabot : trois fusionnées, oxc gardé à 0.158
