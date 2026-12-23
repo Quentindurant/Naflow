@@ -30,7 +30,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     (la fenêtre passerait devant le contrôle « au premier plan » du script).
   - Script `accepter-permission-emulateur.sh`.
 - Vérifié en local : tests, clippy Android. L'essai sur émulateur ne tourne qu'en CI.
-- PR : à venir.
+- PR : #60, fusionnée (14 jobs verts au premier essai ; sur l'émulateur : demande acceptée, « demande caméra : Granted » sur le thread de l'interface, puis status Granted).
 - Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
 
 ## 2026-12-22 (4) — Retour sur le thread de l'interface (B-098b1, ADR 0014)
