@@ -10,8 +10,11 @@
 //! la référence de l'activité (fenêtre). Les réglages de la fenêtre passent par une petite
 //! classe Java compilée en dex (`java/`), qui s'exécute sur le thread UI.
 //!
-//! Sur les autres plateformes, la crate est vide.
+//! Sur les autres plateformes, seul le suivi d'une demande de permission ([`suivi`], sans
+//! JNI) est compilé, pour être testé.
 #![deny(unsafe_code)]
+
+pub mod suivi;
 
 #[cfg(target_os = "android")]
 mod android;

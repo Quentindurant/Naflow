@@ -475,25 +475,24 @@ pub fn permission_states(names: &[&str]) -> Result<Vec<(bool, bool)>, Error> {
 
 /// Code de requête des demandes de permission (« NF ») : aucune réponse n'est lue par code.
 const PERMISSION_REQUEST_CODE: i32 = 0x4E46;
-/// Temps laissé à la fenêtre du système pour apparaître (l'activité perd le focus) ; passé ce
-/// délai, Android a répondu sans rien afficher (permission refusée définitivement).
-const DIALOG_APPEAR: std::time::Duration = std::time::Duration::from_secs(3);
-/// Temps laissé à l'utilisateur pour répondre.
-const DIALOG_ANSWER: std::time::Duration = std::time::Duration::from_secs(600);
-const POLL: std::time::Duration = std::time::Duration::from_millis(100);
 
 fn has_window_focus(app: &AndroidApp) -> Result<bool, Error> {
     with_activity(app, |env, activity| env.call_method(activity, jni_str!("hasWindowFocus"), jni_sig!("()Z"), &[])?.z())
 }
 
 /// Demande les permissions `names` à l'utilisateur, puis appelle `done` **sur un thread
-/// d'arrière-plan** avec leur état ([`permission_states`]) une fois la fenêtre du système
-/// refermée.
+/// d'arrière-plan** avec leur état ([`permission_states`]) une fois la demande terminée, et
+/// la façon dont elle s'est terminée ([`crate::suivi::Fin::Repondu`] si la fenêtre du
+/// système a été vue, [`crate::suivi::Fin::SansFenetre`] sinon).
 ///
 /// `NativeActivity` ne transmet pas `onRequestPermissionsResult` : la fin de la demande se
 /// voit au focus de la fenêtre de l'app, qu'elle perd pendant que la fenêtre du système est
-/// affichée et retrouve ensuite (ADR 0015).
-pub fn request_permissions(names: &[&str], done: impl FnOnce(Result<Vec<(bool, bool)>, Error>) + Send + 'static) {
+/// affichée et retrouve ensuite (ADR 0015, [`crate::suivi`]).
+pub fn request_permissions(
+    names: &[&str],
+    done: impl FnOnce(Result<(Vec<(bool, bool)>, crate::suivi::Fin), Error>) + Send + 'static,
+) {
+    use crate::suivi::{suivre, Delais, Fin};
     let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
     let Some(app) = app else {
         return done(Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)")));
@@ -521,23 +520,13 @@ pub fn request_permissions(names: &[&str], done: impl FnOnce(Result<Vec<(bool, b
         return done(Err(e));
     }
     std::thread::spawn(move || {
-        let wait = |focused: bool, limit: std::time::Duration| -> Result<bool, Error> {
-            let end = std::time::Instant::now() + limit;
-            while std::time::Instant::now() < end {
-                if has_window_focus(&app)? == focused {
-                    return Ok(true);
-                }
-                std::thread::sleep(POLL);
-            }
-            Ok(false)
-        };
         let result = (|| {
-            // La fenêtre du système apparaît (perte du focus), puis se referme.
-            if wait(false, DIALOG_APPEAR)? && !wait(true, DIALOG_ANSWER)? {
+            let fin = suivre(Delais::default(), || has_window_focus(&app), std::thread::sleep)?;
+            if fin == Fin::SansReponse {
                 return Err(Error::new("pas de réponse à la demande de permission"));
             }
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            permission_states(&names)
+            Ok((permission_states(&names)?, fin))
         })();
         done(result);
     });

@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-23 (2) — Première demande de permission sur téléphone lent (B-098d)
+- Élément : B-098d, signalé par la session parente après la PR #60. Placé avant B-064d,
+  car c'est le premier contact de l'utilisateur avec la permission.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - Le suivi par le focus devient une fonction pure, `naflow_android::suivi::suivre`
+    (temps compté en pas, compilée et testée sur le poste).
+  - Délai d'apparition de 10 s. Sans fenêtre, rien n'est conclu : `android_status`, jamais
+    `DeniedForever`. La fin du suivi est transmise au backend.
+  - ADR 0015 amendé.
+- Vérifié : 5 tests au temps simulé, contre-test avec l'ancien délai (2 échecs). Clippy
+  Android. L'essai sur émulateur (fenêtre rapide, acceptée) doit rester vert.
+- PR : à venir.
+- Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
+
 ## 2026-12-23 — Demande de permission sur Android (B-098b2, ADR 0015)
 - Élément : B-098b2 (dernière étape de la demande ; elle débloque B-064d).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
