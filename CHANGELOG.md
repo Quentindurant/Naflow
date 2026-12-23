@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Demande de permission sur Android** (B-098b2, [ADR 0015](docs/adr/0015-demande-de-permission-android.md)).
+  `permissions::request` (et `permissions.request` en TypeScript) affiche la fenêtre du
+  système et rend `Granted`, `Denied` ou `DeniedForever`, sur le thread de l'interface.
+  - Une permission déjà accordée répond tout de suite, sans fenêtre.
+  - La fin de la demande se voit au focus de la fenêtre de l'app : ni `Fragment`, ni
+    nouveau code `unsafe`.
 - **Retour sur le thread de l'interface** (`naflow_core::ui`, [ADR 0014](docs/adr/0014-file-du-thread-de-l-interface.md),
   B-098b1).
   - Code d'un autre thread (réponse d'Android, travail en arrière-plan) : il confie une

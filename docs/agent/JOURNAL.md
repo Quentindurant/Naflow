@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-23 — Demande de permission sur Android (B-098b2, ADR 0015)
+- Élément : B-098b2 (dernière étape de la demande ; elle débloque B-064d).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Choix revu avant de coder :
+  - Écarté : le `Fragment` prévu par l'ADR 0014. Après la mort du processus, Android
+    réinstancie les fragments avec le chargeur de l'app, qui ne connaît pas le dex chargé
+    en mémoire : plantage. Il fallait aussi un troisième bloc `unsafe`.
+  - Retenu (ADR 0015) : `requestPermissions` (classe Java `Permissions`), fin de la
+    demande vue au focus de la fenêtre, état relu.
+- Fait :
+  - `naflow-android` : chargeur du dex commun (`dex_loader`, `dex_class`) et
+    `request_permissions`.
+  - `naflow-modules` : `android_status_after_request`, et `request_permission` du backend
+    Android (réponse postée sur le thread de l'interface).
+  - App d'essai : demande de la caméra depuis l'interface, 12 s après les autres essais
+    (la fenêtre passerait devant le contrôle « au premier plan » du script).
+  - Script `accepter-permission-emulateur.sh`.
+- Vérifié en local : tests, clippy Android. L'essai sur émulateur ne tourne qu'en CI.
+- PR : à venir.
+- Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
+
 ## 2026-12-22 (4) — Retour sur le thread de l'interface (B-098b1, ADR 0014)
 - Élément : B-098b (la demande de permission), découpé. En préparant la demande, j'ai
   constaté qu'aucun mécanisme ne ramenait une réponse sur le thread de l'interface. Or

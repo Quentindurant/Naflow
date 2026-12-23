@@ -264,8 +264,12 @@ pub fn open_url(url: &str) -> Result<(), Error> {
 static DEX: &[u8] = include_bytes!(env!("NAFLOW_ANDROID_DEX"));
 /// Pourquoi le dex est vide, le cas échéant.
 const DEX_ERROR: &str = include_str!(env!("NAFLOW_ANDROID_DEX_ERREUR"));
+/// Le chargeur des classes du dex, créé une fois par processus.
+static DEX_LOADER: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 /// La classe `dev.naflow.android.Fenetre`, chargée une fois par processus.
 static FENETRE: OnceLock<Global<JClass<'static>>> = OnceLock::new();
+/// La classe `dev.naflow.android.Permissions`, chargée une fois par processus.
+static PERMISSIONS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
 /// L'activité en cours, confiée par la coque native au démarrage, et l'état voulu de
 /// l'écran (réappliqué si Android recrée l'activité dans le même processus).
@@ -321,11 +325,11 @@ fn with_activity<T>(
     })
 }
 
-/// Charge la classe `Fenetre` depuis le dex embarqué (une fois par processus), avec le
+/// Le chargeur des classes Java du dex embarqué (créé une fois par processus), avec le
 /// chargeur de classes de l'app comme parent.
-fn fenetre_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<&'static Global<JClass<'static>>, JniError> {
-    if let Some(class) = FENETRE.get() {
-        return Ok(class);
+fn dex_loader(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<&'static Global<JObject<'static>>, JniError> {
+    if let Some(loader) = DEX_LOADER.get() {
+        return Ok(loader);
     }
     let bytes = env.byte_array_from_slice(DEX)?;
     let buffer = env
@@ -343,10 +347,27 @@ fn fenetre_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<&'static G
         jni_sig!("(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
         &[JValue::Object(&buffer), JValue::Object(&parent)],
     )?;
-    let name = env.new_string("dev.naflow.android.Fenetre")?;
+    let global = env.new_global_ref(&loader)?;
+    let _ = DEX_LOADER.set(global);
+    DEX_LOADER.get().ok_or(JniError::NullPtr("chargeur du dex"))
+}
+
+/// Une classe du dex embarqué (`"dev.naflow.android.Fenetre"`), chargée une fois et gardée
+/// dans `cache`.
+fn dex_class(
+    env: &mut Env<'_>,
+    activity: &JObject<'_>,
+    cache: &'static OnceLock<Global<JClass<'static>>>,
+    name: &str,
+) -> Result<&'static Global<JClass<'static>>, JniError> {
+    if let Some(class) = cache.get() {
+        return Ok(class);
+    }
+    let loader = dex_loader(env, activity)?;
+    let name = env.new_string(name)?;
     let class = env
         .call_method(
-            &loader,
+            loader,
             jni_str!("loadClass"),
             jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
             &[JValue::Object(&name)],
@@ -354,16 +375,20 @@ fn fenetre_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<&'static G
         .l()?;
     let class = env.cast_local::<JClass>(class)?;
     let global = env.new_global_ref(&class)?;
-    let _ = FENETRE.set(global);
-    FENETRE.get().ok_or(JniError::NullPtr("classe Fenetre"))
+    let _ = cache.set(global);
+    cache.get().ok_or(JniError::NullPtr("classe du dex"))
+}
+
+fn dex_missing() -> Option<Error> {
+    DEX.is_empty().then(|| Error::new(format!("classes Java absentes de l'app : {DEX_ERROR}")))
 }
 
 fn apply_keep_screen_on(app: &AndroidApp, on: bool) -> Result<(), Error> {
-    if DEX.is_empty() {
-        return Err(Error::new(format!("classes Java absentes de l'app : {DEX_ERROR}")));
+    if let Some(e) = dex_missing() {
+        return Err(e);
     }
     with_activity(app, |env, activity| {
-        let class = fenetre_class(env, activity)?;
+        let class = dex_class(env, activity, &FENETRE, "dev.naflow.android.Fenetre")?;
         env.call_static_method(
             class,
             jni_str!("garderEcranAllume"),
@@ -446,4 +471,74 @@ pub fn permission_states(names: &[&str]) -> Result<Vec<(bool, bool)>, Error> {
         }
         Ok(states)
     })
+}
+
+/// Code de requête des demandes de permission (« NF ») : aucune réponse n'est lue par code.
+const PERMISSION_REQUEST_CODE: i32 = 0x4E46;
+/// Temps laissé à la fenêtre du système pour apparaître (l'activité perd le focus) ; passé ce
+/// délai, Android a répondu sans rien afficher (permission refusée définitivement).
+const DIALOG_APPEAR: std::time::Duration = std::time::Duration::from_secs(3);
+/// Temps laissé à l'utilisateur pour répondre.
+const DIALOG_ANSWER: std::time::Duration = std::time::Duration::from_secs(600);
+const POLL: std::time::Duration = std::time::Duration::from_millis(100);
+
+fn has_window_focus(app: &AndroidApp) -> Result<bool, Error> {
+    with_activity(app, |env, activity| env.call_method(activity, jni_str!("hasWindowFocus"), jni_sig!("()Z"), &[])?.z())
+}
+
+/// Demande les permissions `names` à l'utilisateur, puis appelle `done` **sur un thread
+/// d'arrière-plan** avec leur état ([`permission_states`]) une fois la fenêtre du système
+/// refermée.
+///
+/// `NativeActivity` ne transmet pas `onRequestPermissionsResult` : la fin de la demande se
+/// voit au focus de la fenêtre de l'app, qu'elle perd pendant que la fenêtre du système est
+/// affichée et retrouve ensuite (ADR 0015).
+pub fn request_permissions(names: &[&str], done: impl FnOnce(Result<Vec<(bool, bool)>, Error>) + Send + 'static) {
+    let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
+    let Some(app) = app else {
+        return done(Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)")));
+    };
+    if let Some(e) = dex_missing() {
+        return done(Err(e));
+    }
+    let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+    let sent = with_activity(&app, |env, activity| {
+        let class = dex_class(env, activity, &PERMISSIONS, "dev.naflow.android.Permissions")?;
+        let array = env.new_object_array(names.len() as i32, jni_str!("java/lang/String"), JObject::null())?;
+        for (i, name) in names.iter().enumerate() {
+            let name = env.new_string(name)?;
+            array.set_element(env, i, &name)?;
+        }
+        env.call_static_method(
+            class,
+            jni_str!("demander"),
+            jni_sig!("(Landroid/app/Activity;[Ljava/lang/String;I)V"),
+            &[JValue::Object(activity), JValue::Object(&array), JValue::Int(PERMISSION_REQUEST_CODE)],
+        )?;
+        Ok(())
+    });
+    if let Err(e) = sent {
+        return done(Err(e));
+    }
+    std::thread::spawn(move || {
+        let wait = |focused: bool, limit: std::time::Duration| -> Result<bool, Error> {
+            let end = std::time::Instant::now() + limit;
+            while std::time::Instant::now() < end {
+                if has_window_focus(&app)? == focused {
+                    return Ok(true);
+                }
+                std::thread::sleep(POLL);
+            }
+            Ok(false)
+        };
+        let result = (|| {
+            // La fenêtre du système apparaît (perte du focus), puis se referme.
+            if wait(false, DIALOG_APPEAR)? && !wait(true, DIALOG_ANSWER)? {
+                return Err(Error::new("pas de réponse à la demande de permission"));
+            }
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            permission_states(&names)
+        })();
+        done(result);
+    });
 }

@@ -49,6 +49,9 @@ existe pas. Aucun mécanisme ne permettait non plus de réveiller la boucle d'é
   dessinée en arrière-plan.
 
 ## Suite prévue : la demande de permission sur Android (B-098b2)
+> Note du 2026-12-23 : la piste du `Fragment` a été écartée. Voir
+> [ADR 0015](0015-demande-de-permission-android.md) (focus de la fenêtre, sans `unsafe`).
+
 `NativeActivity` ne reçoit pas `onRequestPermissionsResult`, et cargo-apk 0.10 ne déclare
 qu'une seule activité. La piste est un `android.app.Fragment` Java **sans interface**,
 ajouté à l'activité, qui appelle `requestPermissions` et reçoit sa réponse : l'activité la

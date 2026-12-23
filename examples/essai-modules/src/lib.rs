@@ -125,15 +125,61 @@ pub fn essais() -> Vec<Essai> {
     essais
 }
 
+/// Demande la caméra **depuis le thread de l'interface**, comme une app, et attend la
+/// réponse : la CI touche « Pendant l'utilisation de l'app » dans la fenêtre du système. La
+/// demande part par la file de l'interface (réveil de la boucle) et la réponse y revient
+/// (ADR 0014, ADR 0015). Seulement sur Android : ailleurs, personne ne répondrait.
+#[cfg(target_os = "android")]
+fn demande_camera(interface: naflow::core::ui::UiHandle) -> Essai {
+    let (tx, rx) = std::sync::mpsc::channel();
+    interface.post(move || {
+        let interface = std::thread::current().id();
+        permissions::request(Permission::Camera, move |reponse| {
+            let sur_l_interface = std::thread::current().id() == interface;
+            let _ = tx.send((reponse, sur_l_interface));
+        });
+    });
+    let erreur = match rx.recv_timeout(std::time::Duration::from_secs(90)) {
+        Ok((Ok(etat), true)) => {
+            log::info!("essai modules : demande caméra : {etat:?}");
+            None
+        }
+        Ok((Ok(_), false)) => Some("réponse reçue hors du thread de l'interface".into()),
+        Ok((Err(e), _)) => Some(e.to_string()),
+        Err(_) => Some("pas de réponse en 90 s".into()),
+    };
+    if let Ok(etat) = permissions::status(Permission::Camera) {
+        log::info!("essai modules : permission caméra après la demande : {etat:?}");
+    }
+    Essai { nom: "demande de permission", erreur }
+}
+
+/// Délai entre les essais et la demande de permission (Android).
+#[cfg(target_os = "android")]
+const DELAI_DEMANDE: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// Délai avant les essais, le temps que la fenêtre soit affichée et ait le focus.
 const DELAI: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// L'écran ; les essais tournent sur un fil à part, après [`DELAI`], et leurs résultats
 /// vont dans les journaux.
 pub fn app() -> impl View {
-    std::thread::spawn(|| {
+    #[cfg(target_os = "android")]
+    let interface = naflow::core::ui::handle();
+    std::thread::spawn(move || {
         std::thread::sleep(DELAI);
         essais();
+        #[cfg(target_os = "android")]
+        {
+            // La fenêtre de permission passe devant l'app : on attend que la CI ait vérifié
+            // que l'app est au premier plan (10 s après le lancement).
+            std::thread::sleep(DELAI_DEMANDE);
+            let essai = demande_camera(interface);
+            match essai.erreur {
+                None => log::info!("{}", essai.ligne()),
+                Some(_) => log::error!("{}", essai.ligne()),
+            }
+        }
         log::info!("essai modules : terminé");
     });
     safe_area(
