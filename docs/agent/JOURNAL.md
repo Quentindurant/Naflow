@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     du projet est 1.97 (ADR 0013).
   - `.github/dependabot.yml` : crates `oxc_*` groupées, versions ≥ 0.159 ignorées. B-048
     au backlog pour la montée, liée au MSRV.
-- PR : à venir.
+- PR : #69, fusionnée (14 jobs verts).
 - Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
 
 ## 2026-12-23 (2) — Première demande de permission sur téléphone lent (B-098d)
