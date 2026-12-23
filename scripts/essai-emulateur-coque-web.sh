@@ -133,6 +133,12 @@ attendre "$ACCUEIL"
 au_premier_plan || echec "le bouton retour a quitté l'app au lieu de revenir à l'accueil"
 echo "✅ bouton retour avec historique : retour à l'accueil, l'app reste ouverte"
 
+toucher "Demander la caméra"
+"$(dirname "$0")/accepter-permission-emulateur.sh" 30 || echec "la demande de permission ne s'est pas affichée"
+attendre "Caméra : granted" 30
+adb exec-out screencap -p > "$SORTIE/3-camera.png"
+echo "✅ pont window.naflow : permissions.request accordée, réponse différée reçue par la page"
+
 toucher "Lien extérieur"
 sleep 5
 if au_premier_plan; then

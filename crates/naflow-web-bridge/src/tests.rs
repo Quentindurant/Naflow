@@ -103,7 +103,44 @@ fn liste_blanche_configurable() {
     assert_eq!(code(&r), "not_allowed", "plus dans la liste");
 
     assert!(pont.clone().with_methods(&["fichiers.lire"]).unwrap_err().contains("inconnue"));
-    assert!(pont.with_methods(&["permissions.request"]).unwrap_err().contains("inconnue"), "asynchrone : pas encore");
+    assert_eq!(pont.with_methods(&["permissions.request"]).unwrap().methods(), ["permissions.request"]);
+}
+
+#[test]
+fn demande_de_permission_par_le_pont() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    simule.answer_requests_with(naflow_modules::Permission::Camera, naflow_modules::PermissionStatus::Granted);
+    let pont = pont().with_methods(&["permissions.request", "device.info"]).unwrap();
+    let message = r#"{"id": 5, "method": "permissions.request", "params": "camera"}"#;
+
+    // Réponse différée : donnée au rappel (le téléphone simulé répond tout de suite).
+    let (tx, rx) = std::sync::mpsc::channel();
+    assert_eq!(pont.handle_async(SITE, message, move |r| tx.send(r).unwrap()), None);
+    let r: Value = serde_json::from_str(&rx.recv().unwrap()).unwrap();
+    assert_eq!(r, json!({ "id": 5, "ok": "granted" }));
+    assert_eq!(simule.requests(), [naflow_modules::Permission::Camera], "la fenêtre s'est affichée");
+
+    // Une méthode synchrone répond tout de suite, sans le rappel.
+    let r = pont.handle_async(SITE, r#"{"id": 6, "method": "device.info"}"#, |_| panic!("pas de rappel"));
+    assert_eq!(serde_json::from_str::<Value>(&r.unwrap()).unwrap()["id"], 6);
+
+    // Les refus aussi, et rien n'est demandé.
+    let r = pont.handle_async("https://pirate.example/", message, |_| panic!("pas de rappel")).unwrap();
+    assert_eq!(code(&serde_json::from_str(&r).unwrap()), "origin");
+    let r = pont.handle_async(SITE, r#"{"id": 7, "method": "permissions.request", "params": "fusée"}"#, |r| {
+        assert!(r.contains("inconnue"), "{r}");
+    });
+    assert_eq!(r, None, "erreur du module rendue par le rappel");
+    let defaut = self::pont();
+    let r = defaut.handle_async(SITE, message, |_| panic!("pas de rappel")).unwrap();
+    assert_eq!(code(&serde_json::from_str(&r).unwrap()), "not_allowed", "pas ouverte par défaut");
+    assert_eq!(simule.requests().len(), 1);
+
+    // `handle` (synchrone) ne traite pas une méthode asynchrone.
+    let r: Value = serde_json::from_str(&pont.handle(SITE, message)).unwrap();
+    assert_eq!(code(&r), "failed");
+    assert!(r["error"]["message"].as_str().unwrap().contains("handle_async"));
 }
 
 #[test]
@@ -138,5 +175,7 @@ fn script_et_message_du_port_coherents() {
 
 #[test]
 fn naflow_toml_accepte_exactement_les_methodes_du_pont() {
-    assert_eq!(naflow_config::BRIDGE_METHODS, naflow_modules::json::METHODS);
+    let modules: Vec<&str> =
+        naflow_modules::json::METHODS.iter().chain(naflow_modules::json::ASYNC_METHODS).copied().collect();
+    assert_eq!(naflow_config::BRIDGE_METHODS, modules.as_slice());
 }

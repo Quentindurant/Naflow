@@ -65,6 +65,29 @@ test("navigateur : API web quand elles existent, liens dangereux refusés", asyn
   const nu = await charger();
   await nu.haptics.notification("error");
   await assert.rejects(nu.clipboard.setString("x"), (e) => e.code === "failed");
+  assert.equal(await nu.permissions.request("camera"), "undetermined", "sans API Permissions");
+});
+
+test("navigateur : état des permissions par l'API Permissions", async () => {
+  const demandes = [];
+  const etats = { camera: "granted", geolocation: "prompt", notifications: "denied" };
+  fenetre("Mozilla/5.0 Chrome/140", {
+    navigator: {
+      permissions: {
+        query: async ({ name }) => {
+          demandes.push(name);
+          if (!(name in etats)) throw new TypeError("permission inconnue du navigateur");
+          return { state: etats[name] };
+        },
+      },
+    },
+  });
+  const pont = await charger();
+  assert.equal(await pont.permissions.status("camera"), "granted");
+  assert.equal(await pont.permissions.request("location"), "undetermined", "prompt");
+  assert.equal(await pont.permissions.status("notifications"), "denied");
+  assert.equal(await pont.permissions.status("contacts"), "undetermined", "inconnue du navigateur");
+  assert.deepEqual(demandes, ["camera", "geolocation", "notifications", "contacts"]);
 });
 
 test("dans l'app : appels par le vrai script du pont, réponses et refus", async () => {
@@ -86,8 +109,13 @@ test("dans l'app : appels par le vrai script du pont, réponses et refus", async
       "device.info": { ok: { platform: "android", displayName: "Pixel" } },
       "haptics.impact": { ok: null },
       "clipboard.setString": { error: { code: "not_allowed", message: "non ouverte au site" } },
+      "permissions.request": { ok: "granted" },
     };
-    port1.postMessage(JSON.stringify({ id: m.id, ...reponses[m.method] }));
+    const repondre = () => port1.postMessage(JSON.stringify({ id: m.id, ...reponses[m.method] }));
+    // La demande de permission répond plus tard (l'utilisateur répond à la fenêtre du
+    // système) : les autres réponses passent avant.
+    if (m.method === "permissions.request") setTimeout(repondre, 30);
+    else repondre();
   };
   w.dispatchEvent(new MessageEvent("message", { data: "naflow:port", source: null, ports: [port2] }));
 
@@ -95,10 +123,16 @@ test("dans l'app : appels par le vrai script du pont, réponses et refus", async
   assert.equal((await appareil).platform, "android");
   assert.equal(await vibration, null);
   await assert.rejects(pont.clipboard.setString("x"), (e) => e.code === "not_allowed");
+  // Réponse différée, rendue à la bonne promesse même si une autre arrive avant.
+  const camera = pont.permissions.request("camera");
+  assert.equal((await pont.device.info()).platform, "android");
+  assert.equal(await camera, "granted");
   assert.deepEqual(recus, [
     ["device.info", null],
     ["haptics.impact", "light"],
     ["clipboard.setString", "x"],
+    ["permissions.request", "camera"],
+    ["device.info", null],
   ]);
   port1.close();
 });

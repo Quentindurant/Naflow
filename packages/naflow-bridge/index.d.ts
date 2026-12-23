@@ -60,3 +60,24 @@ export declare const linking: {
   openURL(url: string): Promise<void>;
   getInitialURL(): Promise<string | null>;
 };
+
+/** Une permission, comme dans `naflow-modules`. */
+export type PermissionName =
+  | "camera"
+  | "microphone"
+  | "location"
+  | "locationBackground"
+  | "notifications"
+  | "contacts"
+  | "calendar"
+  | "mediaLibrary";
+
+/** Où en est une permission : `deniedForever` ne se change que dans les réglages. */
+export type PermissionStatus = "undetermined" | "granted" | "denied" | "deniedForever";
+
+export declare const permissions: {
+  /** État, sans rien demander (`[web] pont` doit contenir `permissions.status`). */
+  status(permission: PermissionName): Promise<PermissionStatus>;
+  /** Affiche la demande du système si besoin et attend la réponse (`permissions.request`). */
+  request(permission: PermissionName): Promise<PermissionStatus>;
+};

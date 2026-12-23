@@ -14,13 +14,23 @@ orientation = "auto"
 [ecran_de_lancement]
 fond = "#1E3A5F"
 
-# Le site de test fait vibrer le téléphone par le pont window.naflow (permission VIBRATE).
+# Le site de test fait vibrer le téléphone par le pont window.naflow (permission VIBRATE)
+# et demande la caméra (B-064d ; la CI accepte la fenêtre du système).
 [modules]
 haptics = true
+camera = { raison = "Essai de la demande de permission par le pont" }
 
 [web]
 url = "http://10.0.2.2:8765/"
 perimetre = "/"
+# Méthodes du pont : celles par défaut, plus la demande de permission (asynchrone).
+pont = [
+  "device.info", "application.info",
+  "haptics.impact", "haptics.notification", "haptics.selection",
+  "keepAwake.activate", "keepAwake.deactivate",
+  "clipboard.setString", "linking.openURL", "linking.getInitialURL",
+  "permissions.request",
+]
 
 [android]
 sdk_min = 26

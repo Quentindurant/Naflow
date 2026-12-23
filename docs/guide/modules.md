@@ -66,6 +66,11 @@ lecture du presse-papiers et les permissions sont refusées (`not_allowed`). Pou
 soi-même : `pont = ["device.info", "clipboard.getString"]` sous `[web]` dans `naflow.toml`
 (`pont = []` coupe le pont). La vibration demande toujours `[modules] haptics = true`.
 
+`permissions.request` (à ouvrir dans `pont`, avec le module de la permission, par exemple
+`camera = { raison = "…" }`) affiche la demande du système. La promesse est tenue quand
+l'utilisateur a répondu : `"granted"`, `"denied"` ou `"deniedForever"`. Une réponse qui
+arrive après un changement de page n'est pas envoyée à la nouvelle page.
+
 Sécurité : seules les pages du périmètre de l'app reçoivent le pont, dans le cadre
 principal. Un iframe ou une page d'un autre site n'y a jamais accès. Chaque message est
 vérifié en Rust (voir [SECURITY.md](../../SECURITY.md)). Android seulement pour l'instant ;

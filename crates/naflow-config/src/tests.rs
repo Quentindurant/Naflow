@@ -456,12 +456,11 @@ fn methodes_du_pont_window_naflow() {
     assert_eq!(c.web_bridge_methods().unwrap(), ["clipboard.getString", "haptics.impact"]);
     // Alias anglais.
     assert!(AppConfig::from_toml(&web("bridge = [\"device.info\"]\n")).unwrap().web_bridge_methods().is_some());
-    // Refus : inconnue, asynchrone, doublon, vibration sans le module.
-    for (pont, attendu) in [
-        ("[\"fichiers.lire\"]", "inconnue"),
-        ("[\"permissions.request\"]", "inconnue"),
-        ("[\"device.info\", \"device.info\"]", "en double"),
-    ] {
+    // Méthode asynchrone acceptée (B-064d) : la demande de permission.
+    let c = AppConfig::from_toml(&web("pont = [\"permissions.request\"]\n")).unwrap();
+    assert_eq!(c.web_bridge_methods().unwrap(), ["permissions.request"]);
+    // Refus : inconnue, doublon, vibration sans le module.
+    for (pont, attendu) in [("[\"fichiers.lire\"]", "inconnue"), ("[\"device.info\", \"device.info\"]", "en double")] {
         let e = erreurs(&web(&format!("pont = {pont}\n")));
         assert!(e.concerns("web.pont") && e.to_string().contains(attendu), "{pont} : {e}");
     }

@@ -63,12 +63,13 @@ fn decide<'local>(env: &mut Env<'local>, _class: JClass<'local>, url: JString<'l
     Ok(code)
 }
 
-/// `bridge(String, String) -> String`, appelée par Java (thread UI) pour chaque message du
-/// pont, avec l'URL de la page affichée. Une erreur ou une panique est journalisée et renvoie
-/// `null` : la page ne reçoit pas de réponse.
+/// `bridge(String, String, int) -> String`, appelée par Java (thread UI) pour chaque message
+/// du pont, avec l'URL de la page affichée et le numéro de son port. Renvoie la réponse, ou
+/// `null` si elle viendra plus tard (méthode asynchrone : [`send_reply`]). Une erreur ou une
+/// panique est journalisée et renvoie aussi `null` : la page ne reçoit pas de réponse.
 #[allow(deprecated)]
 const BRIDGE_METHOD: NativeMethod = native_method! {
-    static fn bridge(page_url: JString, message: JString) -> JString,
+    static fn bridge(page_url: JString, message: JString, generation: jint) -> JString,
     error_policy = LogErrorAndDefault,
 };
 
@@ -77,17 +78,57 @@ fn bridge<'local>(
     _class: JClass<'local>,
     page_url: JString<'local>,
     message: JString<'local>,
+    generation: jint,
 ) -> Result<JString<'local>, JniError> {
     let page_url = page_url.try_to_string(env)?;
     let message = message.try_to_string(env)?;
     let reply = match BRIDGE.read() {
         Ok(guard) => match guard.as_ref() {
-            Some(bridge) => bridge.handle(&page_url, &message),
+            Some(bridge) => bridge.handle_async(&page_url, &message, move |reply| send_reply(generation, reply)),
             None => return Err(JniError::NullPtr("pont non initialisé")),
         },
         Err(_) => return Err(JniError::NullPtr("pont indisponible")),
     };
-    env.new_string(reply)
+    match reply {
+        Some(reply) => env.new_string(reply),
+        None => Ok(JString::null()),
+    }
+}
+
+/// Le focus de la fenêtre de la WebView (`WebShell.aLeFocus`), depuis n'importe quel thread.
+fn web_window_has_focus() -> Result<bool, String> {
+    let class = CLASS.get().ok_or("classe Java de la coque absente")?;
+    let vm = JavaVM::singleton().map_err(|e| e.to_string())?;
+    vm.attach_current_thread(|env| -> Result<bool, JniError> {
+        env.call_static_method(class, jni_str!("aLeFocus"), jni_sig!("()Z"), &[])?.z()
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Envoie une réponse différée du pont (`WebShell.repondre`), depuis n'importe quel thread :
+/// Java la poste sur le thread UI, au port `generation` s'il est toujours celui de la page.
+fn send_reply(generation: jint, reply: String) {
+    let Some(class) = CLASS.get() else {
+        log::error!("pont : réponse différée sans classe Java");
+        return;
+    };
+    let sent = JavaVM::singleton().and_then(|vm| {
+        vm.attach_current_thread(|env| -> Result<(), JniError> {
+            env.with_local_frame(8, |env| -> Result<(), JniError> {
+                let reply = env.new_string(reply)?;
+                env.call_static_method(
+                    class,
+                    jni_str!("repondre"),
+                    jni_sig!("(ILjava/lang/String;)V"),
+                    &[JValue::Int(generation), JValue::Object(&reply)],
+                )?;
+                Ok(())
+            })
+        })
+    });
+    if let Err(e) = sent {
+        log::error!("pont : réponse différée non envoyée : {e}");
+    }
 }
 
 /// Échec du lancement de la coque.
@@ -166,9 +207,9 @@ fn load_class(env: &mut Env<'_>, activity: &JObject<'_>) -> Result<(), JniError>
 
     // SAFETY : `DECIDE` et `BRIDGE_METHOD` sont construits par `native_method!`, qui vérifie
     // à la compilation que `decide` a la signature `(Ljava/lang/String;)I` et `bridge` la
-    // signature `(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;` de méthodes
+    // signature `(Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;` de méthodes
     // statiques ; les méthodes Java sont bien `static native int decide(String)` et
-    // `static native String bridge(String, String)` (vérifié par le test
+    // `static native String bridge(String, String, int)` (vérifié par le test
     // `signatures_java_attendues_par_rust`).
     #[allow(unsafe_code)]
     unsafe {
@@ -212,6 +253,9 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
     }
     // Les modules natifs appelés par le pont (écran allumé…) ont besoin de l'activité.
     naflow_android::set_activity(app);
+    // L'interface est dans la fenêtre de la WebView : c'est son focus qui dit quand une
+    // demande de permission se termine.
+    naflow_android::set_window_focus_check(web_window_has_focus);
     let vm = JavaVM::singleton()?;
     vm.attach_current_thread(|env| -> Result<(), JniError> {
         with_activity(env, app, |env, activity| {

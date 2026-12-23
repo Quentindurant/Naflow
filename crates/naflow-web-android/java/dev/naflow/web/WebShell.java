@@ -64,14 +64,20 @@ public final class WebShell {
     // Script du pont window.naflow (fourni par Rust) et port de la page affichée.
     private static String bridgeScript;
     private static WebMessagePort bridgePort;
+    // Numéro du port en cours : une réponse différée (permissions.request) n'est envoyée que
+    // si la page qui l'a demandée est toujours là (même port).
+    private static int bridgeGeneration;
 
     private WebShell() {}
 
     /** Décision de navigation, implémentée en Rust et enregistrée par RegisterNatives. */
     private static native int decide(String url);
 
-    /** Message du pont envoyé par la page `pageUrl` ; réponse JSON (Rust, RegisterNatives). */
-    private static native String bridge(String pageUrl, String message);
+    /**
+     * Message du pont envoyé par la page `pageUrl` (port `generation`) ; réponse JSON, ou null
+     * si elle viendra plus tard par `repondre` (Rust, RegisterNatives).
+     */
+    private static native String bridge(String pageUrl, String message, int generation);
 
     /** Affiche `startUrl` dans une WebView plein écran (appelable depuis n'importe quel thread). */
     public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground, final String script) {
@@ -234,19 +240,45 @@ public final class WebShell {
         }
         final WebMessagePort[] ports = v.createWebMessageChannel();
         bridgePort = ports[0];
+        final int generation = ++bridgeGeneration;
         ports[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
             @Override
             public void onMessage(WebMessagePort port, WebMessage message) {
                 // Thread UI : l'URL lue est celle de la page affichée à cet instant.
                 String current = webView != null ? webView.getUrl() : null;
                 String data = message.getData();
-                String reply = bridge(current != null ? current : "", data != null ? data : "");
+                String reply = bridge(current != null ? current : "", data != null ? data : "", generation);
                 if (reply != null) {
                     port.postMessage(new WebMessage(reply));
                 }
             }
         }, new Handler(Looper.getMainLooper()));
         v.evaluateJavascript(bridgeScript, new PortSender(v, ports[1], origin));
+    }
+
+    /**
+     * La fenêtre de la WebView a-t-elle le focus ? Lu par naflow-android (n'importe quel
+     * thread) pour voir la fin d'une demande de permission : la fenêtre de l'activité, elle,
+     * n'a jamais le focus (ADR 0015).
+     */
+    static boolean aLeFocus() {
+        Dialog d = dialog;
+        return d != null && d.getWindow() != null && d.getWindow().getDecorView().hasWindowFocus();
+    }
+
+    /**
+     * Réponse différée du pont (appelée par Rust, depuis n'importe quel thread) : envoyée sur
+     * le thread UI, au port `generation` s'il est toujours celui de la page affichée.
+     */
+    static void repondre(final int generation, final String reply) {
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                if (generation == bridgeGeneration && bridgePort != null) {
+                    bridgePort.postMessage(new WebMessage(reply));
+                }
+            }
+        });
     }
 
     /**

@@ -220,7 +220,12 @@ mod tests {
         assert!(!JAVA_SOURCE.contains("Uri.parse(\"*\")"));
         // Chaque message est jugé en Rust avec l'URL de la page affichée, sur le thread UI.
         assert!(JAVA_SOURCE.contains("new Handler(Looper.getMainLooper())"));
-        assert!(JAVA_SOURCE.contains("bridge(current != null ? current : \"\", data != null ? data : \"\")"));
+        assert!(
+            JAVA_SOURCE.contains("bridge(current != null ? current : \"\", data != null ? data : \"\", generation)")
+        );
+        // Réponse différée : seulement au port de la page qui l'a demandée, sur le thread UI.
+        assert!(JAVA_SOURCE.contains("final int generation = ++bridgeGeneration;"));
+        assert!(JAVA_SOURCE.contains("if (generation == bridgeGeneration && bridgePort != null) {"));
         // Repère du user-agent : le même en Java, en Rust et dans @naflow/bridge.
         let mark = JAVA_SOURCE
             .lines()
@@ -272,7 +277,11 @@ mod tests {
         assert!(JAVA_SOURCE.contains("package dev.naflow.web;"));
         assert!(JAVA_SOURCE.contains("public final class WebShell"));
         assert!(JAVA_SOURCE.contains("private static native int decide(String url);"));
-        assert!(JAVA_SOURCE.contains("private static native String bridge(String pageUrl, String message);"));
+        assert!(JAVA_SOURCE
+            .contains("private static native String bridge(String pageUrl, String message, int generation);"));
+        assert!(JAVA_SOURCE.contains("static void repondre(final int generation, final String reply)"));
+        // Focus de la fenêtre de la WebView, lu pour suivre une demande de permission.
+        assert!(JAVA_SOURCE.contains("static boolean aLeFocus()"));
         assert!(JAVA_SOURCE.contains(
             "public static void start(final Activity owner, final String startUrl, final int background, final boolean withBackground, final String script)"
         ));

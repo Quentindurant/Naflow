@@ -28,6 +28,7 @@ if (isNaflow()) console.log((await device.info()).platform); // « android » ; 
 | `keepAwake.activate/deactivate` | écran allumé | Screen Wake Lock s'il existe |
 | `clipboard.setString` | presse-papiers du téléphone | `navigator.clipboard.writeText` |
 | `linking.openURL`, `getInitialURL` | app du système ; lien de lancement | `window.open` ; `null` |
+| `permissions.status/request` | état ; demande du système, réponse de l'utilisateur (`"granted"`, `"denied"`, `"deniedForever"`). À ouvrir dans `[web] pont`, avec le module (`camera = { raison = "…" }`) | API Permissions si elle existe (`request` ne fait que lire l'état), sinon `"undetermined"` |
 
 En cas de refus, l'erreur a un `code` : `origin`, `too_large`, `invalid`,
 `unknown_method`, `not_allowed` ou `failed`. Pas encore publié sur npm : dans un dépôt,

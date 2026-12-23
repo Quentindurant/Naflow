@@ -214,6 +214,7 @@ pub const BRIDGE_METHODS: &[&str] = &[
     "clipboard.setString",
     "linking.getInitialURL",
     "linking.openURL",
+    "permissions.request",
 ];
 
 #[derive(Deserialize)]
