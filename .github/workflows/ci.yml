@@ -352,7 +352,9 @@ jobs:
           naflow -C examples/essai-modules build android --architecture x86_64
           # Écran allumé : le drapeau KEEP_SCREEN_ON doit être sur la fenêtre de l'app (bloc de
           # la fenêtre dans dumpsys : les drapeaux « fl= » sont sur une ligne à part).
-          export CONTROLE_AVANT_RETOUR='adb shell dumpsys window windows | awk "/Window #[0-9]+ Window\\{/ { f = index(\$0, \"dev.naflow.essai.modules\") > 0 } f" | grep -m1 -E "fl=.*KEEP_SCREEN_ON"'
+          # Demande de la caméra (B-098b2) : la CI accepte la fenêtre du système, puis l'app
+          # reprend le focus avant le contrôle de la fenêtre.
+          export CONTROLE_AVANT_RETOUR='scripts/accepter-permission-emulateur.sh 30 && sleep 3 && adb shell dumpsys window windows | awk "/Window #[0-9]+ Window\\{/ { f = index(\$0, \"dev.naflow.essai.modules\") > 0 } f" | grep -m1 -E "fl=.*KEEP_SCREEN_ON"'
           # Lancée par un lien de son schéma : l'app doit le lire (getIntent().getDataString()).
           export LIEN_DE_LANCEMENT='naflow-essai://ecran/42?x=1'
           # Permissions (B-098a) : la position est accordée avant le lancement, pas la caméra.
@@ -369,6 +371,9 @@ jobs:
           grep -F "essai modules : écran allumé ok" "$journal"
           grep -F "essai modules : permission position : Granted" "$journal"
           grep -F "essai modules : permission caméra : Undetermined" "$journal"
+          grep -F "essai modules : demande caméra : Granted" "$journal"
+          grep -F "essai modules : demande de permission ok" "$journal"
+          grep -F "essai modules : permission caméra après la demande : Granted" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1
           fi

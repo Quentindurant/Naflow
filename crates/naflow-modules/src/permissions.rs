@@ -141,6 +141,16 @@ pub fn android_status(permission: Permission, states: &[AndroidState]) -> Permis
     }
 }
 
+/// L'état de `permission` juste **après une demande** : sans explication attendue, une
+/// permission non accordée ne peut plus être redemandée (l'utilisateur a coché « ne plus
+/// demander », ou refusé deux fois depuis Android 11) : [`PermissionStatus::DeniedForever`].
+pub fn android_status_after_request(permission: Permission, states: &[AndroidState]) -> PermissionStatus {
+    match android_status(permission, states) {
+        PermissionStatus::Undetermined => PermissionStatus::DeniedForever,
+        other => other,
+    }
+}
+
 /// Où en est une permission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PermissionStatus {

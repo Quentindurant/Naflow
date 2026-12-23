@@ -6,7 +6,7 @@ use crate::{
     application, backend, clipboard, device, haptics, keep_awake, linking, native_backend, permissions,
     set_thread_backend, AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
-use permissions::{android_status, AndroidState};
+use permissions::{android_status, android_status_after_request, AndroidState};
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
 fn demander(permission: Permission) -> crate::Result<PermissionStatus> {
@@ -480,4 +480,17 @@ fn etat_android_d_une_permission() {
     assert_eq!(android_status(Permission::Location, &[oui, jamais]), PermissionStatus::Granted);
     assert_eq!(android_status(Permission::Calendar, &[oui, jamais]), PermissionStatus::Undetermined);
     assert_eq!(android_status(Permission::Calendar, &[oui, refusee]), PermissionStatus::Denied);
+}
+
+#[test]
+fn etat_android_apres_une_demande() {
+    let oui = AndroidState { granted: true, rationale: false };
+    let non = AndroidState { granted: false, rationale: false };
+    let refusee = AndroidState { granted: false, rationale: true };
+    assert_eq!(android_status_after_request(Permission::Camera, &[oui]), PermissionStatus::Granted);
+    // Refusée, Android propose d'expliquer : on pourra redemander.
+    assert_eq!(android_status_after_request(Permission::Camera, &[refusee]), PermissionStatus::Denied);
+    // Refusée sans explication après une demande : plus de fenêtre possible.
+    assert_eq!(android_status_after_request(Permission::Camera, &[non]), PermissionStatus::DeniedForever);
+    assert_eq!(android_status_after_request(Permission::Location, &[oui, non]), PermissionStatus::Granted);
 }
