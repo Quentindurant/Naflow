@@ -55,6 +55,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 
 | ID | Élément | Pourquoi | Terminé quand | Taille | Dépend de |
 |---|---|---|---|---|---|
+| B-048 | Monter `oxc` (naflow-next) au-delà de 0.158 quand le MSRV passera à Rust 1.98 : retirer l'`ignore` de `.github/dependabot.yml` (les crates `oxc_*` sont groupées) | oxc 0.163 exige Rust 1.98 ; Dependabot ouvrait une PR rouge par crate (PR #64, #66–#68, fermées) | MSRV relevé (décision du propriétaire ou ADR), oxc à jour, CI verte | S | MSRV |
 | B-043 | Production d'AAB (Google Play) | Publication Play | AAB construit en CI | M | — |
 | B-044 | Tests unitaires de `naflow-core` (layout, mesure du texte, hit-test, édition) | Aujourd'hui surtout des tests de bout en bout | Couverture des modules principaux | M | — |
 | B-045 | Tests de propriétés (proptest) sur l'édition de texte UTF-8 et le diff de `for_each` | Robustesse | Tests verts | S | — |

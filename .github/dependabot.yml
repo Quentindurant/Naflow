@@ -11,8 +11,17 @@ updates:
     commit-message:
       prefix: "build(deps)"
     groups:
+      # Les crates d'oxc (naflow-next) montent ensemble : séparées, elles ne compilent pas.
+      oxc:
+        patterns: ["oxc_*"]
       mineures:
         update-types: [minor, patch]
+    ignore:
+      # oxc 0.159 et plus exigent un Rust plus récent que le MSRV du projet (1.97, job CI
+      # « MSRV ») : 0.163 demande 1.98 (PR #64, #66 à #68). À lever quand le MSRV montera
+      # (ADR 0013, backlog B-048).
+      - dependency-name: "oxc_*"
+        versions: [">= 0.159"]
 
   # Projet de référence Next.js + NestJS (B-012).
   - package-ecosystem: npm

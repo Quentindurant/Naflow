@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-23 (3) — PR Dependabot : trois fusionnées, oxc gardé à 0.158
+- Élément : réparer d'abord. 7 PR Dependabot ouvertes ; CI de `main` verte.
+- Fait :
+  - Fusionnées (vertes, notes de version lues) :
+    - #62 : `softprops/action-gh-release` 3.1.0, publication plus sûre, épinglée par
+      empreinte ;
+    - #63 : `android-activity` 0.6.2, MSRV 1.90. Elle corrige notamment le blocage de
+      `set_window_flags` vu à la PR #35 ; l'ADR 0011 garde la classe Java, qui marche ;
+    - #65 : TypeScript 7.1.2 dans `examples/next-nest`.
+  - Fermées avec explication : #64, #66, #67 et #68 (`oxc_*` 0.163, une PR par crate,
+    rouges). Le job MSRV dit « oxc_* 0.163.0 requires rustc 1.98.0 », alors que le MSRV
+    du projet est 1.97 (ADR 0013).
+  - `.github/dependabot.yml` : crates `oxc_*` groupées, versions ≥ 0.159 ignorées. B-048
+    au backlog pour la montée, liée au MSRV.
+- PR : à venir.
+- Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
+
 ## 2026-12-23 (2) — Première demande de permission sur téléphone lent (B-098d)
 - Élément : B-098d, signalé par la session parente après la PR #60. Placé avant B-064d,
   car c'est le premier contact de l'utilisateur avec la permission.
