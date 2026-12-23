@@ -66,10 +66,16 @@ impl Backend for AndroidBackend {
         // Pris sur le thread de l'interface : la réponse y reviendra.
         let poster = crate::ui::poster();
         naflow_android::request_permissions(names, move |result| {
-            let status = result.map_err(|e| Error::Platform(e.to_string())).map(|states| {
+            let status = result.map_err(|e| Error::Platform(e.to_string())).map(|(states, fin)| {
                 let states: Vec<AndroidState> =
                     states.into_iter().map(|(granted, rationale)| AndroidState { granted, rationale }).collect();
-                android_status_after_request(permission, &states)
+                match fin {
+                    // La fenêtre a été vue : un refus sans explication attendue est définitif.
+                    naflow_android::suivi::Fin::Repondu => android_status_after_request(permission, &states),
+                    // Aucune fenêtre : refus définitif, ou fenêtre trop lente ; rien n'est
+                    // conclu (B-098d) : `Undetermined` ou `Denied`, jamais `DeniedForever`.
+                    _ => android_status(permission, &states),
+                }
             });
             match poster {
                 Some(post) => post(Box::new(move || done(status))),

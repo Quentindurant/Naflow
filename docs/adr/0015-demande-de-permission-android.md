@@ -20,15 +20,26 @@ sans interface : l'activité transmet d'elle-même au fragment la réponse de sa
   appelle `Activity.requestPermissions` sur le thread UI. Elle ne contient aucune règle.
 - **Fin de la demande** : un thread d'arrière-plan suit le **focus de la fenêtre** de l'app
   (`Activity.hasWindowFocus`). Elle le perd quand la fenêtre du système s'affiche, et le
-  retrouve quand celle-ci se referme. Si le focus n'est pas perdu dans les 3 s, Android a
-  répondu sans rien afficher (refus définitif).
+  retrouve quand celle-ci se referme. Ce suivi est une fonction pure de `naflow-android`
+  (`suivi`), testée sans téléphone.
 - **Réponse** : l'état réel est alors relu (`checkSelfPermission`,
   `shouldShowRequestPermissionRationale`), puis traduit :
   - accordée : `Granted` ;
   - explication attendue : `Denied` ;
-  - sinon, **après une demande** : `DeniedForever`.
+  - sinon, **si la fenêtre a été vue** : `DeniedForever`.
 - Le résultat revient sur le thread de l'interface par la file de l'ADR 0014. Le messager
   est pris au moment de l'appel.
+
+## Amendement du 2026-12-23 : téléphones lents (B-098d)
+Le premier suivi concluait au refus définitif si la fenêtre n'avait pas pris le focus en
+3 s. Sur un téléphone lent ou chargé, elle peut arriver plus tard : la **première**
+demande aurait rendu `DeniedForever` à tort (signalé par la session parente).
+- Le délai d'apparition passe à **10 s**. Une fenêtre qui prend le focus dans ce délai,
+  même tard, est suivie jusqu'à la réponse.
+- **Sans fenêtre** dans ce délai, rien n'est conclu : l'état relu donne `Undetermined` ou
+  `Denied`, jamais `DeniedForever`.
+- En échange, une permission déjà refusée définitivement répond au bout de 10 s, et sans
+  le dire. Savoir qu'elle a déjà été demandée (B-098c) permettra de conclure vite et juste.
 
 ## Conséquences
 - Aucun nouveau bloc `unsafe` et aucune méthode native : pas d'amendement de

@@ -334,6 +334,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- Demande de permission sur Android (B-098d) : sur un téléphone lent, la fenêtre du système
+  peut mettre plus de 3 s à s'afficher, et la première demande rendait alors
+  `DeniedForever` à tort. Une fenêtre qui s'affiche dans les 10 s est maintenant suivie
+  jusqu'à la réponse ; sans fenêtre, l'état est relu sans conclure au refus définitif.
 - CI, comparaison des performances : la copie de travail pouvait réutiliser des crates
   compilés depuis la révision de référence (même dossier `target`, sources de la référence
   plus récentes). La comparaison mesurait alors en partie la référence des deux côtés. Les
