@@ -24,7 +24,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - ADR 0015 amendé.
 - Vérifié : 5 tests au temps simulé, contre-test avec l'ancien délai (2 échecs). Clippy
   Android. L'essai sur émulateur (fenêtre rapide, acceptée) doit rester vert.
-- PR : à venir.
+- PR : #61, fusionnée (14 jobs verts ; essai sur émulateur toujours « demande caméra : Granted »).
 - Prochain passage : B-064d (`permissions.request` dans le pont web), ou B-098c.
 
 ## 2026-12-23 — Demande de permission sur Android (B-098b2, ADR 0015)
