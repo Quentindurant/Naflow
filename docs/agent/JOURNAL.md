@@ -28,7 +28,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : tests purs (modules, suivi), clippy Android. Sur l'émulateur, les essais
   existants passent par la lecture et l'écriture du repère. Le refus réel n'est pas essayé
   (honnêtement noté dans verification.md).
-- PR : à venir.
+- PR : #73, fusionnée (14 jobs verts au premier essai).
 - Prochain passage : B-013c3 (échec optionnel de l'Action si une route attendue embarquée
   ne l'est plus), ou B-101.
 
