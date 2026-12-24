@@ -41,6 +41,22 @@ demande aurait rendu `DeniedForever` à tort (signalé par la session parente).
 - En échange, une permission déjà refusée définitivement répond au bout de 10 s, et sans
   le dire. Savoir qu'elle a déjà été demandée (B-098c) permettra de conclure vite et juste.
 
+## Amendement du 2026-12-24 : refus gardé d'une session à l'autre (B-098c)
+Un repère « déjà refusée » est gardé par permission dans les préférences de l'app
+(`SharedPreferences` `dev.naflow.permissions`, lu et écrit par JNI) :
+- **posé** quand une demande ou un état donne `Denied` ou `DeniedForever` ;
+- **effacé** quand la permission est vue accordée. Si l'utilisateur la retire ensuite dans
+  les réglages, la fenêtre pourra s'afficher de nouveau : elle n'est pas « refusée
+  définitivement ».
+
+Avec ce repère :
+- `status` d'une permission non accordée, sans explication attendue et déjà refusée rend
+  `DeniedForever` (avant : `Undetermined`) ;
+- `request` d'une permission déjà refusée garde un délai d'apparition court (3 s). Sans
+  fenêtre, c'est le refus définitif connu : `DeniedForever` en 3 s au lieu de
+  `Undetermined` en 10 s. Sans repère (première demande), rien ne change : 10 s et aucune
+  conclusion (B-098d).
+
 ## Conséquences
 - Aucun nouveau bloc `unsafe` et aucune méthode native : pas d'amendement de
   l'[ADR 0011](0011-coque-web-android-dex-embarque.md), contrairement à ce que l'ADR 0014

@@ -30,6 +30,14 @@ pub struct Delais {
     pub pas: Duration,
 }
 
+impl Delais {
+    /// Pour une permission déjà refusée (B-098c) : si Android ne montre rien en 3 s, c'est
+    /// le refus définitif connu, inutile d'attendre davantage.
+    pub fn deja_refusee() -> Self {
+        Delais { apparition: Duration::from_secs(3), ..Delais::default() }
+    }
+}
+
 impl Default for Delais {
     fn default() -> Self {
         Delais {
@@ -107,6 +115,13 @@ mod tests {
     #[test]
     fn aucune_fenetre_rien_n_est_conclu() {
         assert_eq!(simuler(None, None), (Fin::SansFenetre, 10_000));
+    }
+
+    #[test]
+    fn deja_refusee_on_conclut_vite() {
+        let temps = std::cell::Cell::new(0u64);
+        let fin = suivre::<()>(Delais::deja_refusee(), || Ok(true), |d| temps.set(temps.get() + d.as_millis() as u64));
+        assert_eq!((fin, temps.get()), (Ok(Fin::SansFenetre), 3_000));
     }
 
     #[test]

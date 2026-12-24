@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-24 (2) — Refus de permission gardé d'une session à l'autre (B-098c)
+- Élément : B-098c (dernière suite de B-098).
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Fait :
+  - Repère « déjà refusée » par permission, dans `SharedPreferences`
+    (`naflow_android::permission_refused_before`, `set_permission_refused`). Il est posé
+    sur `Denied` ou `DeniedForever`, et effacé dès que la permission est vue accordée.
+    Choix : une permission accordée puis retirée dans les réglages redevient
+    redemandable, au lieu d'être déclarée « définitive » à tort.
+  - Logique pure dans `naflow-modules` : `android_status_known`,
+    `android_request_outcome`, `refused_flag_after`.
+  - `Delais::deja_refusee` : 3 s d'apparition quand le repère est posé.
+  - ADR 0015 amendé.
+- Vérifié : tests purs (modules, suivi), clippy Android. Sur l'émulateur, les essais
+  existants passent par la lecture et l'écriture du repère. Le refus réel n'est pas essayé
+  (honnêtement noté dans verification.md).
+- PR : à venir.
+- Prochain passage : B-013c3 (échec optionnel de l'Action si une route attendue embarquée
+  ne l'est plus), ou B-101.
+
 ## 2026-12-24 — Permission non déclarée refusée tout de suite par le pont (B-064e)
 - Élément : B-064e, suggéré par la session parente après B-064d.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

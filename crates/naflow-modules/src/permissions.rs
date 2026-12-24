@@ -166,6 +166,42 @@ pub fn android_status_after_request(permission: Permission, states: &[AndroidSta
     }
 }
 
+/// L'état de `permission` quand l'app sait si elle a **déjà été refusée** (repère gardé
+/// d'une session à l'autre, B-098c) : non accordée, sans explication attendue et déjà
+/// refusée, elle l'est définitivement.
+pub fn android_status_known(permission: Permission, states: &[AndroidState], refused_before: bool) -> PermissionStatus {
+    match android_status(permission, states) {
+        PermissionStatus::Undetermined if refused_before => PermissionStatus::DeniedForever,
+        other => other,
+    }
+}
+
+/// L'état après une demande : `dialog_seen` si la fenêtre du système s'est affichée. Sans
+/// fenêtre, seul un refus déjà connu permet de conclure au refus définitif (B-098d).
+pub fn android_request_outcome(
+    permission: Permission,
+    states: &[AndroidState],
+    dialog_seen: bool,
+    refused_before: bool,
+) -> PermissionStatus {
+    if dialog_seen {
+        android_status_after_request(permission, states)
+    } else {
+        android_status_known(permission, states, refused_before)
+    }
+}
+
+/// Le repère « déjà refusée » à garder après avoir vu `status` : effacé quand elle est
+/// accordée (si l'utilisateur la retire ensuite dans les réglages, la fenêtre pourra de
+/// nouveau s'afficher), posé quand elle est refusée, inchangé sinon.
+pub fn refused_flag_after(status: PermissionStatus) -> Option<bool> {
+    match status {
+        PermissionStatus::Granted => Some(false),
+        PermissionStatus::Denied | PermissionStatus::DeniedForever => Some(true),
+        PermissionStatus::Undetermined => None,
+    }
+}
+
 /// Où en est une permission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PermissionStatus {
