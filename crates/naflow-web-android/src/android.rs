@@ -244,6 +244,15 @@ pub fn start_with(app: &AndroidApp, shell: WebShell, options: ShellOptions) -> R
             None
         }
     };
+    // Permissions du manifeste : une demande d'une permission absente est refusée tout de
+    // suite (`not_declared`), au lieu d'une fenêtre qu'Android n'afficherait pas.
+    let bridge = bridge.map(|bridge| match naflow_android::declared_permissions() {
+        Ok(declared) => bridge.with_declared_permissions(declared),
+        Err(e) => {
+            log::error!("coque web : permissions du manifeste illisibles ({e}) : pas de contrôle");
+            bridge
+        }
+    });
     let bridge_on = bridge.is_some();
     if let Ok(mut guard) = BRIDGE.write() {
         *guard = bridge;

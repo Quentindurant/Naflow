@@ -31,5 +31,5 @@ if (isNaflow()) console.log((await device.info()).platform); // « android » ; 
 | `permissions.status/request` | état ; demande du système, réponse de l'utilisateur (`"granted"`, `"denied"`, `"deniedForever"`). À ouvrir dans `[web] pont`, avec le module (`camera = { raison = "…" }`) | API Permissions si elle existe (`request` ne fait que lire l'état), sinon `"undetermined"` |
 
 En cas de refus, l'erreur a un `code` : `origin`, `too_large`, `invalid`,
-`unknown_method`, `not_allowed` ou `failed`. Pas encore publié sur npm : dans un dépôt,
+`unknown_method`, `not_allowed`, `not_declared` (permission dont le module n'est pas déclaré dans `naflow.toml`) ou `failed`. Pas encore publié sur npm : dans un dépôt,
 `"@naflow/bridge": "file:chemin/vers/packages/naflow-bridge"` (voir `examples/next-nest`).

@@ -42,7 +42,7 @@ export function ready() {
   return readyPromise;
 }
 
-/** Erreur d'un appel : `code` vaut `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed` ou `failed`. */
+/** Erreur d'un appel : `code` vaut `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed`, `not_declared` (permission absente de l'app) ou `failed`. */
 function failure(code, message) {
   const error = new Error(message);
   error.code = code;

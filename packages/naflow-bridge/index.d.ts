@@ -1,6 +1,6 @@
 /** Erreur d'un appel au téléphone. */
 export interface NaflowError extends Error {
-  code: "origin" | "too_large" | "invalid" | "unknown_method" | "not_allowed" | "failed";
+  code: "origin" | "too_large" | "invalid" | "unknown_method" | "not_allowed" | "not_declared" | "failed";
 }
 
 /** `true` dans une app Naflow (même avant que le pont soit branché). */

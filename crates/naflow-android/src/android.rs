@@ -545,3 +545,43 @@ pub fn request_permissions(
         done(result);
     });
 }
+
+/// Les permissions déclarées dans le manifeste de l'app (`"android.permission.CAMERA"`…),
+/// lues par `PackageManager` : une permission absente ne peut jamais être accordée.
+pub fn declared_permissions() -> Result<Vec<String>, Error> {
+    with_application(|env, context| {
+        let manager = env
+            .call_method(
+                context,
+                jni_str!("getPackageManager"),
+                jni_sig!("()Landroid/content/pm/PackageManager;"),
+                &[],
+            )?
+            .l()?;
+        let package =
+            env.call_method(context, jni_str!("getPackageName"), jni_sig!("()Ljava/lang/String;"), &[])?.l()?;
+        // PackageManager.GET_PERMISSIONS = 4096.
+        let info = env
+            .call_method(
+                &manager,
+                jni_str!("getPackageInfo"),
+                jni_sig!("(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;"),
+                &[JValue::Object(&package), JValue::Int(4096)],
+            )?
+            .l()?;
+        let names = env.get_field(&info, jni_str!("requestedPermissions"), jni_sig!("[Ljava/lang/String;"))?.l()?;
+        if names.is_null() {
+            return Ok(Vec::new());
+        }
+        let names = env.cast_local::<jni::objects::JObjectArray<JString>>(names)?;
+        let count = names.len(env)?;
+        let mut declared = Vec::with_capacity(count);
+        for i in 0..count {
+            let name = names.get_element(env, i)?;
+            if !name.is_null() {
+                declared.push(name.try_to_string(env)?);
+            }
+        }
+        Ok(declared)
+    })
+}

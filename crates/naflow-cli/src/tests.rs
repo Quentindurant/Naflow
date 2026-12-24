@@ -607,3 +607,32 @@ fn naflow_init_ajoute_l_app_mobile_a_un_depot_next() {
     assert!(!vide.join("mobile").exists());
     std::fs::remove_dir_all(&vide).unwrap();
 }
+
+#[test]
+fn check_avertit_si_le_pont_demande_des_permissions_sans_module() {
+    // Copie de l'app d'essai de la coque web : elle ouvre permissions.request et déclare camera.
+    let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/web-shell-essai");
+    let dir = temp("check-permissions");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(exemple.join("naflow.toml"), dir.join("naflow.toml")).unwrap();
+    // L'exemple hérite de l'espace de travail : un Cargo.toml autonome suffit pour `check`.
+    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"essai\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
+        .unwrap();
+    let (code, out, err) = naflow("check", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(!out.contains("permissions.request"), "camera déclarée : pas d'avertissement\n{out}");
+
+    // Sans module à permission : avertissement (les demandes seraient refusées, not_declared).
+    let toml = std::fs::read_to_string(dir.join("naflow.toml")).unwrap();
+    let sans = toml.replace("camera = { raison = \"Essai de la demande de permission par le pont\" }\n", "");
+    assert_ne!(sans, toml, "ligne camera trouvée");
+    std::fs::write(dir.join("naflow.toml"), sans).unwrap();
+    let (code, out, err) = naflow("check", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("⚠️  web.pont ouvre permissions.request, mais aucun module à permission")
+            && out.contains("not_declared"),
+        "{out}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

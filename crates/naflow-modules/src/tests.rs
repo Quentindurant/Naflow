@@ -217,7 +217,10 @@ fn memes_permissions_que_le_manifeste_de_naflow_config() {
     for (permission, nom) in modules {
         let module = Module::from_name(nom).unwrap_or_else(|| panic!("module « {nom} » inconnu de naflow-config"));
         assert_eq!(permission.android_permissions(), module.android_permissions(), "{nom}");
+        assert_eq!(permission.module(), Some(nom), "module nommé dans le message « not_declared »");
     }
+    // Aucun module ne déclare encore la position en arrière-plan.
+    assert_eq!(Permission::LocationBackground.module(), None);
 }
 
 #[test]

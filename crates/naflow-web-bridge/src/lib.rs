@@ -76,6 +76,9 @@ pub enum Refusal {
     UnknownMethod,
     /// Méthode connue mais pas ouverte au site.
     NotAllowed,
+    /// Permission demandée sans être déclarée dans l'app (module absent de `[modules]`) :
+    /// Android refuserait sans rien afficher.
+    NotDeclared,
     /// La méthode a échoué (non disponible sur ce téléphone, argument refusé…).
     Failed,
 }
@@ -89,6 +92,7 @@ impl Refusal {
             Refusal::Invalid => "invalid",
             Refusal::UnknownMethod => "unknown_method",
             Refusal::NotAllowed => "not_allowed",
+            Refusal::NotDeclared => "not_declared",
             Refusal::Failed => "failed",
         }
     }
@@ -99,12 +103,15 @@ impl Refusal {
 pub struct Bridge {
     shell: WebShell,
     methods: Vec<String>,
+    /// Permissions Android déclarées dans le manifeste de l'app ; `None` : inconnues, pas de
+    /// contrôle.
+    declared: Option<Vec<String>>,
 }
 
 impl Bridge {
     /// Pont de la coque `shell`, avec les méthodes [`DEFAULT_METHODS`].
     pub fn new(shell: WebShell) -> Self {
-        Bridge { shell, methods: DEFAULT_METHODS.iter().map(|m| m.to_string()).collect() }
+        Bridge { shell, methods: DEFAULT_METHODS.iter().map(|m| m.to_string()).collect(), declared: None }
     }
 
     /// Remplace la liste blanche. Une méthode inconnue est refusée ; les méthodes
@@ -120,6 +127,15 @@ impl Bridge {
         }
         self.methods = list;
         Ok(self)
+    }
+
+    /// Les permissions Android déclarées dans le manifeste de l'app
+    /// (`"android.permission.CAMERA"`…) : `permissions.request` refuse alors tout de suite
+    /// ([`Refusal::NotDeclared`]) une permission absente, au lieu d'une demande qui
+    /// n'afficherait rien.
+    pub fn with_declared_permissions(mut self, declared: Vec<String>) -> Self {
+        self.declared = Some(declared);
+        self
     }
 
     /// Les méthodes ouvertes au site.
@@ -160,6 +176,9 @@ impl Bridge {
         match self.check(page_url, message) {
             Err((id, refusal)) => Some(reply_json(id, Err(refusal))),
             Ok(call) if modules::ASYNC_METHODS.contains(&call.method.as_str()) => {
+                if let Some(refusal) = self.undeclared(&call) {
+                    return Some(reply_json(call.id, Err(refusal)));
+                }
                 let id = call.id;
                 modules::call_async(&call.method, &call.params, move |result| {
                     reply(reply_json(id, result.map_err(|e| (Refusal::Failed, e))))
@@ -171,6 +190,25 @@ impl Bridge {
                 Some(reply_json(call.id, result))
             }
         }
+    }
+
+    /// `permissions.request` d'une permission que le manifeste ne déclare pas : le refus, avec
+    /// le module à ajouter.
+    fn undeclared(&self, call: &Call) -> Option<(Refusal, String)> {
+        let declared = self.declared.as_ref()?;
+        if call.method != "permissions.request" {
+            return None;
+        }
+        let name = call.params.as_str()?;
+        let permission = modules::permission_from(name)?;
+        if permission.android_permissions().iter().any(|p| declared.iter().any(|d| d == p)) {
+            return None;
+        }
+        let fix = match permission.module() {
+            Some(module) => format!("ajoute `{module} = {{ raison = \"…\" }}` sous [modules] dans naflow.toml"),
+            None => "aucun module de naflow.toml ne la déclare encore".to_string(),
+        };
+        Some((Refusal::NotDeclared, format!("permission « {name} » non déclarée dans l'app : {fix}")))
     }
 
     /// Vérifie le message (origine, taille, forme, liste blanche) ; renvoie l'appel à faire,

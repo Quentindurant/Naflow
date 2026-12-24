@@ -825,6 +825,16 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
         )
         .map_err(io)?;
     }
+    let asks_permissions = c.web_bridge_methods().is_some_and(|m| m.iter().any(|m| m == "permissions.request"));
+    if asks_permissions && !modules.iter().any(|m| PERMISSION_MODULES.contains(m)) {
+        writeln!(
+            out,
+            "⚠️  web.pont ouvre permissions.request, mais aucun module à permission n'est déclaré sous [modules] \
+             ({}) : toute demande du site sera refusée (not_declared).",
+            PERMISSION_MODULES.join(", ")
+        )
+        .map_err(io)?;
+    }
     let synced = project.synced()?;
     if synced.changed {
         writeln!(out, "⚠️  Cargo.toml n'est pas à jour : lance `naflow sync` (fait aussi par `naflow build`).")
@@ -834,6 +844,10 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     }
     Ok(())
 }
+
+/// Les modules qui déclarent une permission demandée à l'exécution (`permissions.request`).
+const PERMISSION_MODULES: [&str; 7] =
+    ["camera", "microphone", "location", "notifications", "contacts", "calendar", "media_library"];
 
 fn cmd_sync(check_only: bool, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
     let mut project = project::load(dir)?;

@@ -179,3 +179,40 @@ fn naflow_toml_accepte_exactement_les_methodes_du_pont() {
         naflow_modules::json::METHODS.iter().chain(naflow_modules::json::ASYNC_METHODS).copied().collect();
     assert_eq!(naflow_config::BRIDGE_METHODS, modules.as_slice());
 }
+
+#[test]
+fn permission_non_declaree_refusee_tout_de_suite() {
+    let simule = MockBackend::new();
+    let _garde = simule.install();
+    let pont = pont()
+        .with_methods(&["permissions.request"])
+        .unwrap()
+        .with_declared_permissions(vec!["android.permission.INTERNET".into(), "android.permission.CAMERA".into()]);
+    let demande = |permission: &str| {
+        let message = format!(r#"{{"id": 1, "method": "permissions.request", "params": "{permission}"}}"#);
+        let (tx, rx) = std::sync::mpsc::channel();
+        match pont.handle_async(SITE, &message, move |r| tx.send(r).unwrap()) {
+            Some(immediate) => serde_json::from_str::<Value>(&immediate).unwrap(),
+            None => serde_json::from_str::<Value>(&rx.recv().unwrap()).unwrap(),
+        }
+    };
+    // Déclarée : demandée normalement.
+    assert_eq!(demande("camera")["ok"], "granted");
+    // Non déclarée : refus immédiat, sans fenêtre, avec le module à ajouter.
+    let r = demande("microphone");
+    assert_eq!(code(&r), "not_declared");
+    let message = r["error"]["message"].as_str().unwrap();
+    assert!(message.contains("microphone = { raison = \"…\" }") && message.contains("[modules]"), "{message}");
+    let r = demande("locationBackground");
+    assert_eq!(code(&r), "not_declared");
+    assert!(r["error"]["message"].as_str().unwrap().contains("aucun module"));
+    assert_eq!(simule.requests(), [naflow_modules::Permission::Camera], "aucune demande pour les non déclarées");
+    // Permission inconnue : erreur du module, comme avant.
+    assert!(demande("fusée")["error"]["message"].as_str().unwrap().contains("inconnue"));
+    // Sans liste du manifeste (hors Android, tests) : pas de contrôle.
+    let sans_liste = self::pont().with_methods(&["permissions.request"]).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let m = r#"{"id": 2, "method": "permissions.request", "params": "microphone"}"#;
+    assert_eq!(sans_liste.handle_async(SITE, m, move |r| tx.send(r).unwrap()), None);
+    assert!(rx.recv().unwrap().contains("\"ok\""));
+}

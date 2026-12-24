@@ -23,6 +23,9 @@
        système. L'essai touche le bouton, accepte la fenêtre, puis lit « Caméra : granted ». -->
   <a href="#" id="camera">Demander la caméra</a>
   <p id="reponse-camera">Caméra : en attente</p>
+  <!-- Micro : non déclaré dans naflow.toml, refusé tout de suite par le pont (B-064e). -->
+  <a href="#" id="micro">Demander le micro</a>
+  <p id="reponse-micro">Micro : en attente</p>
   <script>
     (function () {
       function ecrire(texte) { document.getElementById("pont").textContent = "Pont : " + texte; }
@@ -49,6 +52,14 @@
         window.naflow.call("permissions.request", "camera").then(
           function (etat) { sortie.textContent = "Caméra : " + etat; },
           function (e) { sortie.textContent = "Caméra : refus " + (e.code || e.message); }
+        );
+      });
+      document.getElementById("micro").addEventListener("click", function (event) {
+        event.preventDefault();
+        var sortie = document.getElementById("reponse-micro");
+        window.naflow.call("permissions.request", "microphone").then(
+          function (etat) { sortie.textContent = "Micro : " + etat; },
+          function (e) { sortie.textContent = "Micro : refus " + (e.code || e.message); }
         );
       });
       if (window.naflow) window.naflow.ready.then(essai);

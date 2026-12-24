@@ -70,6 +70,21 @@ impl Permission {
         }
     }
 
+    /// Le module de `naflow.toml` qui déclare cette permission (`camera = { raison = "…" }`
+    /// sous `[modules]`) ; `None` si aucun ne la déclare encore (position en arrière-plan).
+    pub const fn module(self) -> Option<&'static str> {
+        match self {
+            Permission::Camera => Some("camera"),
+            Permission::Microphone => Some("microphone"),
+            Permission::Location => Some("location"),
+            Permission::LocationBackground => None,
+            Permission::Notifications => Some("notifications"),
+            Permission::Contacts => Some("contacts"),
+            Permission::Calendar => Some("calendar"),
+            Permission::MediaLibrary => Some("media_library"),
+        }
+    }
+
     /// Permissions Android à demander à l'exécution (identiques à celles que `naflow-config`
     /// écrit dans le manifeste).
     pub const fn android_permissions(self) -> &'static [&'static str] {
