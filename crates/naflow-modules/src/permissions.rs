@@ -156,9 +156,13 @@ pub fn android_status(permission: Permission, states: &[AndroidState]) -> Permis
     }
 }
 
-/// L'état de `permission` juste **après une demande** : sans explication attendue, une
-/// permission non accordée ne peut plus être redemandée (l'utilisateur a coché « ne plus
-/// demander », ou refusé deux fois depuis Android 11) : [`PermissionStatus::DeniedForever`].
+/// L'état de `permission` juste **après une demande**, en supposant que l'utilisateur a
+/// choisi : sans explication attendue, une permission non accordée ne peut plus être
+/// redemandée ([`PermissionStatus::DeniedForever`]).
+///
+/// Attention : une fenêtre **fermée sans choix** donne le même état sans être un refus
+/// (B-098e). Le backend Android utilise [`android_request_outcome`], qui tient compte des
+/// refus déjà connus.
 pub fn android_status_after_request(permission: Permission, states: &[AndroidState]) -> PermissionStatus {
     match android_status(permission, states) {
         PermissionStatus::Undetermined => PermissionStatus::DeniedForever,
@@ -176,19 +180,23 @@ pub fn android_status_known(permission: Permission, states: &[AndroidState], ref
     }
 }
 
-/// L'état après une demande : `dialog_seen` si la fenêtre du système s'est affichée. Sans
-/// fenêtre, seul un refus déjà connu permet de conclure au refus définitif (B-098d).
+/// L'état après une demande. Seul un refus déjà connu permet de conclure au refus
+/// définitif, que la fenêtre du système se soit affichée ou non :
+/// - sans fenêtre, Android a pu répondre seul, ou la fenêtre est très lente (B-098d) ;
+/// - avec fenêtre, « non accordée, sans explication attendue » est aussi l'état d'une fenêtre
+///   **fermée sans choix** (retour, toucher à côté), qu'Android ne compte pas comme un refus
+///   (B-098e). Un premier vrai refus, lui, laisse toujours une explication attendue : il
+///   rend `Denied`, et pose le repère.
+///
+/// `dialog_seen` ne change donc pas le résultat ; il est gardé pour les journaux et la suite.
 pub fn android_request_outcome(
     permission: Permission,
     states: &[AndroidState],
     dialog_seen: bool,
     refused_before: bool,
 ) -> PermissionStatus {
-    if dialog_seen {
-        android_status_after_request(permission, states)
-    } else {
-        android_status_known(permission, states, refused_before)
-    }
+    let _ = dialog_seen;
+    android_status_known(permission, states, refused_before)
 }
 
 /// Le repère « déjà refusée » à garder après avoir vu `status` : effacé quand elle est

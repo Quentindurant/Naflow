@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-24 (3) — Fenêtre de permission fermée sans choix (B-098e)
+- Élément : B-098e, signalé par la session parente après la PR #73.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Raisonnement : un premier vrai refus laisse toujours `shouldShowRequestPermissionRationale`
+  à vrai (la case « ne plus demander » n'existe qu'au second refus). Après une fenêtre vue,
+  « sans explication » sans refus connu, c'est donc une fenêtre fermée.
+  `android_request_outcome` ne conclut plus au refus définitif sans refus connu, que la
+  fenêtre ait été vue ou non.
+- Fait : règle et test ; documentation d'`android_status_after_request` (ne tient pas compte
+  de la fermeture) ; `accepter-permission-emulateur.sh` gagne les modes `refuser` et
+  `fermer` ; essai du micro dans `essai-modules` (fermer, puis refuser).
+- Vérifié en local : tests, clippy Android. Hypothèse vérifiée seulement par la CI de la PR
+  (émulateur).
+- PR : à venir.
+- Prochain passage : B-013c3, ou B-101.
+
 ## 2026-12-24 (2) — Refus de permission gardé d'une session à l'autre (B-098c)
 - Élément : B-098c (dernière suite de B-098).
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

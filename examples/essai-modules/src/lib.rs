@@ -130,27 +130,54 @@ pub fn essais() -> Vec<Essai> {
 /// demande part par la file de l'interface (réveil de la boucle) et la réponse y revient
 /// (ADR 0014, ADR 0015). Seulement sur Android : ailleurs, personne ne répondrait.
 #[cfg(target_os = "android")]
-fn demande_camera(interface: naflow::core::ui::UiHandle) -> Essai {
+fn demander(
+    interface: &naflow::core::ui::UiHandle,
+    permission: Permission,
+) -> Result<naflow::modules::PermissionStatus, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     interface.post(move || {
         let interface = std::thread::current().id();
-        permissions::request(Permission::Camera, move |reponse| {
+        permissions::request(permission, move |reponse| {
             let sur_l_interface = std::thread::current().id() == interface;
             let _ = tx.send((reponse, sur_l_interface));
         });
     });
-    let erreur = match rx.recv_timeout(std::time::Duration::from_secs(90)) {
-        Ok((Ok(etat), true)) => {
+    match rx.recv_timeout(std::time::Duration::from_secs(90)) {
+        Ok((Ok(etat), true)) => Ok(etat),
+        Ok((Ok(_), false)) => Err("réponse reçue hors du thread de l'interface".into()),
+        Ok((Err(e), _)) => Err(e.to_string()),
+        Err(_) => Err("pas de réponse en 90 s".into()),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn demande_camera(interface: naflow::core::ui::UiHandle) -> Essai {
+    let erreur = match demander(&interface, Permission::Camera) {
+        Ok(etat) => {
             log::info!("essai modules : demande caméra : {etat:?}");
             None
         }
-        Ok((Ok(_), false)) => Some("réponse reçue hors du thread de l'interface".into()),
-        Ok((Err(e), _)) => Some(e.to_string()),
-        Err(_) => Some("pas de réponse en 90 s".into()),
+        Err(e) => Some(e),
     };
     if let Ok(etat) = permissions::status(Permission::Camera) {
         log::info!("essai modules : permission caméra après la demande : {etat:?}");
     }
+    // B-098e : la CI ferme la première fenêtre du micro sans choisir (retour), puis refuse
+    // la seconde. Une fenêtre fermée n'est pas un refus : elle doit revenir.
+    let erreur = erreur.or_else(|| match demander(&interface, Permission::Microphone) {
+        Ok(etat) => {
+            log::info!("essai modules : demande micro (fenêtre fermée) : {etat:?}");
+            None
+        }
+        Err(e) => Some(format!("micro, fenêtre fermée : {e}")),
+    });
+    let erreur = erreur.or_else(|| match demander(&interface, Permission::Microphone) {
+        Ok(etat) => {
+            log::info!("essai modules : demande micro (refus) : {etat:?}");
+            None
+        }
+        Err(e) => Some(format!("micro, refus : {e}")),
+    });
     Essai { nom: "demande de permission", erreur }
 }
 

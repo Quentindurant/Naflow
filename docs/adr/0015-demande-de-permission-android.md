@@ -57,6 +57,18 @@ Avec ce repère :
   `Undetermined` en 10 s. Sans repère (première demande), rien ne change : 10 s et aucune
   conclusion (B-098d).
 
+## Amendement du 2026-12-24 : fenêtre fermée sans choix (B-098e)
+Si l'utilisateur ferme la fenêtre sans choisir (retour, toucher à côté), Android ne compte
+pas de refus et la fenêtre reviendra à la demande suivante. Pourtant l'état relu est le
+même qu'après un refus définitif : non accordée, sans explication attendue. Signalé par la
+session parente. Correction :
+- **Un premier vrai refus laisse toujours une explication attendue** (`Denied`), sur toutes
+  les versions d'Android, et pose le repère de B-098c.
+- Donc, fenêtre vue ou non, « non accordée, sans explication » n'est `DeniedForever` que
+  si la permission a **déjà été refusée**. Sinon, c'est `Undetermined`, sans repère.
+- Limite : un premier refus fait avant B-098c (sans repère) suivi d'un second refus rend
+  `Undetermined` au lieu de `DeniedForever`.
+
 ## Conséquences
 - Aucun nouveau bloc `unsafe` et aucune méthode native : pas d'amendement de
   l'[ADR 0011](0011-coque-web-android-dex-embarque.md), contrairement à ce que l'ADR 0014
