@@ -56,4 +56,7 @@ name = "android.permission.ACCESS_FINE_LOCATION"
 name = "android.permission.CAMERA"
 
 [[package.metadata.android.uses_permission]]
+name = "android.permission.RECORD_AUDIO"
+
+[[package.metadata.android.uses_permission]]
 name = "android.permission.VIBRATE"

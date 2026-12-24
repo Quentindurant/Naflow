@@ -352,9 +352,10 @@ jobs:
           naflow -C examples/essai-modules build android --architecture x86_64
           # Écran allumé : le drapeau KEEP_SCREEN_ON doit être sur la fenêtre de l'app (bloc de
           # la fenêtre dans dumpsys : les drapeaux « fl= » sont sur une ligne à part).
-          # Demande de la caméra (B-098b2) : la CI accepte la fenêtre du système, puis l'app
-          # reprend le focus avant le contrôle de la fenêtre.
-          export CONTROLE_AVANT_RETOUR='scripts/accepter-permission-emulateur.sh 30 && sleep 3 && adb shell dumpsys window windows | awk "/Window #[0-9]+ Window\\{/ { f = index(\$0, \"dev.naflow.essai.modules\") > 0 } f" | grep -m1 -E "fl=.*KEEP_SCREEN_ON"'
+          # Demandes (B-098b2, B-098e) : la CI accepte la caméra, ferme la fenêtre du micro sans
+          # choisir, puis refuse la suivante (qui doit donc revenir), avant le contrôle de la
+          # fenêtre de l'app.
+          export CONTROLE_AVANT_RETOUR='scripts/accepter-permission-emulateur.sh 30 && sleep 2 && scripts/accepter-permission-emulateur.sh 30 fermer && sleep 2 && scripts/accepter-permission-emulateur.sh 30 refuser && sleep 3 && adb shell dumpsys window windows | awk "/Window #[0-9]+ Window\\{/ { f = index(\$0, \"dev.naflow.essai.modules\") > 0 } f" | grep -m1 -E "fl=.*KEEP_SCREEN_ON"'
           # Lancée par un lien de son schéma : l'app doit le lire (getIntent().getDataString()).
           export LIEN_DE_LANCEMENT='naflow-essai://ecran/42?x=1'
           # Permissions (B-098a) : la position est accordée avant le lancement, pas la caméra.
@@ -374,6 +375,13 @@ jobs:
           grep -F "essai modules : demande caméra : Granted" "$journal"
           grep -F "essai modules : demande de permission ok" "$journal"
           grep -F "essai modules : permission caméra après la demande : Granted" "$journal"
+          # Fenêtre fermée sans choix : pas un refus définitif (B-098e) ; la fenêtre suivante
+          # s'est affichée (le refus de la CI l'a trouvée) et sa réponse est un refus.
+          grep -F "essai modules : demande micro (fenêtre fermée) :" "$journal"
+          if grep -F "essai modules : demande micro (fenêtre fermée) : DeniedForever" "$journal"; then
+            echo "❌ fenêtre fermée sans choix prise pour un refus définitif"; exit 1
+          fi
+          grep -E "essai modules : demande micro \(refus\) : Denied" "$journal"
           if grep -F "ÉCHEC" "$journal"; then
             echo "❌ un module natif a échoué sur l'appareil"; exit 1
           fi

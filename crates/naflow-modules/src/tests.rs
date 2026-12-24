@@ -517,9 +517,14 @@ fn refus_garde_d_une_session_a_l_autre() {
     // Demande sans fenêtre : refus définitif seulement si déjà refusée (sinon rien de conclu).
     assert_eq!(android_request_outcome(camera, &[non], false, true), DeniedForever);
     assert_eq!(android_request_outcome(camera, &[non], false, false), Undetermined);
-    // Demande avec fenêtre : comme avant.
-    assert_eq!(android_request_outcome(camera, &[non], true, false), DeniedForever);
+    // Demande avec fenêtre : un vrai premier refus laisse une explication attendue.
     assert_eq!(android_request_outcome(camera, &[refusee], true, false), Denied);
+    // Fenêtre fermée sans choix (retour, toucher à côté) : Android ne compte pas de refus,
+    // la fenêtre reviendra (B-098e) ; pas de refus définitif, pas de repère.
+    assert_eq!(android_request_outcome(camera, &[non], true, false), Undetermined);
+    assert_eq!(refused_flag_after(android_request_outcome(camera, &[non], true, false)), None);
+    // Second refus (« ne plus demander ») : explication plus attendue, refus déjà connu.
+    assert_eq!(android_request_outcome(camera, &[non], true, true), DeniedForever);
     assert_eq!(android_request_outcome(camera, &[oui], true, true), Granted);
     // Repère : effacé si accordée (retirée ensuite dans les réglages, elle pourra être
     // redemandée), posé si refusée, inchangé sinon.

@@ -355,6 +355,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- Demande de permission sur Android (B-098e) : une fenêtre fermée sans choix (retour,
+  toucher à côté) était prise pour un refus définitif (`DeniedForever`, repère « déjà
+  refusée » posé), alors qu'Android la réaffiche à la demande suivante. Elle rend
+  maintenant `Undetermined`. Le refus définitif n'est conclu qu'après un refus déjà connu.
 - Demande de permission sur Android (B-098d) : sur un téléphone lent, la fenêtre du système
   peut mettre plus de 3 s à s'afficher, et la première demande rendait alors
   `DeniedForever` à tort. Une fenêtre qui s'affiche dans les 10 s est maintenant suivie
