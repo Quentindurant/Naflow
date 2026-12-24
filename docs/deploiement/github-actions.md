@@ -50,6 +50,7 @@ jobs:
 | `keystore-base64` | (vide) | Clé de publication `.jks` en base64 (`base64 -w0 cle.jks`), **en secret** |
 | `keystore-password` | (vide) | Son mot de passe, **en secret** |
 | `next` | (vide) | Dossier d'une app Next.js du dépôt (`apps/web`, `.`) : son rapport `naflow analyser` va dans le résumé du job. `naflow init` le remplit quand il trouve Next.js |
+| `next-embarquees` | (vide) | Avec `next` : routes qui doivent rester embarquées, séparées par des espaces ou des retours à la ligne (`/ /produits/[id]`). Le job **échoue** si l'une d'elles devient connectée ou disparaît ; la raison est dans le journal |
 
 | Sortie | Valeur |
 |---|---|
@@ -64,7 +65,8 @@ jobs:
    (`--locked`).
 2. Avec `next` : lance `naflow analyser`, met le tableau des routes (embarquées, connectées
    et pourquoi) dans le résumé du job, et le rapport JSON dans la sortie `next-report`.
-   Le rapport ne fait pas échouer le build.
+   Le rapport ne fait pas échouer le build, sauf avec `next-embarquees` : une route de la
+   liste qui n'est plus embarquée arrête le job.
 3. Lance `naflow doctor --corriger` : vérifie le SDK et le NDK du runner et ajoute les cibles
    Rust des `architectures` de `naflow.toml`.
 4. Lance `naflow build android` : `sync`, puis compilation, signature et APK. Un résumé
@@ -84,5 +86,6 @@ jobs:
 ## Vérifié
 
 La CI de Naflow utilise cette action sur la démo du dépôt (`uses: ./`), à chaque push,
-avec `next: examples/next-nest/apps/web` : elle vérifie les totaux et une raison dans
-`next-report` (voir [verification.md](../verification.md)).
+avec `next: examples/next-nest/apps/web` et trois routes dans `next-embarquees` : elle
+vérifie les totaux et une raison dans `next-report`, et qu'une route connectée attendue
+embarquée fait échouer `naflow analyser` (voir [verification.md](../verification.md)).

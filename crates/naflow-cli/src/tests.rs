@@ -483,19 +483,29 @@ fn args_of(line: &str) -> Vec<String> {
 fn analyser_un_projet_next() {
     assert_eq!(
         parse(args("analyser apps/web")).unwrap().command,
-        Command::Analyze { project: Some(PathBuf::from("apps/web")), format: ReportFormat::Text }
+        Command::Analyze { project: Some(PathBuf::from("apps/web")), format: ReportFormat::Text, embedded: vec![] }
     );
     assert_eq!(
         parse(args("analyze --json")).unwrap().command,
-        Command::Analyze { project: None, format: ReportFormat::Json }
+        Command::Analyze { project: None, format: ReportFormat::Json, embedded: vec![] }
     );
     assert_eq!(
         parse(args("analyser --markdown .")).unwrap().command,
-        Command::Analyze { project: Some(PathBuf::from(".")), format: ReportFormat::Markdown }
+        Command::Analyze { project: Some(PathBuf::from(".")), format: ReportFormat::Markdown, embedded: vec![] }
     );
     assert_eq!(parse(args("analyser --json --markdown")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser --jsn")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser a b")).unwrap_err().code, 2);
+    assert_eq!(
+        parse(args("analyser --embarquee / apps/web --embarquee /produits/[id]")).unwrap().command,
+        Command::Analyze {
+            project: Some(PathBuf::from("apps/web")),
+            format: ReportFormat::Text,
+            embedded: vec!["/".into(), "/produits/[id]".into()],
+        }
+    );
+    assert_eq!(parse(args("analyser --embarquee")).unwrap_err().code, 2);
+    assert_eq!(parse(args("analyser --embarquee produits")).unwrap_err().code, 2, "une route commence par /");
 
     // Le projet de référence, depuis la racine du monorepo.
     let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest");
@@ -536,6 +546,19 @@ fn analyser_un_projet_next() {
         out.contains("| `/compte` | 🌐 connectée | `cookies()` dépend de la requête (`app/compte/page.tsx:5`) |"),
         "{out}"
     );
+
+    // Routes attendues embarquées : succès si elles le sont, sinon échec après le rapport.
+    let (code, _, err) =
+        naflow("analyser apps/web --embarquee / --embarquee /produits/[id]", &FakeHost::new(), &exemple);
+    assert_eq!(code, 0, "{err}");
+    let (code, out, err) =
+        naflow("analyser apps/web --json --embarquee /produits --embarquee /compte", &FakeHost::new(), &exemple);
+    assert_eq!(code, 1);
+    let rapport: serde_json::Value = serde_json::from_str(&out).expect("le rapport est écrit malgré l'échec");
+    assert_eq!(rapport["summary"]["embarquee"], 3);
+    assert!(err.contains("1 route(s) attendue(s) embarquée(s) ne le sont pas"), "{err}");
+    assert!(err.contains("/compte : connectée (`cookies()` dépend de la requête — app/compte/page.tsx:5)"), "{err}");
+    assert!(!err.contains("/produits :"), "{err}");
 
     // Pas un projet Next.js : erreur claire.
     let dir = temp("analyser");

@@ -12,6 +12,16 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-24 (4) — Routes Next.js qui doivent rester embarquées (B-013c3)
+- Élément : B-013c3, dernier morceau de B-013 (priorité 1 : passage Next.js → mobile).
+- Fait : `Report::not_embedded` (naflow-next) ; `naflow analyser --embarquee <route>`
+  (répétable), qui échoue après avoir écrit le rapport ; entrée `next-embarquees` de
+  l'action (découpage sans développement de `[id]`) ; guide Next.js, action et CLI.
+- Vérifié : tests de `naflow-next` et de la commande, sortie réelle sur `examples/next-nest`
+  (code 1, raison de `/compte`) ; la CI essaie l'entrée de l'action et l'échec attendu.
+- PR : à venir.
+- Prochain passage : B-101.
+
 ## 2026-12-24 (3) — Fenêtre de permission fermée sans choix (B-098e)
 - Élément : B-098e, signalé par la session parente après la PR #73.
 - Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.

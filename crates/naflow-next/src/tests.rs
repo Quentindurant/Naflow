@@ -659,3 +659,31 @@ fn rapport_markdown_pour_le_resume_d_un_job() {
         "{md}"
     );
 }
+
+#[test]
+fn routes_attendues_embarquees() {
+    let dir = projet(
+        "attendues",
+        &[
+            ("app/page.tsx", PAGE),
+            (
+                "app/compte/page.tsx",
+                "import { cookies } from 'next/headers';\nexport default async function P() { await cookies(); return <p />; }\n",
+            ),
+            ("app/api/ping/route.ts", "export function GET() { return Response.json({}); }\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    let attendues = |routes: &[&str]| report.not_embedded(&routes.iter().map(|r| r.to_string()).collect::<Vec<_>>());
+    assert!(attendues(&[]).is_empty());
+    assert!(attendues(&["/"]).is_empty());
+    assert_eq!(
+        attendues(&["/", "/compte", "/api/ping", "/absente"]),
+        [
+            "/compte : connectée (`cookies()` dépend de la requête — app/compte/page.tsx:2)",
+            "/api/ping : route API, sur le serveur",
+            "/absente : route introuvable",
+        ]
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

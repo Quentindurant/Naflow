@@ -106,7 +106,25 @@ Actions. L'[action Naflow](../deploiement/github-actions.md) le fait avec l'entr
         with:
           project: mobile
           next: apps/web
+          # Facultatif : le job échoue si l'une de ces routes n'est plus embarquée.
+          next-embarquees: / /produits /produits/[id]
 ```
+
+### Garder des routes embarquées
+
+Une page embarquée peut devenir connectée sans qu'on le voie : un `cookies()` ajouté dans un
+composant, un `generateStaticParams` supprimé. `--embarquee <route>` (répétable) fait
+échouer `naflow analyser` (code 1) si la route n'est pas embarquée ou n'existe plus. Le
+rapport est d'abord écrit en entier, puis la raison apparaît sur la sortie d'erreur :
+
+```console
+$ naflow analyser apps/web --embarquee / --embarquee /compte
+…
+erreur : 1 route(s) attendue(s) embarquée(s) ne le sont pas :
+  /compte : connectée (`cookies()` dépend de la requête — app/compte/page.tsx:5)
+```
+
+La route s'écrit comme dans le rapport, segments dynamiques compris (`/produits/[id]`).
 
 ## Rapport JSON (`--json`)
 
