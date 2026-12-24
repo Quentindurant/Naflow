@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-24 — Permission non déclarée refusée tout de suite par le pont (B-064e)
+- Élément : B-064e, suggéré par la session parente après B-064d.
+- Départ : CI de `main` verte, aucune PR ouverte, PRIORITES inchangées.
+- Choix : la liste des permissions déclarées vient du **manifeste**, lu au démarrage
+  (`naflow_android::declared_permissions`, `PackageManager`). C'est la vérité terrain, et
+  les projets existants n'ont rien à changer (pas de nouvelle fonction à appeler).
+- Fait :
+  - `Permission::module()`, cohérent avec `naflow-config` (testé).
+  - `Refusal::NotDeclared` (`not_declared`) et `Bridge::with_declared_permissions`. Le
+    message nomme le module à ajouter.
+  - La coque web transmet la liste au pont. `naflow check` avertit.
+  - Code d'erreur ajouté à `@naflow/bridge`. Note de `naflow-toml.md` corrigée (elle disait
+    « undetermined au bout de 10 s »).
+  - Essai sur émulateur : bouton « Demander le micro », attendu « Micro : refus
+    not_declared ».
+- Vérifié en local : tests (pont, modules, CLI), clippy Android, `tsc`.
+- PR : à venir.
+- Prochain passage : B-098c (trace des demandes, refus définitif rapide), ou B-013c3.
+
 ## 2026-12-23 (4) — Dependabot taffy, puis demande de permission par le pont (B-064d)
 - Réparer d'abord : PR Dependabot #70 (`taffy` 0.17, moteur de mise en page). CI verte,
   mais elle corrige des calculs flexbox. J'ai donc régénéré les 4 captures avec 0.17 :

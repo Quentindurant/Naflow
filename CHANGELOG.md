@@ -10,6 +10,14 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Permission non déclarée refusée tout de suite par le pont** (B-064e, suggéré par la
+  session parente).
+  - `permissions.request` d'une permission absente du manifeste de l'app est refusée avec
+    le code `not_declared` et la ligne à ajouter (`camera = { raison = "…" }` sous
+    `[modules]`). Avant, la promesse rendait `"undetermined"` au bout de 10 s.
+  - La coque lit les permissions du manifeste au démarrage (`PackageManager`).
+  - `naflow check` prévient quand `web.pont` ouvre `permissions.request` sans aucun module à
+    permission.
 - **Demande de permission depuis un site** (B-064d) : `window.naflow.call("permissions.request",
   "camera")` et `permissions.request` dans `@naflow/bridge`.
   - La promesse est tenue quand l'utilisateur a répondu à la fenêtre du système.

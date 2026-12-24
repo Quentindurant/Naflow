@@ -138,6 +138,9 @@ toucher "Demander la caméra"
 attendre "Caméra : granted" 30
 adb exec-out screencap -p > "$SORTIE/3-camera.png"
 echo "✅ pont window.naflow : permissions.request accordée, réponse différée reçue par la page"
+toucher "Demander le micro"
+attendre "Micro : refus not_declared" 10
+echo "✅ pont window.naflow : permission non déclarée (micro) refusée tout de suite, sans fenêtre"
 
 toucher "Lien extérieur"
 sleep 5

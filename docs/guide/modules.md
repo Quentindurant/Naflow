@@ -55,7 +55,7 @@ await haptics.impact("light"); // vibre dans l'app ; navigateur : navigator.vibr
 ```
 
 `window.naflow.call(méthode, paramètres)` renvoie une promesse. En cas de refus, l'erreur
-a un `code` : `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed` ou
+a un `code` : `origin`, `too_large`, `invalid`, `unknown_method`, `not_allowed`, `not_declared` ou
 `failed`. `window.naflow.ready` est une promesse résolue quand le pont est branché. La
 coque ajoute « Naflow » au user-agent : le site sait qu'il est dans l'app dès le
 chargement, avant que le pont soit branché.
@@ -69,7 +69,10 @@ soi-même : `pont = ["device.info", "clipboard.getString"]` sous `[web]` dans `n
 `permissions.request` (à ouvrir dans `pont`, avec le module de la permission, par exemple
 `camera = { raison = "…" }`) affiche la demande du système. La promesse est tenue quand
 l'utilisateur a répondu : `"granted"`, `"denied"` ou `"deniedForever"`. Une réponse qui
-arrive après un changement de page n'est pas envoyée à la nouvelle page.
+arrive après un changement de page n'est pas envoyée à la nouvelle page. Une permission dont le module n'est pas déclaré (absente du manifeste de l'app) est
+refusée tout de suite avec le code `not_declared` : le message indique la ligne à ajouter
+sous `[modules]`. `naflow check` prévient si `pont` ouvre `permissions.request` sans aucun
+module à permission.
 
 Sécurité : seules les pages du périmètre de l'app reçoivent le pont, dans le cadre
 principal. Un iframe ou une page d'un autre site n'y a jamais accès. Chaque message est
