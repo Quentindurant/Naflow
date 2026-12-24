@@ -23,9 +23,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Fait : règle et test ; documentation d'`android_status_after_request` (ne tient pas compte
   de la fermeture) ; `accepter-permission-emulateur.sh` gagne les modes `refuser` et
   `fermer` ; essai du micro dans `essai-modules` (fermer, puis refuser).
-- Vérifié en local : tests, clippy Android. Hypothèse vérifiée seulement par la CI de la PR
-  (émulateur).
-- PR : à venir.
+- Vérifié en local : tests, clippy Android. Hypothèse vérifiée par la CI de la PR
+  (émulateur Android 14) : « demande micro (fenêtre fermée) : Undetermined », puis la
+  fenêtre revient et « demande micro (refus) : Denied ».
+- PR : [#74](https://github.com/Quentindurant/Naflow/pull/74), fusionnée (14 jobs verts).
 - Prochain passage : B-013c3, ou B-101.
 
 ## 2026-12-24 (2) — Refus de permission gardé d'une session à l'autre (B-098c)
