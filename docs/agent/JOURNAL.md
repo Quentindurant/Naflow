@@ -32,7 +32,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   bouton ajouté à l'accueil allongeait la page jusqu'au pixel lu pour vérifier la couleur
   de lancement (aux 4/5 de la hauteur). Les essais de permission sont déplacés sur la
   page 2, et l'accueil redevient celui d'avant #71.
-- PR : à venir.
+- PR : #72, fusionnée (14 jobs verts après la correction de l'essai ; sur l'émulateur, « Micro : refus not_declared » sans fenêtre).
 - Prochain passage : B-098c (trace des demandes, refus définitif rapide), ou B-013c3.
 
 ## 2026-12-23 (4) — Dependabot taffy, puis demande de permission par le pont (B-064d)
