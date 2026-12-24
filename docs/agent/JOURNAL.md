@@ -28,6 +28,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - Essai sur émulateur : bouton « Demander le micro », attendu « Micro : refus
     not_declared ».
 - Vérifié en local : tests (pont, modules, CLI), clippy Android, `tsc`.
+- Job émulateur rouge au premier essai : « fond de la coque : lu #EEEEFF ». Le deuxième
+  bouton ajouté à l'accueil allongeait la page jusqu'au pixel lu pour vérifier la couleur
+  de lancement (aux 4/5 de la hauteur). Les essais de permission sont déplacés sur la
+  page 2, et l'accueil redevient celui d'avant #71.
 - PR : à venir.
 - Prochain passage : B-098c (trace des demandes, refus définitif rapide), ou B-013c3.
 

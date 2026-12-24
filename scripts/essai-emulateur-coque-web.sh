@@ -128,11 +128,6 @@ echo "✅ lien du périmètre : la page 2 s'ouvre dans l'app"
 attendre "Pont page 2 : android" 30
 echo "✅ pont window.naflow rebranché sur la nouvelle page"
 
-adb shell input keyevent KEYCODE_BACK
-attendre "$ACCUEIL"
-au_premier_plan || echec "le bouton retour a quitté l'app au lieu de revenir à l'accueil"
-echo "✅ bouton retour avec historique : retour à l'accueil, l'app reste ouverte"
-
 toucher "Demander la caméra"
 "$(dirname "$0")/accepter-permission-emulateur.sh" 30 || echec "la demande de permission ne s'est pas affichée"
 attendre "Caméra : granted" 30
@@ -141,6 +136,11 @@ echo "✅ pont window.naflow : permissions.request accordée, réponse différé
 toucher "Demander le micro"
 attendre "Micro : refus not_declared" 10
 echo "✅ pont window.naflow : permission non déclarée (micro) refusée tout de suite, sans fenêtre"
+
+adb shell input keyevent KEYCODE_BACK
+attendre "$ACCUEIL"
+au_premier_plan || echec "le bouton retour a quitté l'app au lieu de revenir à l'accueil"
+echo "✅ bouton retour avec historique : retour à l'accueil, l'app reste ouverte"
 
 toucher "Lien extérieur"
 sleep 5
