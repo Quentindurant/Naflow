@@ -18,8 +18,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   (répétable), qui échoue après avoir écrit le rapport ; entrée `next-embarquees` de
   l'action (découpage sans développement de `[id]`) ; guide Next.js, action et CLI.
 - Vérifié : tests de `naflow-next` et de la commande, sortie réelle sur `examples/next-nest`
-  (code 1, raison de `/compte`) ; la CI essaie l'entrée de l'action et l'échec attendu.
-- PR : à venir.
+  (code 1, raison de `/compte`) ; en CI, l'action passe avec 3 routes dans
+  `next-embarquees`, et `--embarquee /compte` échoue avec la raison.
+- PR : [#75](https://github.com/Quentindurant/Naflow/pull/75), fusionnée (14 jobs verts).
 - Prochain passage : B-101.
 
 ## 2026-12-24 (3) — Fenêtre de permission fermée sans choix (B-098e)
