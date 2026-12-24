@@ -502,8 +502,12 @@ fn has_window_focus(app: &AndroidApp) -> Result<bool, Error> {
 /// `NativeActivity` ne transmet pas `onRequestPermissionsResult` : la fin de la demande se
 /// voit au focus de la fenêtre de l'app, qu'elle perd pendant que la fenêtre du système est
 /// affichée et retrouve ensuite (ADR 0015, [`crate::suivi`]).
+///
+/// `refused_before` : la permission a déjà été refusée (B-098c). Le délai d'apparition est
+/// alors court : si Android ne montre rien, c'est un refus définitif connu.
 pub fn request_permissions(
     names: &[&str],
+    refused_before: bool,
     done: impl FnOnce(Result<(Vec<(bool, bool)>, crate::suivi::Fin), Error>) + Send + 'static,
 ) {
     use crate::suivi::{suivre, Delais, Fin};
@@ -535,7 +539,8 @@ pub fn request_permissions(
     }
     std::thread::spawn(move || {
         let result = (|| {
-            let fin = suivre(Delais::default(), || has_window_focus(&app), std::thread::sleep)?;
+            let delais = if refused_before { Delais::deja_refusee() } else { Delais::default() };
+            let fin = suivre(delais, || has_window_focus(&app), std::thread::sleep)?;
             if fin == Fin::SansReponse {
                 return Err(Error::new("pas de réponse à la demande de permission"));
             }
@@ -584,4 +589,74 @@ pub fn declared_permissions() -> Result<Vec<String>, Error> {
         }
         Ok(declared)
     })
+}
+
+/// Fichier de préférences de l'app où est gardé le repère « déjà refusée » (B-098c).
+const PERMISSION_PREFS: &str = "dev.naflow.permissions";
+
+fn permission_prefs<'local>(env: &mut Env<'local>, context: &JObject<'_>) -> Result<JObject<'local>, JniError> {
+    let name = env.new_string(PERMISSION_PREFS)?;
+    // Context.MODE_PRIVATE = 0.
+    env.call_method(
+        context,
+        jni_str!("getSharedPreferences"),
+        jni_sig!("(Ljava/lang/String;I)Landroid/content/SharedPreferences;"),
+        &[JValue::Object(&name), JValue::Int(0)],
+    )?
+    .l()
+}
+
+/// `true` si l'une des permissions `names` a déjà été refusée par l'utilisateur (repère gardé
+/// d'une session à l'autre dans les préférences de l'app).
+pub fn permission_refused_before(names: &[&str]) -> Result<bool, Error> {
+    if names.is_empty() {
+        return Ok(false);
+    }
+    with_application(|env, context| {
+        let prefs = permission_prefs(env, context)?;
+        for name in names {
+            let key = env.new_string(name)?;
+            let refused = env
+                .call_method(
+                    &prefs,
+                    jni_str!("getBoolean"),
+                    jni_sig!("(Ljava/lang/String;Z)Z"),
+                    &[JValue::Object(&key), JValue::Bool(false)],
+                )?
+                .z()?;
+            if refused {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    })
+}
+
+/// Pose (`true`) ou efface (`false`) le repère « déjà refusée » des permissions `names`. Un
+/// échec est aussi journalisé.
+pub fn set_permission_refused(names: &[&str], refused: bool) -> Result<(), Error> {
+    if names.is_empty() {
+        return Ok(());
+    }
+    let result = with_application(|env, context| {
+        let prefs = permission_prefs(env, context)?;
+        let editor = env
+            .call_method(&prefs, jni_str!("edit"), jni_sig!("()Landroid/content/SharedPreferences$Editor;"), &[])?
+            .l()?;
+        for name in names {
+            let key = env.new_string(name)?;
+            env.call_method(
+                &editor,
+                jni_str!("putBoolean"),
+                jni_sig!("(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;"),
+                &[JValue::Object(&key), JValue::Bool(refused)],
+            )?;
+        }
+        env.call_method(&editor, jni_str!("apply"), jni_sig!("()V"), &[])?;
+        Ok(())
+    });
+    if let Err(e) = &result {
+        log::warn!("permissions : repère « déjà refusée » non enregistré : {e}");
+    }
+    result
 }

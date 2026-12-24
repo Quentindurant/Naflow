@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Refus de permission gardé d'une session à l'autre sur Android** (B-098c).
+  - `permissions::status` rend `DeniedForever` pour une permission déjà refusée qu'Android
+    ne laisse plus redemander (avant : `Undetermined`).
+  - `request` le conclut en 3 s au lieu de 10.
+  - Le repère est effacé dès que la permission est accordée : retirée ensuite dans les
+    réglages, elle peut être redemandée.
 - **Permission non déclarée refusée tout de suite par le pont** (B-064e, suggéré par la
   session parente).
   - `permissions.request` d'une permission absente du manifeste de l'app est refusée avec

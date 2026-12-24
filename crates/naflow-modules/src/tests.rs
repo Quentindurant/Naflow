@@ -6,7 +6,10 @@ use crate::{
     application, backend, clipboard, device, haptics, keep_awake, linking, native_backend, permissions,
     set_thread_backend, AppInfo, DeviceInfo, Error, Permission, PermissionStatus, Platform,
 };
-use permissions::{android_status, android_status_after_request, AndroidState};
+use permissions::{
+    android_request_outcome, android_status, android_status_after_request, android_status_known, refused_flag_after,
+    AndroidState,
+};
 
 /// Réponse d'une demande de permission (le backend simulé répond tout de suite).
 fn demander(permission: Permission) -> crate::Result<PermissionStatus> {
@@ -496,4 +499,32 @@ fn etat_android_apres_une_demande() {
     // Refusée sans explication après une demande : plus de fenêtre possible.
     assert_eq!(android_status_after_request(Permission::Camera, &[non]), PermissionStatus::DeniedForever);
     assert_eq!(android_status_after_request(Permission::Location, &[oui, non]), PermissionStatus::Granted);
+}
+
+#[test]
+fn refus_garde_d_une_session_a_l_autre() {
+    use PermissionStatus::*;
+    let oui = AndroidState { granted: true, rationale: false };
+    let non = AndroidState { granted: false, rationale: false };
+    let refusee = AndroidState { granted: false, rationale: true };
+    let camera = Permission::Camera;
+    // État : « jamais demandée » et « refusée définitivement » se ressemblent pour Android ;
+    // le repère les sépare.
+    assert_eq!(android_status_known(camera, &[non], false), Undetermined);
+    assert_eq!(android_status_known(camera, &[non], true), DeniedForever);
+    assert_eq!(android_status_known(camera, &[refusee], true), Denied);
+    assert_eq!(android_status_known(camera, &[oui], true), Granted);
+    // Demande sans fenêtre : refus définitif seulement si déjà refusée (sinon rien de conclu).
+    assert_eq!(android_request_outcome(camera, &[non], false, true), DeniedForever);
+    assert_eq!(android_request_outcome(camera, &[non], false, false), Undetermined);
+    // Demande avec fenêtre : comme avant.
+    assert_eq!(android_request_outcome(camera, &[non], true, false), DeniedForever);
+    assert_eq!(android_request_outcome(camera, &[refusee], true, false), Denied);
+    assert_eq!(android_request_outcome(camera, &[oui], true, true), Granted);
+    // Repère : effacé si accordée (retirée ensuite dans les réglages, elle pourra être
+    // redemandée), posé si refusée, inchangé sinon.
+    assert_eq!(refused_flag_after(Granted), Some(false));
+    assert_eq!(refused_flag_after(Denied), Some(true));
+    assert_eq!(refused_flag_after(DeniedForever), Some(true));
+    assert_eq!(refused_flag_after(Undetermined), None);
 }
