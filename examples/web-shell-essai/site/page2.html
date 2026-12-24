@@ -11,7 +11,31 @@
   <p>Le bouton retour doit ramener à l'accueil, sans quitter l'app.</p>
   <!-- Le pont est rebranché à chaque page : l'essai attend « Pont page 2 : android ». -->
   <p id="pont">Pont page 2 : en attente</p>
+  <!-- Demande de permission par le pont (B-064d) : réponse différée, après la fenêtre du
+       système. L'essai touche le bouton, accepte la fenêtre, puis lit « Caméra : granted ».
+       Sur la page 2 : l'accueil doit garder du fond libre (contrôle de la couleur). -->
+  <a href="#" id="camera">Demander la caméra</a>
+  <p id="reponse-camera">Caméra : en attente</p>
+  <!-- Micro : non déclaré dans naflow.toml, refusé tout de suite par le pont (B-064e). -->
+  <a href="#" id="micro">Demander le micro</a>
+  <p id="reponse-micro">Micro : en attente</p>
   <script>
+    document.getElementById("camera").addEventListener("click", function (event) {
+      event.preventDefault();
+      var sortie = document.getElementById("reponse-camera");
+      window.naflow.call("permissions.request", "camera").then(
+        function (etat) { sortie.textContent = "Caméra : " + etat; },
+        function (e) { sortie.textContent = "Caméra : refus " + (e.code || e.message); }
+      );
+    });
+    document.getElementById("micro").addEventListener("click", function (event) {
+      event.preventDefault();
+      var sortie = document.getElementById("reponse-micro");
+      window.naflow.call("permissions.request", "microphone").then(
+        function (etat) { sortie.textContent = "Micro : " + etat; },
+        function (e) { sortie.textContent = "Micro : refus " + (e.code || e.message); }
+      );
+    });
     window.addEventListener("naflowready", function () {
       window.naflow.call("device.info").then(
         function (d) { document.getElementById("pont").textContent = "Pont page 2 : " + d.platform; },
