@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Routes Next.js qui doivent rester embarquées** (B-013c3).
+  - `naflow analyser --embarquee <route>` (répétable) échoue si la route est connectée,
+    est une route API ou n'existe plus, avec la raison ; le rapport est écrit avant.
+  - L'action GitHub gagne l'entrée `next-embarquees` : une page qui devient connectée sans
+    le vouloir (un `cookies()` ajouté, un `generateStaticParams` retiré) arrête le job.
 - **Refus de permission gardé d'une session à l'autre sur Android** (B-098c).
   - `permissions::status` rend `DeniedForever` pour une permission déjà refusée qu'Android
     ne laisse plus redemander (avant : `Undetermined`).

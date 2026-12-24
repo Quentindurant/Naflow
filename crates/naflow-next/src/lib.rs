@@ -1032,6 +1032,24 @@ impl Report {
         self.routes.iter().find(|r| r.path == path)
     }
 
+    /// Les routes attendues embarquées qui ne le sont pas (`naflow analyser --embarquee`) :
+    /// une phrase par route, avec la première raison. Vide si toutes le sont. Sert à faire
+    /// échouer la CI quand une modification du site rend une route connectée sans le vouloir.
+    pub fn not_embedded(&self, expected: &[String]) -> Vec<String> {
+        expected
+            .iter()
+            .filter_map(|path| match self.route(path) {
+                None => Some(format!("{path} : route introuvable")),
+                Some(route) if route.verdict == Verdict::Embarquee => None,
+                Some(route) if route.verdict == Verdict::Serveur => Some(format!("{path} : route API, sur le serveur")),
+                Some(route) => Some(match route.reasons.first() {
+                    Some(reason) => format!("{path} : connectée ({reason})"),
+                    None => format!("{path} : connectée"),
+                }),
+            })
+            .collect()
+    }
+
     /// Le rapport en Markdown, pour le résumé d'un job GitHub Actions
     /// (`naflow analyser --markdown >> "$GITHUB_STEP_SUMMARY"`) : un titre avec les totaux,
     /// un tableau des routes et de leurs raisons, puis les remarques.

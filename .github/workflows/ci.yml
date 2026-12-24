@@ -221,6 +221,9 @@ jobs:
         with:
           project: examples/demo
           next: examples/next-nest/apps/web
+          next-embarquees: |
+            /
+            /produits /produits/[id]
       # Le Markdown du résumé est testé en Rust (naflow-next) ; ici, la sortie de l'action.
       - name: Rapport Next.js de l'action (sortie next-report)
         env:
@@ -229,6 +232,14 @@ jobs:
           set -euo pipefail
           test "$(jq -c .summary "$REPORT")" = '{"connectee":3,"embarquee":3,"serveur":1}'
           test "$(jq -r '.routes[] | select(.path == "/compte") | .reasons[0].code' "$REPORT")" = request_api
+      # Le contraire de `next-embarquees` : une route connectée attendue embarquée fait échouer.
+      - name: Une route attendue embarquée mais connectée fait échouer le rapport
+        run: |
+          set -uo pipefail
+          if naflow analyser examples/next-nest/apps/web --embarquee /compte > /dev/null 2> erreur.txt; then
+            echo "::error::/compte est connectée : naflow analyser aurait dû échouer"; exit 1
+          fi
+          grep -F "/compte : connectée" erreur.txt
       - name: Cargo.toml de la démo à jour (naflow sync --verifier)
         run: naflow -C examples/demo sync --verifier
       - name: Un projet créé par `naflow new` va jusqu'à l'APK

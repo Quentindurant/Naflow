@@ -31,6 +31,10 @@ inputs:
     description: "Dossier d'une app Next.js du dépôt (ex. apps/web) : son rapport `naflow analyser` (routes embarquables ou connectées) va dans le résumé du job"
     required: false
     default: ""
+  next-embarquees:
+    description: "Avec `next` : routes qui doivent rester embarquées, séparées par des espaces ou des retours à la ligne (ex. `/ /produits/[id]`). Le job échoue si l'une d'elles devient connectée ou disparaît"
+    required: false
+    default: ""
 
 outputs:
   apk:
@@ -66,12 +70,19 @@ runs:
       shell: bash
       env:
         NEXT_APP: ${{ inputs.next }}
+        NEXT_EMBEDDED: ${{ inputs.next-embarquees }}
       run: |
         set -euo pipefail
         report="$RUNNER_TEMP/naflow-next.json"
-        naflow analyser "$NEXT_APP" --json > "$report"
         naflow analyser "$NEXT_APP" --markdown >> "$GITHUB_STEP_SUMMARY"
         echo "report=$report" >> "$GITHUB_OUTPUT"
+        # `read -a` découpe sans développer les motifs : `[id]` reste tel quel.
+        read -r -a routes <<< "$(printf '%s' "$NEXT_EMBEDDED" | tr '\n' ' ')"
+        flags=()
+        for route in "${routes[@]}"; do flags+=(--embarquee "$route"); done
+        # En dernier : le rapport JSON est écrit, puis la commande échoue si une route
+        # attendue embarquée ne l'est plus.
+        naflow analyser "$NEXT_APP" --json "${flags[@]}" > "$report"
 
     - name: Environnement (naflow doctor --corriger)
       shell: bash

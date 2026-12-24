@@ -99,6 +99,7 @@ COMMANDES
                          lesquelles restent connectées au serveur, et pourquoi
       --json                 rapport en JSON (format stable, pour les outils et la CI)
       --markdown             rapport en Markdown (résumé d'un job GitHub Actions)
+      --embarquee <route>    échoue si cette route n'est pas embarquée (répétable, pour la CI)
   sync                   Écrit dans Cargo.toml ce que naflow.toml décide
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
@@ -182,6 +183,8 @@ pub enum Command {
         project: Option<PathBuf>,
         /// Texte, `--json` (format stable, pour les outils) ou `--markdown` (résumé de CI).
         format: ReportFormat,
+        /// `--embarquee <route>` : routes qui doivent rester embarquées (échec sinon).
+        embedded: Vec<String>,
     },
     /// `naflow dev`.
     Dev,
@@ -390,10 +393,20 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             let mut project = None;
             let mut json = false;
             let mut markdown = false;
-            for arg in it.by_ref() {
+            let mut embedded = Vec::new();
+            while let Some(arg) = it.next() {
                 match arg.as_str() {
                     "--json" => json = true,
                     "--markdown" => markdown = true,
+                    "--embarquee" | "--embedded" => match it.next() {
+                        Some(route) if route.starts_with('/') => embedded.push(route),
+                        Some(route) => {
+                            return Err(CliError::usage(format!(
+                                "--embarquee attend une route qui commence par / (reçu : {route})"
+                            )))
+                        }
+                        None => return Err(CliError::usage("--embarquee attend une route (ex. /produits/[id])")),
+                    },
                     a if a.starts_with('-') => {
                         return Err(CliError::usage(format!("option inconnue pour analyser : {a}")))
                     }
@@ -411,7 +424,7 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             } else {
                 ReportFormat::Text
             };
-            Command::Analyze { project, format }
+            Command::Analyze { project, format, embedded }
         }
         "dev" => {
             if let Some(a) = it.next() {
@@ -460,8 +473,8 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
-        Command::Analyze { project, format } => {
-            cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), format, out)
+        Command::Analyze { project, format, embedded } => {
+            cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), format, &embedded, out)
         }
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
         Command::Init { new, site } => cmd_init(&new, site, host, dir, out),
@@ -475,8 +488,29 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
 }
 
 /// `naflow analyser` : le rapport de compatibilité d'un projet Next.js (RFC 0003).
-fn cmd_analyze(project: &Path, format: ReportFormat, out: &mut dyn Write) -> Result<(), CliError> {
+///
+/// Le rapport est toujours écrit en entier ; ensuite, une route de `embedded` qui n'est pas
+/// embarquée fait échouer la commande (code 1), pour qu'une CI le voie.
+fn cmd_analyze(project: &Path, format: ReportFormat, embedded: &[String], out: &mut dyn Write) -> Result<(), CliError> {
     let report = naflow_next::analyze(project).map_err(|e| CliError::new(e.to_string()))?;
+    write_report(project, &report, format, out)?;
+    let missing = report.not_embedded(embedded);
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(CliError::new(format!(
+        "{} route(s) attendue(s) embarquée(s) ne le sont pas :\n  {}",
+        missing.len(),
+        missing.join("\n  ")
+    )))
+}
+
+fn write_report(
+    project: &Path,
+    report: &naflow_next::Report,
+    format: ReportFormat,
+    out: &mut dyn Write,
+) -> Result<(), CliError> {
     match format {
         ReportFormat::Json => {
             let text = serde_json::to_string_pretty(&report.to_json()).map_err(|e| CliError::new(e.to_string()))?;
