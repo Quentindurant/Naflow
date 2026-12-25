@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **RFC 0006 : routeur** ([docs/rfc/0006](docs/rfc/0006-routeur-ecrans-navigation.md), B-076).
+  Elle décrit plusieurs écrans et des routes par fichiers, avec la syntaxe de Next.js
+  (`app/produits/[id]/page.tsx`). La pile, le retour et les transitions vivent en Rust.
+  `Link`, `useRouter` et `useParams` gardent les noms de Next.js. Viennent ensuite les
+  onglets, les modales et les liens profonds. Phases R1 à R5 ; R1 et R2 débloquent B-101.
 - **Routes Next.js qui doivent rester embarquées** (B-013c3).
   - `naflow analyser --embarquee <route>` (répétable) échoue si la route est connectée,
     est une route API ou n'existe plus, avec la raison ; le rapport est écrit avant.

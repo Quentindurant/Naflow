@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-25 — RFC 0006 : le routeur (B-076)
+- Élément : B-101 (premier élément débloqué) demande des écrans multiples, que la couche
+  TypeScript n'a pas (un seul `app/page.tsx`). B-076 (routeur, taille L) passe donc avant,
+  et la règle « une grosse fonctionnalité → une RFC avant le code » s'applique.
+- Fait : RFC 0006. Elle reprend la syntaxe des routes de Next.js et garde la pile, le retour
+  et les transitions en Rust (ADR 0010). Côté TypeScript, `Link`, `useRouter` et
+  `useParams` sont aliasés depuis `next/link` et `next/navigation`. Viennent ensuite les
+  onglets, les modales et les liens profonds (non fiables). B-076 est découpé en
+  B-076a…e ; B-101 dépend de B-076a et B-076b.
+- Vérifié : affirmations de la RFC confrontées au code (`hidden` → `Display::None`,
+  `on_back` du plus récent au plus ancien, `animated`, entrée TS générée). Pas de code :
+  `cargo test` inchangé.
+- PR : à venir.
+- Prochain passage : B-076a (crate `naflow-router`, R1).
+
 ## 2026-12-24 (4) — Routes Next.js qui doivent rester embarquées (B-013c3)
 - Élément : B-013c3, dernier morceau de B-013 (priorité 1 : passage Next.js → mobile).
 - Fait : `Report::not_embedded` (naflow-next) ; `naflow analyser --embarquee <route>`
