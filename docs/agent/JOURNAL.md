@@ -33,7 +33,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   cadre comme la racine d'une app. Test ajouté (en-tête, barre et pied autour du
   routeur : hauteur exacte de l'écran). Bench local repassé (liste : 194 frames, médiane
   0,024 ms).
-- PR : à venir.
+- PR : [#78](https://github.com/Quentindurant/Naflow/pull/78), fusionnée après une correction
+  (14 jobs verts, Performance compris).
 - Prochain passage : B-076b (routes par fichiers en TypeScript, `Link`, `useRouter`).
 
 ## 2026-12-25 (2) — Routeur, première étape (B-076a1)
