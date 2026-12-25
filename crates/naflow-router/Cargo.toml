@@ -10,4 +10,5 @@ rust-version.workspace = true
 [dependencies]
 naflow-reactive.workspace = true
 naflow-core.workspace = true
+taffy.workspace = true
 log.workspace = true

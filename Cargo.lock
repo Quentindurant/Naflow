@@ -1404,6 +1404,7 @@ dependencies = [
  "log",
  "naflow-core",
  "naflow-reactive",
+ "taffy",
 ]
 
 [[package]]

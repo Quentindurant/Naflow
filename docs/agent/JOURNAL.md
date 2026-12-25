@@ -25,6 +25,14 @@ Une entrée par passage, **la plus récente en haut**. Format :
   test qui échoue sans le correctif.
 - Vérifié : tests purs et headless du routeur, 2 tests de la démo, captures 4 et 5
   regardées (1 à 3 inchangées).
+- CI rouge au premier essai (job Performance) : le bench plantait, aucune frame d'inertie
+  mesurée. Cause : l'emplacement `children` et les conteneurs du routeur prenaient 100 %
+  de leur parent (`fill()`), en plus de la barre du layout. La liste débordait donc de
+  24 px sous la barre d'onglets, et le geste du bench partait sur celle-ci. Corrigé :
+  ils prennent la place restante, et la racine d'un layout ou d'un écran remplit son
+  cadre comme la racine d'une app. Test ajouté (en-tête, barre et pied autour du
+  routeur : hauteur exacte de l'écran). Bench local repassé (liste : 194 frames, médiane
+  0,024 ms).
 - PR : à venir.
 - Prochain passage : B-076b (routes par fichiers en TypeScript, `Link`, `useRouter`).
 
