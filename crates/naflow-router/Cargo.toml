@@ -1,0 +1,13 @@
+[package]
+name = "naflow-router"
+description = "Routeur de Naflow : plusieurs écrans, pile, retour, routes à la Next.js (RFC 0006)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+naflow-reactive.workspace = true
+naflow-core.workspace = true
+log.workspace = true

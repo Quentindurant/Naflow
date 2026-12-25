@@ -1280,6 +1280,7 @@ dependencies = [
  "naflow-modules",
  "naflow-reactive",
  "naflow-render",
+ "naflow-router",
  "naflow-shell",
  "pollster",
  "wgpu",
@@ -1394,6 +1395,15 @@ dependencies = [
  "log",
  "naflow-core",
  "wgpu",
+]
+
+[[package]]
+name = "naflow-router"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "naflow-core",
+ "naflow-reactive",
 ]
 
 [[package]]

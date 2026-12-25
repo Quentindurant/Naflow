@@ -31,6 +31,7 @@ Chaque crate ne dépend que des couches situées en dessous d'elle.
 | `naflow-render` | Traduit une `Scene` en commandes GPU | `lib.rs`, `shader.wgsl`, `offscreen.rs` |
 | `naflow-shell` | Relie l'app au système (fenêtre, surface GPU, entrées) | `lib.rs` |
 | `naflow` | API publique et outils de test | `lib.rs`, `headless.rs` |
+| `naflow-router` | Plusieurs écrans ([RFC 0006](rfc/0006-routeur-ecrans-navigation.md)) : motifs de routes de Next.js et leurs priorités (fonctions pures), pile d'écrans masqués, retour | `pattern.rs`, `lib.rs` |
 | `naflow-web-android` | Coque web Android : WebView plein écran (classe Java compilée en dex au build, [ADR 0011](adr/0011-coque-web-android-dex-embarque.md)) pilotée par `naflow-web` via JNI ; code `unsafe` confiné (2 blocs) | `src/android.rs`, `java/`, `build.rs` |
 | `naflow-android` | API Java d'Android pour les modules natifs (presse-papiers, vibreur, liens, écran allumé) par JNI, et une petite classe Java en dex pour le thread UI ; deux blocs `unsafe` ([ADR 0011](adr/0011-coque-web-android-dex-embarque.md), amendements) | `src/android.rs`, `java/`, `build.rs` |
 | `naflow-web` | Coque web ([RFC 0002](rfc/0002-site-web-vers-app.md)) : configuration et politique de navigation (dans l'app, navigateur ou refus), indépendantes de la plateforme | `lib.rs` |

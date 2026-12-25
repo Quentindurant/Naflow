@@ -1,6 +1,6 @@
 # RFC 0006 — Routeur : plusieurs écrans, navigation et routes par fichiers
 
-- **Statut** : Proposée
+- **Statut** : Acceptée, R1 en cours (B-076a1 : motifs, pile, retour, `not-found`)
 - **Date** : 2026-12-25
 - **Version cible** : 0.4 → 0.6
 - **Backlog** : B-076 (remplace B-022), débloque B-101

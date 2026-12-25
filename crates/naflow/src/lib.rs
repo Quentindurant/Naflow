@@ -38,6 +38,8 @@ pub use naflow_core as core;
 pub use naflow_modules as modules;
 pub use naflow_reactive as reactive;
 pub use naflow_render as render;
+/// Plusieurs écrans : pile, retour, routes à la Next.js (`/produits/[id]`), RFC 0006.
+pub use naflow_router as router;
 pub use naflow_shell as shell;
 pub use naflow_shell::Config;
 

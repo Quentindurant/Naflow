@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Plusieurs écrans : crate `naflow-router`** (B-076a1, [RFC 0006](docs/rfc/0006-routeur-ecrans-navigation.md)),
+  exposée en `naflow::router`.
+  - Routes de Next.js (`/produits/[id]`, `[...slug]`, `[[...slug]]`, groupes) avec leurs
+    priorités ; paramètres décodés ; motifs invalides ou en conflit refusés au démarrage.
+  - `navigate`, `back`, `replace`, `reset` ; `pathname()` et `depth()` réactifs.
+  - L'écran du dessous reste construit (état gardé au retour) ; un écran fermé est détruit
+    avec sa portée, sans fuite (vérifié sur 50 allers-retours).
+  - Bouton retour : ferme l'écran du dessus, puis l'app ; un écran peut l'intercepter,
+    jamais un écran masqué. Écran « introuvable » par défaut ou personnalisé.
 - **RFC 0006 : routeur** ([docs/rfc/0006](docs/rfc/0006-routeur-ecrans-navigation.md), B-076).
   Elle décrit plusieurs écrans et des routes par fichiers, avec la syntaxe de Next.js
   (`app/produits/[id]/page.tsx`). La pile, le retour et les transitions vivent en Rust.

@@ -182,6 +182,48 @@ gestionnaire disparaît avec la portée qui l'a créé (écran démonté). Si pe
 le retour, l'app se ferme, comme une app Android native. Sur ordinateur, la touche
 « précédent » d'un clavier ne ferme pas la fenêtre.
 
+### Plusieurs écrans (routeur)
+
+`naflow::router` ([RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)) gère une pile
+d'écrans avec les routes de Next.js :
+
+```rust
+use naflow::router::{navigate, router, Routes};
+
+router(
+    Routes::new()
+        .page("/", |_| button("Produit 42").on_click(|| navigate("/produits/42")))
+        .page("/produits/[id]", |p| text(format!("Produit {}", p.get("id").unwrap_or("?"))))
+        .page("/docs/[...slug]", |p| text(p.all("slug").join(" › "))),
+)
+```
+
+| Fonction | Effet |
+|---|---|
+| `navigate("/produits/42")` | Ouvre l'écran par-dessus le courant |
+| `back()` | Ferme l'écran du dessus (comme le bouton retour) ; `false` s'il n'y en a qu'un |
+| `replace("/x")` | Remplace l'écran du dessus |
+| `reset("/")` | Ferme tout et ouvre cet écran |
+| `pathname()`, `depth()` | Adresse affichée et nombre d'écrans ouverts (réactifs) |
+
+- **Motifs** : segment fixe, `[id]`, `[...slug]` (un segment ou plus), `[[...slug]]`
+  (zéro ou plus), groupes `(nom)` ignorés. Priorités de Next.js : à chaque niveau, fixe,
+  puis `[id]`, puis les attrape-tout. Requête (`?…`), ancre et `/` final sont ignorés ;
+  les paramètres sont décodés (`%20`). Deux motifs équivalents (`/a/[x]` et `/a/[y]`)
+  ou un motif mal formé arrêtent l'app au démarrage, avec un message clair.
+- **L'écran du dessous reste construit**, masqué : au retour, son état est intact. Un écran
+  fermé est détruit avec sa portée (effets, `on_cleanup`, `on_back`).
+- **Retour** : il ferme l'écran du dessus, puis l'app. Un écran peut l'intercepter avec
+  `on_back` (son gestionnaire passe avant celui du routeur) ; ceux d'un écran masqué ne
+  sont jamais appelés.
+- **Adresse inconnue** : « Page introuvable », ou `Routes::not_found(|path| …)`. Premier
+  écran : `/`, ou `Routes::initial("/accueil")`.
+- Les paramètres viendront aussi des liens profonds : ce sont des chaînes **non fiables**,
+  à valider dans l'écran.
+
+À venir (RFC 0006) : layouts imbriqués, routes par fichiers en TypeScript (`Link`,
+`useRouter`), transitions animées, onglets, modales, liens profonds.
+
 ## 10. Animations
 
 ```rust
