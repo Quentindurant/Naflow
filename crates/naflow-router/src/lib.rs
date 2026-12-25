@@ -206,7 +206,7 @@ fn current() -> Option<Rc<State>> {
 
 /// Le routeur : affiche l'écran du dessus de la pile, en occupant toute la place.
 pub fn router(routes: Routes) -> Element {
-    col(()).fill().on_mount(move |container| {
+    col(()).grow(1.0).on_mount(move |container| {
         let ((), owner) = create_child_scope(|| ());
         let initial = normalize(routes.initial.as_deref().unwrap_or("/"));
         let (path, depth) = location();
@@ -255,8 +255,9 @@ fn build_frame(state: &State, parent: Owner, layout: usize, params: Params) -> F
             create_child_scope(|| {
                 let visible = signal(false);
                 let s = slot.clone();
-                let children = col(()).fill().on_mount(move |id| s.set(Some(id))).any();
-                let node = col(render(params.clone(), children)).fill().hidden(move || !visible.get()).build();
+                let children = col(()).grow(1.0).on_mount(move |id| s.set(Some(id))).any();
+                let inner = fill_parent(render(params.clone(), children));
+                let node = col(AnyView::new(move || inner)).grow(1.0).hidden(move || !visible.get()).build();
                 (node, visible)
             })
         })
@@ -264,6 +265,21 @@ fn build_frame(state: &State, parent: Owner, layout: usize, params: Params) -> F
     let slot =
         slot.get().unwrap_or_else(|| panic!("le layout « {pattern} » doit afficher `children` (l'écran courant)"));
     Frame { layout, params, node, slot, owner, visible }
+}
+
+/// Construit `view` et lui fait prendre toute la place de son parent, comme la racine
+/// d'une app : un layout ou un écran remplit l'espace du routeur sans `.grow(1.0)`, et
+/// sans déborder sur ses voisins.
+fn fill_parent(view: AnyView) -> NodeId {
+    let node = view.build();
+    with_tree(|t| {
+        t.update_style(node, |s| {
+            s.flex_grow = 1.0;
+            s.flex_shrink = 1.0;
+            s.flex_basis = taffy::Dimension::length(0.0);
+        })
+    });
+    node
 }
 
 /// Construit l'écran de `path` en haut de la pile.
@@ -287,7 +303,8 @@ fn push(state: &Rc<State>, path: &str) {
                 }
                 let visible = signal(false);
                 let view = state.routes.screen(&path);
-                (col(view).fill().hidden(move || !visible.get()).build(), visible)
+                let inner = fill_parent(view);
+                (col(AnyView::new(move || inner)).grow(1.0).hidden(move || !visible.get()).build(), visible)
             })
         })
     });

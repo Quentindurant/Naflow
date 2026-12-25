@@ -15,6 +15,8 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
     imbriqués du plus court au plus long. Il reste construit tant qu'on navigue sous lui et
     il est détruit quand plus aucun écran n'est sous lui ; un layout à paramètres est propre
     à ses valeurs. Un layout qui oublie `children` est signalé au démarrage.
+  - Le routeur prend la place restante de son parent ; un layout et un écran remplissent
+    la sienne, sans `.grow(1.0)` et sans déborder sur leurs voisins.
   - Démo, onglet « Liste » : un tap sur une ligne ouvre son détail (`/elements/[n]`), une
     barre (layout) affiche « ‹ Liste » et l'adresse. Nouvelle capture `5-detail.png`.
 - **Plusieurs écrans : crate `naflow-router`** (B-076a1, [RFC 0006](docs/rfc/0006-routeur-ecrans-navigation.md)),

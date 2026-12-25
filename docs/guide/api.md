@@ -235,7 +235,12 @@ Routes::new()
     .layout("/produits/[id]", |p, children| col((onglets_produit(p), children)))
 ```
 
-Un layout qui n'affiche pas `children` est signalé au démarrage. La démo
+Un layout qui n'affiche pas `children` est signalé au démarrage.
+
+**Place** : le routeur prend la place restante de son parent (sans déborder sur un en-tête
+ou une barre d'onglets voisins). Un layout et un écran remplissent celle du routeur, et
+`children` celle qui reste dans le layout, comme la racine d'une app : pas besoin de
+`.grow(1.0)`. La démo
 (`examples/demo`, onglet « Liste ») ouvre le détail d'un élément avec le routeur.
 
 À venir (RFC 0006) : routes par fichiers en TypeScript (`Link`, `useRouter`), transitions

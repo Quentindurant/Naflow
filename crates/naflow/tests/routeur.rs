@@ -288,3 +288,27 @@ fn un_layout_qui_oublie_l_ecran_est_signale() {
         2.0,
     );
 }
+
+#[test]
+fn le_routeur_et_ses_layouts_prennent_la_place_restante_sans_deborder() {
+    // Un en-tête et un pied autour du routeur, une barre dans le layout : l'écran prend ce
+    // qui reste. Avant, il prenait 100 % de son parent et passait sous le pied (le geste
+    // partait alors sur le pied, pas sur l'écran).
+    let routes = Routes::new()
+        .layout("/", |_, children| col((text("Barre").height(24.0), children)))
+        .page("/", |_| col(text("Écran")).label("ecran").grow(1.0));
+    let mut h = Headless::new(
+        move || col((text("Haut").height(100.0), router(routes.clone()), text("Bas").height(100.0))),
+        390,
+        844,
+        2.0,
+    )
+    .unwrap();
+    h.frame();
+    let ecran = naflow::core::tree::with_tree(|t| {
+        let id = t.find_by_label("ecran").unwrap();
+        let r = t.nodes[id].painted;
+        (r.y / 2.0, r.h / 2.0)
+    });
+    assert_eq!(ecran, (124.0, 844.0 - 100.0 - 24.0 - 100.0), "(haut, hauteur) de l'écran");
+}

@@ -264,11 +264,10 @@ const PALETTE: [u32; 6] = [0x6750A4, 0x1E88E5, 0x00897B, 0xF4511E, 0xD81B60, 0x7
 fn liste() -> Element {
     router(
         Routes::new()
-            .layout("/", |_, children| col((barre_liste(), children)).grow(1.0))
+            .layout("/", |_, children| col((barre_liste(), children)))
             .page("/", |_| liste_elements())
             .page("/elements/[n]", |p| detail(p.get("n").and_then(|n| n.parse::<usize>().ok()))),
     )
-    .grow(1.0)
 }
 
 fn barre_liste() -> Element {
