@@ -26,8 +26,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Piège rencontré : `has_text` trouve le premier texte égal. Le lien et le titre de
   l'écran ne doivent pas porter le même texte dans les tests. `Link` écrasait l'`onClick`
   de l'utilisateur : corrigé.
-- Vérifié : 2 tests du pont, 1 test TSX de bout en bout, `tsc`.
-- PR : à venir.
+- Vérifié : 2 tests du pont, 1 test TSX de bout en bout (passé en CI), `tsc`.
+- PR : [#79](https://github.com/Quentindurant/Naflow/pull/79), fusionnée (14 jobs verts).
 - Prochain passage : B-076b2 (routes lues dans `app/`, alias `next/*`).
 
 ## 2026-12-25 (3) — Layouts du routeur et démo (B-076a2)
