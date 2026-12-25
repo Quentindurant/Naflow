@@ -33,7 +33,7 @@ mon-app/
 ```
 
 Les écrans supplémentaires (`app/reglages/page.tsx` → `/reglages`) arriveront avec le
-routeur (B-076). Pour l'instant, un écran d'accueil et son layout.
+routeur (B-076, conçu dans la [RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)). Pour l'instant, un écran d'accueil et son layout.
 
 ## Les bases
 

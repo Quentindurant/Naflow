@@ -48,7 +48,7 @@ Les limites d'Expo sont aussi connues :
 | Expo CLI (`npx create-expo-app`, `expo start`, `expo run`) | **CLI `naflow`** : `new` (modèles), `dev`, `run android\|ios`, `build`, `doctor`, `add <module>` | P0–P1 | B-071, B-010 |
 | Config plugins | **Modules déclaratifs** : chaque module déclare ses permissions et entrées de manifeste ; la CLI les fusionne dans `AndroidManifest.xml` et `Info.plist` | P0 | B-070, B-072 |
 | SDK Expo (`expo-*`) | **`naflow-modules`** : une API unifiée par fonctionnalité, implémentée en Android (JNI), iOS (objc2), bureau, et en version simulée pour les tests | P0 → P3 | B-072 → B-092 |
-| Expo Router (routes par fichiers) | **`naflow-router`** : pile, onglets, modales, liens profonds typés ; en TypeScript, routes par fichiers (`app/(tabs)/index.tsx`) comme Expo Router | P1 | B-076, B-022 |
+| Expo Router (routes par fichiers) | **`naflow-router`** : pile, onglets, modales, liens profonds typés ; en TypeScript, routes par fichiers ; conçu dans la [RFC 0006](0006-routeur-ecrans-navigation.md), qui reprend la syntaxe de Next.js (`app/produits/[id]/page.tsx`) plutôt que celle d'Expo | P1 | B-076, B-022 |
 | Expo Go / dev client | **Naflow Go** : app de développement qui se connecte à `naflow dev` (QR code), rechargement à chaud du code TypeScript et des ressources | P2 | B-089 |
 | Expo Dev Tools | **Inspecteur** : arbre de widgets, FPS, journaux de l'appareil dans le terminal | P2 | B-090 |
 | EAS Build | **GitHub Action `naflow/build-action`** + builds locaux (`naflow build`) ; iOS sur runner macOS | P1 | B-014 |
