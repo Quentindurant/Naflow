@@ -38,6 +38,15 @@ fn main() -> Result<(), String> {
     h.screenshot(format!("{dir}/4-liste-inertie.png"))?;
     h.settle(5.0);
     let painted = h.app.with_tree(|t| t.last_painted);
+
+    // Détail d'un élément (routeur) : la première ligne affichée après le défilement.
+    let ligne = (1..=1_000)
+        .map(|n| format!("element-{n}"))
+        .find(|l| h.center_of_label(l).is_some_and(|p| p.y > 200.0))
+        .ok_or("aucune ligne visible")?;
+    h.tap_label(&ligne);
+    h.settle(1.0);
+    h.screenshot(format!("{dir}/5-detail.png"))?;
     println!("nœuds peints dans la liste : {painted}");
     println!("dernière frame CPU : {:.2} ms", h.last_frame_ms);
     h.render()?;

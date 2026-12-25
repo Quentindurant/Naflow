@@ -176,3 +176,115 @@ fn ouvrir_et_fermer_ne_fuit_pas() {
     assert_eq!(mesure(), avant, "signaux, effets, portées et nœuds revenus au même nombre");
     assert_eq!(detruits.get_untracked(), 51);
 }
+
+/// Une app avec un layout racine (en-tête) et un layout pour `/produits` ; chaque layout
+/// compte ses constructions et ses destructions.
+fn avec_layouts(construits: Signal<Vec<String>>, detruits: Signal<Vec<String>>) -> impl View {
+    let suivi = move |nom: String| {
+        construits.update(|c| c.push(nom.clone()));
+        on_cleanup(move || detruits.update(|d| d.push(nom.clone())));
+    };
+    router(
+        Routes::new()
+            .layout("/", move |_, children| {
+                suivi("racine".into());
+                let saisie = signal(String::new());
+                col((
+                    text("En-tête"),
+                    text_input(saisie).label("recherche"),
+                    text(move || format!("Recherche : {}", saisie.get())),
+                    children,
+                ))
+            })
+            .layout("/produits/[id]", move |p, children| {
+                let id = p.get("id").unwrap_or("?").to_string();
+                suivi(format!("produit {id}"));
+                col((text(format!("Fiche {id}")), children))
+            })
+            .page("/", |_| button("Voir 1").on_click(|| navigate("/produits/1")))
+            .page("/produits/[id]", |p| {
+                let suivant = p.get("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1;
+                col((
+                    text(format!("Produit {}", suivant - 1)),
+                    button("Avis").on_click(move || navigate(&format!("/produits/{}/avis", suivant - 1))),
+                    button("Suivant").on_click(move || navigate(&format!("/produits/{suivant}"))),
+                ))
+            })
+            .page("/produits/[id]/avis", |_| text("Les avis")),
+    )
+}
+
+#[test]
+fn un_layout_reste_construit_d_un_ecran_a_l_autre() {
+    let (construits, detruits) = (signal(Vec::new()), signal(Vec::new()));
+    let mut h = Headless::new(move || avec_layouts(construits, detruits), 390, 844, 2.0).unwrap();
+    assert!(h.has_text("En-tête") && h.has_text("Voir 1"));
+    h.tap_label("recherche");
+    h.type_text("vélo");
+
+    h.tap_text("Voir 1");
+    h.frame();
+    assert!(h.has_text("En-tête") && h.has_text("Fiche 1") && h.has_text("Produit 1"));
+    h.tap_text("Avis");
+    h.frame();
+    assert!(h.has_text("Fiche 1") && h.has_text("Les avis"), "layout de /produits/[id] partagé avec /avis");
+    assert_eq!(construits.get_untracked(), ["racine", "produit 1"], "aucun layout reconstruit");
+    assert!(h.has_text("Recherche : vélo"), "la saisie de l'en-tête est gardée");
+
+    assert!(h.back() && h.back());
+    h.frame();
+    assert!(h.has_text("Voir 1") && !h.has_text("Fiche 1"));
+    assert_eq!(detruits.get_untracked(), ["produit 1"], "le layout sans écran est détruit, la racine reste");
+    assert!(h.has_text("Recherche : vélo"));
+}
+
+#[test]
+fn un_layout_a_parametres_est_propre_a_ses_valeurs() {
+    let (construits, detruits) = (signal(Vec::new()), signal(Vec::new()));
+    let mut h = Headless::new(move || avec_layouts(construits, detruits), 390, 844, 2.0).unwrap();
+    h.tap_text("Voir 1");
+    h.frame();
+    h.tap_text("Suivant");
+    h.frame();
+    assert!(h.has_text("Fiche 2") && h.has_text("Produit 2") && !h.has_text("Fiche 1"));
+    assert_eq!(construits.get_untracked(), ["racine", "produit 1", "produit 2"]);
+    assert!(h.back());
+    h.frame();
+    assert!(h.has_text("Fiche 1") && h.has_text("Produit 1"), "le cadre du produit 1, masqué, est retrouvé");
+    assert_eq!(detruits.get_untracked(), ["produit 2"]);
+    reset("/produits/5");
+    h.frame();
+    assert!(h.has_text("Fiche 5") && h.has_text("En-tête"));
+    assert_eq!(detruits.get_untracked(), ["produit 2", "produit 1", "racine"], "reset reconstruit tout");
+    assert_eq!(depth(), 1);
+}
+
+#[test]
+fn des_layouts_sans_fuite() {
+    let (construits, detruits) = (signal(Vec::new()), signal(Vec::new()));
+    let mut h = Headless::new(move || avec_layouts(construits, detruits), 390, 844, 2.0).unwrap();
+    let mesure = || (naflow::reactive::debug_counts(), naflow::core::tree::with_tree(|t| t.nodes.len()));
+    navigate("/produits/1");
+    assert!(back());
+    h.frame();
+    let avant = mesure();
+    for _ in 0..30 {
+        navigate("/produits/1");
+        navigate("/produits/1/avis");
+        navigate("/produits/2");
+        assert!(back() && back() && back());
+    }
+    h.frame();
+    assert_eq!(mesure(), avant);
+}
+
+#[test]
+#[should_panic(expected = "doit afficher `children`")]
+fn un_layout_qui_oublie_l_ecran_est_signale() {
+    let _ = Headless::new(
+        || router(Routes::new().layout("/", |_, _children| text("Rien")).page("/", |_| text("Accueil"))),
+        390,
+        844,
+        2.0,
+    );
+}

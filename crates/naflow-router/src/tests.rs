@@ -87,3 +87,22 @@ fn deux_motifs_equivalents_sont_refuses() {
 fn un_motif_invalide_est_refuse_au_demarrage() {
     let _ = Routes::new().page("/[...a]/b", |_| text("1"));
 }
+
+#[test]
+fn layouts_par_prefixe() {
+    assert!(p("/produits").matches_prefix("/produits").is_some());
+    assert!(p("/produits").matches_prefix("/produits/42/avis").is_some());
+    assert!(p("/produits").matches_prefix("/prod").is_none());
+    assert_eq!(p("/u/[id]").matches_prefix("/u/7/profil").unwrap().get("id"), Some("7"));
+    assert!(p("/").matches_prefix("/tout/ce/qui/existe").is_some());
+    let routes = Routes::new().layout("/produits/[id]", |_, c| c).layout("/", |_, c| c).layout("/produits", |_, c| c);
+    let ordre: Vec<&str> =
+        routes.layouts_for("/produits/3").iter().map(|(i, _)| routes.layouts[*i].0.as_str()).collect();
+    assert_eq!(ordre, ["/", "/produits", "/produits/[id]"], "du plus englobant au plus précis");
+}
+
+#[test]
+#[should_panic(expected = "deux layouts")]
+fn deux_layouts_pour_les_memes_adresses_sont_refuses() {
+    let _ = Routes::new().layout("/a/[x]", |_, c| c).layout("/a/[y]", |_, c| c);
+}

@@ -506,6 +506,11 @@ impl Tree {
                 Axis::Vertical => (l.size.height, l.padding.bottom),
                 Axis::Horizontal => (l.size.width, l.padding.right),
             };
+            if viewport <= 0.0 {
+                // Masquée (`hidden`, écran du dessous d'un routeur) ou pas encore mise en
+                // page : rien à recaler, la position est gardée pour quand elle réapparaît.
+                continue;
+            }
             let mut extent: f32 = 0.0;
             for c in &node.children {
                 let cl = self.taffy.layout(self.nodes[*c].taffy).expect("taffy");

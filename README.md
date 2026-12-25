@@ -14,9 +14,9 @@ GPU maison comme Flutter, une réactivité plus fine que React, et aucun runtime
 > texte, rendu GPU, gestes, animations, APK Android), mais n'a pas encore été testé sur
 > un appareil réel. Ce qui est vérifié, et comment : [docs/verification.md](docs/verification.md).
 
-| Accueil | Compteur animé | Tâches | Liste de 100 000 lignes |
-|---|---|---|---|
-| ![](screenshots/1-accueil.png) | ![](screenshots/2-compteur-anime.png) | ![](screenshots/3-taches.png) | ![](screenshots/4-liste-inertie.png) |
+| Accueil | Compteur animé | Tâches | Liste de 100 000 lignes | Détail (routeur) |
+|---|---|---|---|---|
+| ![](screenshots/1-accueil.png) | ![](screenshots/2-compteur-anime.png) | ![](screenshots/3-taches.png) | ![](screenshots/4-liste-inertie.png) | ![](screenshots/5-detail.png) |
 
 *Ce sont de vrais rendus GPU du moteur (en mode headless), pas des maquettes.*
 

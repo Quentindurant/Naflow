@@ -8,6 +8,7 @@
 //! fn app() -> impl View {
 //!     router(
 //!         Routes::new()
+//!             .layout("/", |_, children| col((text("Ma boutique"), children)))
 //!             .page("/", |_| button("Produit 42").on_click(|| navigate("/produits/42")))
 //!             .page("/produits/[id]", |p| text(format!("Produit {}", p.get("id").unwrap_or("?")))),
 //!     )
@@ -17,11 +18,14 @@
 //! - Un écran ouvert par [`navigate`] passe **par-dessus** le précédent. L'écran du dessous
 //!   reste construit, masqué (hors de la mise en page) : au retour, il est retrouvé tel
 //!   quel (saisie, défilement, état).
+//! - Un **layout** ([`Routes::layout`]) enveloppe tous les écrans sous son chemin. Il reste
+//!   construit tant qu'on navigue sous lui : l'en-tête ne clignote pas d'un écran à l'autre.
 //! - Le **bouton retour** d'Android ferme l'écran du dessus, puis, sur le premier écran,
 //!   ferme l'app. Un écran peut l'intercepter avec `on_back` (brouillon non enregistré…) :
 //!   ses gestionnaires passent avant celui du routeur. Ceux d'un écran masqué ne sont
 //!   jamais appelés.
-//! - Un écran fermé est détruit avec sa portée réactive (effets, `on_back`, `on_cleanup`).
+//! - Un écran fermé est détruit avec sa portée réactive (effets, `on_back`, `on_cleanup`),
+//!   et un layout quand plus aucun écran ouvert n'est sous lui.
 //! - Une adresse inconnue affiche l'écran « introuvable » ([`Routes::not_found`]).
 //!
 //! Un seul routeur par app (pour l'instant : les onglets viendront, RFC 0006 R4).
@@ -36,16 +40,18 @@ use naflow_core::tree::{with_tree, NodeId};
 use naflow_core::view::{AnyView, Element, View};
 use naflow_core::widgets::{col, text};
 use naflow_reactive::{create_child_scope, create_root, on_cleanup, signal, untrack, Owner, Signal};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 type Screen = Rc<dyn Fn(Params) -> AnyView>;
+type Layout = Rc<dyn Fn(Params, AnyView) -> AnyView>;
 type NotFound = Rc<dyn Fn(&str) -> AnyView>;
 
 /// La table des routes d'une app.
 #[derive(Clone, Default)]
 pub struct Routes {
     pages: Vec<(Pattern, Screen)>,
+    layouts: Vec<(Pattern, Layout)>,
     not_found: Option<NotFound>,
     initial: Option<String>,
 }
@@ -73,6 +79,24 @@ impl Routes {
         self
     }
 
+    /// Ajoute un layout : il enveloppe tous les écrans sous `pattern` (`/` : toute l'app,
+    /// `/produits` : `/produits` et `/produits/42`). `layout(params, children)` place
+    /// `children`, l'écran courant, où il veut. Les layouts s'imbriquent du plus court au
+    /// plus long.
+    ///
+    /// # Panics
+    /// Si le motif est invalide, ou s'il existe déjà un layout pour les mêmes adresses.
+    pub fn layout<V: View>(mut self, pattern: &str, layout: impl Fn(Params, AnyView) -> V + 'static) -> Self {
+        let pattern = Pattern::parse(pattern).unwrap_or_else(|e| panic!("{e}"));
+        if let Some((other, _)) = self.layouts.iter().find(|(p, _)| p.same_as(&pattern)) {
+            panic!("deux layouts pour les mêmes adresses : « {} » et « {} »", other.as_str(), pattern.as_str());
+        }
+        self.layouts.push((pattern, Rc::new(move |params, children| layout(params, children).any())));
+        // Du plus englobant au plus précis.
+        self.layouts.sort_by_key(|(p, _)| p.depth());
+        self
+    }
+
     /// L'écran d'une adresse inconnue (par défaut : « Page introuvable » et l'adresse).
     pub fn not_found<V: View>(mut self, screen: impl Fn(&str) -> V + 'static) -> Self {
         self.not_found = Some(Rc::new(move |path| screen(path).any()));
@@ -94,6 +118,16 @@ impl Routes {
             .min_by(|(a, _), (b, _)| a.priority(b))
     }
 
+    /// Les layouts qui enveloppent `path`, du plus englobant au plus précis :
+    /// (indice dans la table, paramètres).
+    fn layouts_for(&self, path: &str) -> Vec<(usize, Params)> {
+        self.layouts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (p, _))| p.matches_prefix(path).map(|params| (i, params)))
+            .collect()
+    }
+
     fn screen(&self, path: &str) -> AnyView {
         let found = self
             .pages
@@ -111,21 +145,37 @@ impl Routes {
     }
 }
 
+/// Un layout construit : partagé par les écrans consécutifs de la pile qui sont sous lui.
+struct Frame {
+    /// Indice du layout dans la table, et ses paramètres : deux écrans partagent le cadre
+    /// si ces deux valeurs sont égales (et que les cadres englobants sont partagés).
+    layout: usize,
+    params: Params,
+    /// Racine du layout, et l'emplacement où il a placé `children`.
+    node: NodeId,
+    slot: NodeId,
+    owner: Owner,
+    visible: Signal<bool>,
+}
+
 /// Un écran de la pile.
 struct Entry {
     path: String,
     node: NodeId,
     owner: Owner,
+    visible: Signal<bool>,
+    /// Ses layouts, du plus englobant au plus précis.
+    frames: Vec<Rc<Frame>>,
 }
 
 struct State {
     routes: Routes,
     /// Le conteneur des écrans.
     container: NodeId,
-    /// Portée du routeur : celle des écrans est son enfant.
+    /// Portée du routeur : celles des layouts et des écrans en dépendent.
     owner: Owner,
     stack: RefCell<Vec<Entry>>,
-    /// Nombre d'écrans ouverts : l'écran `i` est visible si `depth == i + 1`.
+    /// Nombre d'écrans ouverts.
     depth: Signal<usize>,
     path: Signal<String>,
 }
@@ -175,58 +225,144 @@ pub fn router(routes: Routes) -> Element {
     })
 }
 
+/// Les cadres de l'écran `path` : ceux de l'écran du dessus quand ils correspondent, sinon
+/// de nouveaux cadres construits dans le cadre englobant.
+fn frames_for(state: &State, path: &str) -> Vec<Rc<Frame>> {
+    let wanted = state.routes.layouts_for(path);
+    let previous: Vec<Rc<Frame>> = state.stack.borrow().last().map(|e| e.frames.clone()).unwrap_or_default();
+    let mut frames: Vec<Rc<Frame>> = Vec::with_capacity(wanted.len());
+    let mut shared = true;
+    for (k, (layout, params)) in wanted.into_iter().enumerate() {
+        if shared {
+            if let Some(f) = previous.get(k).filter(|f| f.layout == layout && f.params == params) {
+                frames.push(f.clone());
+                continue;
+            }
+            shared = false;
+        }
+        let parent = frames.last().map_or(state.owner, |f| f.owner);
+        frames.push(Rc::new(build_frame(state, parent, layout, params)));
+    }
+    frames
+}
+
+fn build_frame(state: &State, parent: Owner, layout: usize, params: Params) -> Frame {
+    let pattern = state.routes.layouts[layout].0.as_str().to_string();
+    let render = state.routes.layouts[layout].1.clone();
+    let slot = Rc::new(Cell::new(None));
+    let ((node, visible), owner) = untrack(|| {
+        parent.run_in(|| {
+            create_child_scope(|| {
+                let visible = signal(false);
+                let s = slot.clone();
+                let children = col(()).fill().on_mount(move |id| s.set(Some(id))).any();
+                let node = col(render(params.clone(), children)).fill().hidden(move || !visible.get()).build();
+                (node, visible)
+            })
+        })
+    });
+    let slot =
+        slot.get().unwrap_or_else(|| panic!("le layout « {pattern} » doit afficher `children` (l'écran courant)"));
+    Frame { layout, params, node, slot, owner, visible }
+}
+
 /// Construit l'écran de `path` en haut de la pile.
 fn push(state: &Rc<State>, path: &str) {
     let path = normalize(path);
     let index = state.stack.borrow().len();
-    let depth = state.depth;
+    let frames = frames_for(state, &path);
+    let parent = frames.last().map_or(state.owner, |f| f.owner);
     let weak = Rc::downgrade(state);
-    let (node, owner) = untrack(|| {
-        state.owner.run_in(|| {
+    let ((node, visible), owner) = untrack(|| {
+        parent.run_in(|| {
             create_child_scope(|| {
                 if index > 0 {
                     // Enregistré avant ceux de l'écran : ses propres gestionnaires passent
                     // d'abord, et ceux des écrans masqués ne sont jamais atteints.
                     on_back(move || {
                         let Some(state) = weak.upgrade() else { return false };
-                        state.depth.get_untracked() == index + 1 && pop(&state)
+                        let on_top = state.stack.borrow().len() == index + 1;
+                        on_top && pop(&state)
                     });
                 }
+                let visible = signal(false);
                 let view = state.routes.screen(&path);
-                col(view).fill().hidden(move || depth.get() != index + 1).build()
+                (col(view).fill().hidden(move || !visible.get()).build(), visible)
             })
         })
     });
-    let nodes: Vec<NodeId> = {
-        let mut stack = state.stack.borrow_mut();
-        stack.push(Entry { path: path.clone(), node, owner });
-        stack.iter().map(|e| e.node).collect()
+    state.stack.borrow_mut().push(Entry { path, node, owner, visible, frames });
+    refresh(state);
+}
+
+/// Range les écrans dans leurs cadres, n'affiche que l'écran du dessus et ses layouts,
+/// puis met à jour l'adresse et la profondeur.
+fn refresh(state: &State) {
+    let stack = state.stack.borrow();
+    // (conteneur, enfants), dans l'ordre de la pile.
+    let mut children: Vec<(NodeId, Vec<NodeId>)> = vec![(state.container, Vec::new())];
+    let mut add = |parent: NodeId, child: NodeId| match children.iter_mut().find(|(p, _)| *p == parent) {
+        Some((_, list)) if list.contains(&child) => {}
+        Some((_, list)) => list.push(child),
+        None => children.push((parent, vec![child])),
     };
-    with_tree(|t| t.set_children(state.container, nodes));
-    state.depth.set(index + 1);
+    for entry in stack.iter() {
+        let mut parent = state.container;
+        for frame in &entry.frames {
+            add(parent, frame.node);
+            parent = frame.slot;
+        }
+        add(parent, entry.node);
+    }
+    with_tree(|t| {
+        for (parent, list) in children {
+            t.set_children(parent, list);
+        }
+    });
+    let top = stack.last();
+    let shown = |f: &Rc<Frame>| top.is_some_and(|t| t.frames.iter().any(|g| Rc::ptr_eq(f, g)));
+    let updates: Vec<(Signal<bool>, bool)> = stack
+        .iter()
+        .flat_map(|e| e.frames.iter().map(|f| (f.visible, shown(f))))
+        .chain(stack.iter().enumerate().map(|(i, e)| (e.visible, i + 1 == stack.len())))
+        .collect();
+    let (path, depth) = (top.map(|e| e.path.clone()).unwrap_or_default(), stack.len());
+    drop(stack);
+    for (signal, value) in updates {
+        if signal.get_untracked() != value {
+            signal.set(value);
+        }
+    }
+    state.depth.set(depth);
     state.path.set(path);
+}
+
+/// Détruit un écran retiré de la pile, puis ses layouts qu'aucun écran restant n'utilise.
+fn destroy(state: &State, entry: Entry) {
+    entry.owner.dispose();
+    with_tree(|t| t.remove_subtree(entry.node));
+    let used = |f: &Rc<Frame>| state.stack.borrow().iter().any(|e| e.frames.iter().any(|g| Rc::ptr_eq(f, g)));
+    // Du plus précis au plus englobant : un cadre intérieur est dans le slot de l'extérieur.
+    for frame in entry.frames.iter().rev() {
+        if !used(frame) {
+            frame.owner.dispose();
+            with_tree(|t| t.remove_subtree(frame.node));
+        }
+    }
 }
 
 /// Retire l'écran du dessus (s'il en reste un autre dessous).
 fn pop(state: &Rc<State>) -> bool {
-    let (entry, path) = {
+    let entry = {
         let mut stack = state.stack.borrow_mut();
         if stack.len() < 2 {
             return false;
         }
-        let entry = stack.pop().expect("au moins deux écrans");
-        let path = stack.last().map(|e| e.path.clone()).unwrap_or_default();
-        (entry, path)
+        stack.pop().expect("au moins deux écrans")
     };
-    destroy(entry);
-    state.depth.set(state.stack.borrow().len());
-    state.path.set(path);
+    destroy(state, entry);
+    refresh(state);
     true
-}
-
-fn destroy(entry: Entry) {
-    entry.owner.dispose();
-    with_tree(|t| t.remove_subtree(entry.node));
 }
 
 /// Ouvre l'écran de `path` par-dessus l'écran courant.
@@ -241,7 +377,7 @@ pub fn replace(path: &str) {
     let Some(state) = current() else { return };
     let top = state.stack.borrow_mut().pop();
     if let Some(entry) = top {
-        destroy(entry);
+        destroy(&state, entry);
     }
     push(&state, path);
 }
@@ -249,9 +385,12 @@ pub fn replace(path: &str) {
 /// Ferme tous les écrans et ouvre celui de `path` (après une connexion, par exemple).
 pub fn reset(path: &str) {
     let Some(state) = current() else { return };
-    let entries: Vec<Entry> = state.stack.borrow_mut().drain(..).collect();
-    for entry in entries.into_iter().rev() {
-        destroy(entry);
+    loop {
+        let top = state.stack.borrow_mut().pop();
+        match top {
+            Some(entry) => destroy(&state, entry),
+            None => break,
+        }
     }
     push(&state, path);
 }

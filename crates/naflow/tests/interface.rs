@@ -40,3 +40,39 @@ fn une_reponse_d_un_autre_thread_change_l_interface() {
     assert!(h.has_text("Réponse : accordée"), "changée dans la frame suivante");
     assert!(!h.app.needs_frame());
 }
+
+#[test]
+fn une_zone_defilante_masquee_garde_sa_position() {
+    // Écran du dessous d'un routeur, onglet masqué… : `hidden` donne une taille nulle ; la
+    // position ne doit pas être ramenée à zéro pendant ce temps.
+    let cache = signal(false);
+    let position = signal(ScrollMetrics::default());
+    let mut h = Headless::new(
+        move || {
+            scroll(col((0..80).map(|i| text(format!("Ligne {i}")).height(40.0)).collect::<Vec<_>>()))
+                .scroll_metrics(position)
+                .label("zone")
+                .hidden(move || cache.get())
+                .grow(1.0)
+        },
+        390,
+        844,
+        2.0,
+    )
+    .unwrap();
+    let c = h.center_of_label("zone").unwrap();
+    h.swipe(Point::new(c.x, c.y + 200.0), Point::new(c.x, c.y - 200.0), 0.2);
+    h.settle(5.0);
+    let avant = position.get_untracked().offset;
+    assert!(avant > 100.0, "la zone a défilé : {avant}");
+    cache.set(true);
+    h.settle(0.5);
+    cache.set(false);
+    h.settle(0.5);
+    assert!(h.has_text("Ligne 0") == (avant < 40.0));
+    assert!(
+        (position.get_untracked().offset - avant).abs() < 0.5,
+        "position gardée : {avant} puis {:?}",
+        position.get_untracked()
+    );
+}

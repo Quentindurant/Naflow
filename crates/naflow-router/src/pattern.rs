@@ -100,6 +100,11 @@ impl Pattern {
         Ok(Pattern { source: source.to_string(), segments })
     }
 
+    /// Nombre de segments comptés dans l'adresse (`/` : 0, `/(groupe)/a/[b]` : 2).
+    pub fn depth(&self) -> usize {
+        self.segments.len()
+    }
+
     /// Le motif tel qu'écrit.
     pub fn as_str(&self) -> &str {
         &self.source
@@ -107,7 +112,16 @@ impl Pattern {
 
     /// Les paramètres si `path` correspond à ce motif.
     pub fn matches(&self, path: &str) -> Option<Params> {
-        let parts = split_path(path);
+        self.match_parts(&split_path(path), false)
+    }
+
+    /// Les paramètres si `path` est sous ce motif (`/produits` couvre `/produits` et
+    /// `/produits/42`) : c'est la règle d'un layout.
+    pub fn matches_prefix(&self, path: &str) -> Option<Params> {
+        self.match_parts(&split_path(path), true)
+    }
+
+    fn match_parts(&self, parts: &[String], prefix: bool) -> Option<Params> {
         let mut params = Vec::new();
         let mut i = 0;
         for segment in &self.segments {
@@ -132,7 +146,7 @@ impl Pattern {
                 }
             }
         }
-        (i == parts.len()).then_some(Params(params))
+        (prefix || i == parts.len()).then_some(Params(params))
     }
 
     /// Ordre de priorité de Next.js : à chaque niveau, segment fixe, puis `[id]`, puis
