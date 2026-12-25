@@ -24,7 +24,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : affirmations de la RFC confrontées au code (`hidden` → `Display::None`,
   `on_back` du plus récent au plus ancien, `animated`, entrée TS générée). Pas de code :
   `cargo test` inchangé.
-- PR : à venir.
+- PR : [#76](https://github.com/Quentindurant/Naflow/pull/76), fusionnée (14 jobs verts).
 - Prochain passage : B-076a (crate `naflow-router`, R1).
 
 ## 2026-12-24 (4) — Routes Next.js qui doivent rester embarquées (B-013c3)
