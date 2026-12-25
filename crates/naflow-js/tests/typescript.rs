@@ -363,3 +363,103 @@ fn exemple_typescript_de_bout_en_bout() {
         h.screenshot(Path::new(&dir).join("typescript.png")).expect("capture");
     }
 }
+
+/// Routeur en TypeScript (B-076b1, RFC 0006) : écrans, layout, `Link`, `useRouter`,
+/// `useParams`, `pathname`, paramètres listes, écran introuvable.
+const ROUTEUR_TSX: &str = r#"
+import { Button, Col, Link, Router, Show, Text, mount, pathname, signal, useParams, useRouter } from "@naflow/ui";
+import type { LayoutProps, PageProps } from "@naflow/ui";
+
+function Cadre({ children }: LayoutProps) {
+  return (
+    <Col>
+      <Text>{() => `Adresse : ${pathname()}`}</Text>
+      {children}
+    </Col>
+  );
+}
+
+function Accueil() {
+  const vues = signal(0);
+  return (
+    <Col>
+      <Text>{() => `Accueil, vues : ${vues.get()}`}</Text>
+      <Link href="/produits/42" onClick={() => vues.update((v) => v + 1)}>Voir le 42</Link>
+      <Link href="/docs/guide/routeur">Documentation</Link>
+      <Link href="/nulle/part">Perdu</Link>
+    </Col>
+  );
+}
+
+function Produit({ params }: PageProps<{ id: string }>) {
+  const routeur = useRouter();
+  const details = signal(false);
+  return (
+    <Col>
+      <Text>{`Produit ${params.id}`}</Text>
+      <Button onClick={() => details.set(true)}>Détails</Button>
+      <Show when={() => details.get()}>
+        <Text>{`Détails de ${useParams<{ id: string }>().id}`}</Text>
+      </Show>
+      <Button onClick={() => routeur.replace("/produits/7")}>Remplacer</Button>
+      <Button onClick={() => routeur.back()}>Fermer</Button>
+    </Col>
+  );
+}
+
+function Docs({ params }: PageProps<{ slug: string[] }>) {
+  return <Text>{`Docs : ${params.slug.join(" › ")}`}</Text>;
+}
+
+mount(() => (
+  <Router
+    layouts={[{ path: "/", layout: Cadre }]}
+    pages={[
+      { path: "/", page: Accueil },
+      { path: "/produits/[id]", page: Produit },
+      { path: "/docs/[...slug]", page: Docs },
+    ]}
+    notFound={({ pathname }) => <Text>{`Introuvable : ${pathname}`}</Text>}
+  />
+));
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn routeur_depuis_typescript() {
+    let js = compile("routeur", ROUTEUR_TSX);
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Accueil, vues : 0") && h.has_text("Adresse : /"));
+
+    h.tap_text("Voir le 42");
+    h.frame();
+    assert!(h.has_text("Produit 42") && h.has_text("Adresse : /produits/42"), "Link et layout");
+    h.tap_text("Détails");
+    h.frame();
+    assert!(h.has_text("Détails de 42"), "useParams dans un contenu construit plus tard");
+
+    h.tap_text("Remplacer");
+    h.frame();
+    assert!(h.has_text("Produit 7") && h.has_text("Adresse : /produits/7"));
+    assert!(h.back(), "bouton retour : ferme le produit");
+    h.frame();
+    assert!(h.has_text("Accueil, vues : 1"), "l'accueil est retrouvé avec son état");
+    assert!(h.has_text("Adresse : /"), "pathname suit aussi le bouton retour");
+
+    h.tap_text("Documentation");
+    h.frame();
+    assert!(h.has_text("Docs : guide › routeur"), "[...slug] donne un tableau");
+    assert!(h.back());
+    h.frame();
+    h.tap_text("Voir le 42");
+    h.frame();
+    h.tap_text("Fermer");
+    h.frame();
+    assert!(h.has_text("Accueil, vues : 2"), "router.back()");
+
+    h.tap_text("Perdu");
+    h.frame();
+    assert!(h.has_text("Introuvable : /nulle/part"));
+    assert!(h.back());
+    assert!(!h.back(), "premier écran : l'app se ferme");
+}

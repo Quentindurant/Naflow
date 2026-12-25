@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-25 (4) — Routeur en TypeScript (B-076b1)
+- Élément : B-076b, découpé. B-076b1 couvre `<Router>` et la navigation depuis
+  TypeScript ; B-076b2 couvrira les routes lues dans `app/` et les alias `next/*`.
+- Fait : `@naflow/ui` gagne `Router`, `Link`, `router`/`useRouter`, `useParams` et
+  `pathname`/`usePathname`. Côté `naflow-js` : composant `router` construit sur
+  `naflow-router`, et nouvelles fonctions `__naflow.navigate` (mise en file),
+  `__naflow_screen` (le noyau fait construire un écran) et `__naflow_location`
+  (l'adresse affichée). La portée JS d'un écran est libérée à sa destruction.
+- Règle de l'ADR 0012 respectée : la navigation est appliquée quand le JS a rendu la main.
+  Un écran demandé pendant que le JS s'exécute (routeur dans un `Show`) est refusé avec
+  un message.
+- Piège rencontré : `has_text` trouve le premier texte égal. Le lien et le titre de
+  l'écran ne doivent pas porter le même texte dans les tests. `Link` écrasait l'`onClick`
+  de l'utilisateur : corrigé.
+- Vérifié : 2 tests du pont, 1 test TSX de bout en bout, `tsc`.
+- PR : à venir.
+- Prochain passage : B-076b2 (routes lues dans `app/`, alias `next/*`).
+
 ## 2026-12-25 (3) — Layouts du routeur et démo (B-076a2)
 - Élément : B-076a2, la fin de la phase R1 de la RFC 0006.
 - Fait : `Routes::layout`. Chaque layout construit est un « cadre » partagé par les écrans

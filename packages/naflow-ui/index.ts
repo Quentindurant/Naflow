@@ -223,11 +223,17 @@ declare const __naflow: {
   setInput(id: number, text: string): void;
   free(json: string): void;
   log(level: number, message: string): void;
+  navigate(kind: string, path: string): void;
   native(name: string, argJson: string): string;
   nativeAsync(name: string, argJson: string, callback: number): void;
 };
 
-type HostNode = null | string | { k: string; p: Record<string, unknown>; c?: HostNode[] } | { $slot: number };
+type HostNode =
+  | null
+  | string
+  | { k: string; p: Record<string, unknown>; c?: HostNode[] }
+  | { $slot: number }
+  | { $children: true };
 
 const callbacks = new Map<number, (arg?: string) => void>();
 let nextCallback = 0;
@@ -278,14 +284,18 @@ function compileChild(child: Child, direction: string): HostNode {
 function slot(fn: () => Child, direction: string): { $slot: number } {
   const id = __naflow.slot("null");
   let disposeInner: Cleanup | null = null;
+  // Un contenu reconstruit plus tard voit les paramètres de l'écran où il a été créé.
+  const params = currentParams;
   effect(() => {
     const value = fn();
     untrack(() => {
       disposeInner?.();
-      const node = root((dispose) => {
-        disposeInner = dispose;
-        return compileChild(value, direction);
-      });
+      const node = withParams(params, () =>
+        root((dispose) => {
+          disposeInner = dispose;
+          return compileChild(value, direction);
+        }),
+      );
       __naflow.fill(id, JSON.stringify(node));
     });
   });
@@ -300,6 +310,8 @@ const TEXTUAL = new Set(["text", "button", "button_tonal"]);
 
 function compileDesc(d: Desc): HostNode {
   if (d.k === "input") return compileInput(d);
+  if (d.k === "router") return compileRouter(d.p as unknown as RouterProps);
+  if (d.k === "$children") return { $children: true };
   const p: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(d.p)) {
     if (key === "children" || key === "variant" || v === undefined) continue;
@@ -329,6 +341,181 @@ function compileInput(d: Desc): HostNode {
   for (const key of ["placeholder", "label", "width", "grow", "fillWidth"]) if (d.p[key] !== undefined) p[key] = d.p[key];
   if (typeof d.p.onSubmit === "function") p.onSubmit = callback(d.p.onSubmit as () => void);
   return { k: "input", p };
+}
+
+// ---------------------------------------------------------------------------------------
+// Routeur (RFC 0006) : plusieurs écrans, routes à la Next.js
+// ---------------------------------------------------------------------------------------
+
+/** Paramètres d'une route : `[id]` → une chaîne, `[...slug]` → un tableau. */
+export type Params = Record<string, string | string[]>;
+
+/** Ce que reçoit un écran : `export default function Page({ params })`, comme Next.js. */
+export interface PageProps<P extends Params = Params> {
+  params: P;
+}
+
+/** Ce que reçoit un layout : ses paramètres et `children`, l'écran courant à placer. */
+export interface LayoutProps<P extends Params = Params> {
+  params: P;
+  children: Child;
+}
+
+export interface RouterProps {
+  /** Les écrans : `{ path: "/produits/[id]", page: Produit }`. */
+  pages: { path: string; page: (props: PageProps) => Child }[];
+  /** Les layouts : `{ path: "/", layout: Cadre }` enveloppe toute l'app. */
+  layouts?: { path: string; layout: (props: LayoutProps) => Child }[];
+  /** L'écran d'une adresse inconnue. */
+  notFound?: (props: { pathname: string }) => Child;
+  /** Le premier écran (par défaut `/`). */
+  initial?: string;
+}
+
+const screens = new Map<number, (raw: Record<string, string[]>) => Child>();
+let nextScreen = 0;
+let currentParams: Params = {};
+
+function withParams<T>(params: Params, fn: () => T): T {
+  const prev = currentParams;
+  currentParams = params;
+  try {
+    return fn();
+  } finally {
+    currentParams = prev;
+  }
+}
+
+/** `/docs/[...slug]` → `{ slug }` : les paramètres qui sont des listes. */
+function catchAlls(path: string): Set<string> {
+  return new Set([...path.matchAll(/\[\[?\.\.\.([^\]]+)\]\]?/g)].map((m) => m[1]));
+}
+
+function toParams(raw: Record<string, string[]>, lists: Set<string>): Params {
+  const out: Params = {};
+  for (const [name, values] of Object.entries(raw)) out[name] = lists.has(name) ? values : (values[0] ?? "");
+  return out;
+}
+
+function registerScreen(build: (raw: Record<string, string[]>) => Child): number {
+  const id = ++nextScreen;
+  screens.set(id, build);
+  onCleanup(() => screens.delete(id));
+  return id;
+}
+
+const CHILDREN: Desc = desc("$children", {});
+
+function compileRouter(p: RouterProps): HostNode {
+  const pages = p.pages.map((r) => {
+    const lists = catchAlls(r.path);
+    return {
+      path: r.path,
+      id: registerScreen((raw) => {
+        const params = toParams(raw, lists);
+        return withParams(params, () => r.page({ params }));
+      }),
+    };
+  });
+  const layouts = (p.layouts ?? []).map((l) => {
+    const lists = catchAlls(l.path);
+    return {
+      path: l.path,
+      id: registerScreen((raw) => {
+        const params = toParams(raw, lists);
+        return withParams(params, () => l.layout({ params, children: CHILDREN }));
+      }),
+    };
+  });
+  const notFound = p.notFound;
+  return {
+    k: "router",
+    p: {
+      pages,
+      layouts,
+      notFound: notFound ? registerScreen((raw) => notFound({ pathname: raw.pathname?.[0] ?? "" })) : undefined,
+      initial: p.initial,
+    },
+  };
+}
+
+// Le noyau demande un écran quand il l'ouvre, et le libère quand il le ferme.
+(globalThis as Record<string, unknown>).__naflow_screen = (id: number, rawJson: string) => {
+  const build = screens.get(id);
+  const raw = JSON.parse(rawJson) as Record<string, string[]>;
+  return root((dispose) => {
+    const done = ++nextCallback;
+    callbacks.set(done, () => {
+      callbacks.delete(done);
+      dispose();
+    });
+    const node = build ? compileChild(untrack(() => build(raw)), "col") : null;
+    return JSON.stringify({ dispose: done, node });
+  });
+};
+
+const location = signal("");
+(globalThis as Record<string, unknown>).__naflow_location = (path: string) => location.set(path);
+
+/**
+ * Plusieurs écrans, avec les routes de Next.js (`/produits/[id]`, `[...slug]`, groupes) :
+ *
+ * ```tsx
+ * <Router
+ *   layouts={[{ path: "/", layout: Cadre }]}
+ *   pages={[{ path: "/", page: Accueil }, { path: "/produits/[id]", page: Produit }]}
+ * />
+ * ```
+ *
+ * La pile d'écrans, le bouton retour et les transitions sont en Rust. L'écran du dessous
+ * reste construit : au retour, il est retrouvé tel quel.
+ */
+export const Router = (p: RouterProps): Desc => desc("router", p);
+
+/** Navigation, comme `useRouter()` de Next.js. */
+export const router = {
+  /** Ouvre l'écran par-dessus le courant. */
+  push: (href: string): void => __naflow.navigate("push", href),
+  /** Remplace l'écran courant. */
+  replace: (href: string): void => __naflow.navigate("replace", href),
+  /** Ferme l'écran courant, comme le bouton retour. */
+  back: (): void => __naflow.navigate("back", ""),
+  /** Ferme tout et ouvre cet écran (après une connexion…). */
+  reset: (href: string): void => __naflow.navigate("reset", href),
+};
+
+/** Comme `useRouter()` de `next/navigation`. */
+export function useRouter(): typeof router {
+  return router;
+}
+
+/** Les paramètres de l'écran courant, comme `useParams()` de Next.js (dans un composant). */
+export function useParams<P extends Params = Params>(): P {
+  return currentParams as P;
+}
+
+/** L'adresse affichée (`/produits/42`). Réactive : `{() => pathname()}` suit la navigation. */
+export function pathname(): string {
+  return location.get();
+}
+
+/** Comme `usePathname()` de Next.js : l'adresse affichée (réactive, comme `pathname`). */
+export const usePathname = pathname;
+
+/**
+ * Un lien vers un écran, comme `<Link>` de `next/link` : `<Link href="/produits/42">Voir</Link>`.
+ * Avec du texte seul, c'est un texte cliquable (styles de texte acceptés) ; sinon un bloc.
+ */
+export function Link(p: BoxProps & TextStyleProps & { href: string; replace?: boolean; children?: Child }): Desc {
+  const { href, replace, ...rest } = p;
+  const go = () => {
+    p.onClick?.();
+    if (replace) router.replace(href);
+    else router.push(href);
+  };
+  const parts = flatten(p.children);
+  const textual = parts.every((c) => typeof c === "string" || typeof c === "number" || typeof c === "function");
+  return desc(textual ? "text" : "col", { ...rest, onClick: go });
 }
 
 /** Démarre l'app : `mount(App)` (le bundle produit par `naflow` l'appelle pour toi). */

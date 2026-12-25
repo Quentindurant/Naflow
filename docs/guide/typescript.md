@@ -32,8 +32,9 @@ mon-app/
 └── .naflow/             généré : @naflow/ui, bundle (ne pas modifier, ignoré par git)
 ```
 
-Les écrans supplémentaires (`app/reglages/page.tsx` → `/reglages`) arriveront avec le
-routeur (B-076, conçu dans la [RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)). Pour l'instant, un écran d'accueil et son layout.
+Les écrans supplémentaires se déclarent pour l'instant avec `<Router>` (voir
+« Plusieurs écrans » plus bas). La lecture automatique de `app/reglages/page.tsx` →
+`/reglages` arrive ensuite (B-076b2, [RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)).
 
 ## Les bases
 
@@ -91,6 +92,68 @@ export default function Page() {
 `radius`, `opacity`, `elevation` ; `size`, `bold`, `semibold` ; `label` (pour les tests) ;
 `onClick`. Chacune accepte une valeur, une fonction ou un signal. Les types sont complets :
 l'éditeur propose et vérifie tout.
+
+## Plusieurs écrans
+
+`<Router>` déclare les écrans avec les adresses de Next.js. `Link`, `useRouter`,
+`useParams` et `usePathname` gardent les noms de `next/link` et `next/navigation` :
+
+```tsx
+import { Col, Link, Router, Text, mount, pathname, useRouter } from "@naflow/ui";
+import type { LayoutProps, PageProps } from "@naflow/ui";
+
+function Cadre({ children }: LayoutProps) {
+  return (
+    <Col>
+      <Text>{() => `Adresse : ${pathname()}`}</Text>
+      {children}
+    </Col>
+  );
+}
+
+function Accueil() {
+  return <Link href="/produits/42">Voir le produit 42</Link>;
+}
+
+function Produit({ params }: PageProps<{ id: string }>) {
+  const router = useRouter();
+  return (
+    <Col>
+      <Text>{`Produit ${params.id}`}</Text>
+      <Link href="/" replace>Accueil</Link>
+      <Text onClick={() => router.back()}>Fermer</Text>
+    </Col>
+  );
+}
+
+mount(() => (
+  <Router
+    layouts={[{ path: "/", layout: Cadre }]}
+    pages={[
+      { path: "/", page: Accueil },
+      { path: "/produits/[id]", page: Produit },
+    ]}
+    notFound={({ pathname }) => <Text>{`Rien à ${pathname}`}</Text>}
+  />
+));
+```
+
+- **Écrans** : `page({ params })`, comme `export default function Page({ params })` de
+  Next.js. `[id]` donne une chaîne, `[...slug]` un tableau. `useParams()` donne la même
+  chose dans un composant de l'écran, même dans un `Show` affiché plus tard.
+- **Navigation** : `router.push`, `replace`, `back`, `reset` (ou `useRouter()`) ;
+  `<Link href>` ; le bouton retour d'Android ferme l'écran du dessus. L'écran du dessous
+  reste construit : au retour, il est retrouvé tel quel.
+- **Layouts** : `layout({ params, children })` place `children` (l'écran courant) où il
+  veut. Placé directement : pas dans un `Show`.
+- `pathname()` (ou `usePathname()`) est réactif : `{() => pathname()}` suit la navigation,
+  bouton retour compris.
+- La pile, le retour et les transitions sont en Rust : le JavaScript **demande** une
+  navigation, et ne construit l'écran que quand le noyau le lui demande (pas d'appel
+  imbriqué, [ADR 0012](../adr/0012-typescript-quickjs-reactivite-cote-js.md)).
+- Le paramètre d'une adresse **n'est pas fiable** (il viendra aussi des liens profonds) :
+  valide-le dans l'écran.
+- Un `<Router>` se place au niveau de l'app ou d'un layout, pas dans un `Show` ou un `For`.
 
 ## Modules natifs
 
@@ -154,7 +217,7 @@ téléphone.
 
 | Fonction | Backlog |
 |---|---|
-| Plusieurs écrans : `app/<route>/page.tsx`, navigation, retour | B-076 |
+| Routes lues dans `app/<route>/page.tsx` (sans `<Router>`), alias `next/link` et `next/navigation` | B-076b2 |
 | Haptique, presse-papiers, liens… depuis TypeScript | B-073, puis B-100 |
 | Images, polices, icônes | B-091 |
 | Rechargement à chaud (`naflow dev` sans recompiler) | B-089 |
