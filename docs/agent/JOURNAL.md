@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-25 (3) — Layouts du routeur et démo (B-076a2)
+- Élément : B-076a2, la fin de la phase R1 de la RFC 0006.
+- Fait : `Routes::layout`. Chaque layout construit est un « cadre » partagé par les écrans
+  consécutifs de la pile qui sont sous lui, avec les mêmes paramètres. `refresh` range les
+  écrans dans les emplacements de leurs cadres et n'affiche que l'écran du dessus et ses
+  cadres. Un cadre est détruit quand plus aucun écran ne l'utilise. Démo : détail d'un
+  élément dans l'onglet « Liste », barre en layout, capture `5-detail.png`.
+- Défaut trouvé en vérifiant le texte de la démo (« la liste reprend à la même position ») :
+  faux. Masquée, une zone défilante a une taille nulle, et son défilement était ramené à 0.
+  Corrigé dans le noyau (`tree.rs` : une zone de taille nulle n'est pas recalée), avec un
+  test qui échoue sans le correctif.
+- Vérifié : tests purs et headless du routeur, 2 tests de la démo, captures 4 et 5
+  regardées (1 à 3 inchangées).
+- PR : à venir.
+- Prochain passage : B-076b (routes par fichiers en TypeScript, `Link`, `useRouter`).
+
 ## 2026-12-25 (2) — Routeur, première étape (B-076a1)
 - Élément : B-076a, découpé. B-076a1 couvre les motifs, la pile et le retour ; B-076a2
   couvrira les layouts imbriqués, la démo et les captures.

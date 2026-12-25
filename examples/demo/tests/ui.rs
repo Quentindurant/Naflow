@@ -202,3 +202,55 @@ fn scroll_offset(h: &Headless) -> f32 {
         t.nodes.iter().find_map(|(_, n)| n.scroll.as_ref().filter(|s| s.max > 1000.0).map(|s| s.offset)).unwrap()
     })
 }
+
+#[test]
+fn detail_d_un_element_puis_retour() {
+    let mut h = demo();
+    h.tap_label("Liste");
+    h.settle(1.0);
+    assert!(h.has_text("Adresse : /"), "la barre du layout affiche l'adresse");
+    h.tap_label("element-3");
+    h.settle(1.0);
+    assert!(h.has_text("Index 2 · ouvert par le routeur"), "écran de détail de /elements/3");
+    assert!(h.has_text("Adresse : /elements/3") && h.has_text("‹ Liste"));
+    assert!(!h.has_text("100 000 éléments · seules les lignes visibles existent"), "la liste est masquée");
+
+    assert!(h.back(), "le retour ferme le détail");
+    h.settle(1.0);
+    assert!(h.has_text("100 000 éléments · seules les lignes visibles existent"));
+    assert!(!h.has_text("‹ Liste"));
+
+    h.tap_label("element-5");
+    h.settle(1.0);
+    h.tap_label("retour");
+    h.settle(1.0);
+    assert!(h.has_text("100 000 éléments · seules les lignes visibles existent"), "« ‹ Liste » ferme aussi le détail");
+
+    assert!(h.back(), "depuis la liste, le retour ramène à l'accueil");
+    h.settle(1.0);
+    assert!(h.has_text("Touchez + pour commencer"));
+}
+
+#[test]
+fn la_liste_garde_sa_position_apres_le_detail() {
+    let mut h = demo();
+    h.tap_label("Liste");
+    h.settle(1.0);
+    let c = h.center_of_label("liste").expect("liste");
+    h.swipe(Point::new(c.x, c.y + 250.0), Point::new(c.x, c.y - 250.0), 0.12);
+    h.settle(5.0);
+    let premiere = |h: &Headless| {
+        (1..=2_000)
+            .map(|n| format!("element-{n}"))
+            .find_map(|l| h.center_of_label(&l).filter(|p| p.y > 200.0).map(|p| (l, p.y)))
+    };
+    let (ligne, y) = premiere(&h).expect("une ligne visible");
+    assert_ne!(ligne, "element-1", "la liste a bien défilé");
+    h.tap_label(&ligne);
+    h.settle(1.0);
+    assert!(h.back());
+    h.settle(1.0);
+    let (apres, y_apres) = premiere(&h).expect("une ligne visible");
+    assert_eq!(apres, ligne, "même première ligne après le retour");
+    assert!((y_apres - y).abs() < 0.5, "même position : {y} puis {y_apres}");
+}

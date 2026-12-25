@@ -221,8 +221,25 @@ router(
 - Les paramètres viendront aussi des liens profonds : ce sont des chaînes **non fiables**,
   à valider dans l'écran.
 
-À venir (RFC 0006) : layouts imbriqués, routes par fichiers en TypeScript (`Link`,
-`useRouter`), transitions animées, onglets, modales, liens profonds.
+**Layouts** : `layout(motif, |params, children| …)` enveloppe tous les écrans sous ce
+chemin (`/` : toute l'app ; `/produits` : `/produits` et `/produits/42`). Il place
+`children`, l'écran courant, où il veut. Les layouts s'imbriquent du plus court au plus long.
+Un layout reste construit tant qu'on navigue sous lui (l'en-tête, sa saisie, ne bougent pas),
+et il est détruit quand plus aucun écran ouvert n'est sous lui. Un layout à paramètres
+(`/produits/[id]`) est propre à ses valeurs : `/produits/1` et `/produits/2` ont chacun le
+leur.
+
+```rust
+Routes::new()
+    .layout("/", |_, children| col((barre(), children)).grow(1.0))
+    .layout("/produits/[id]", |p, children| col((onglets_produit(p), children)))
+```
+
+Un layout qui n'affiche pas `children` est signalé au démarrage. La démo
+(`examples/demo`, onglet « Liste ») ouvre le détail d'un élément avec le routeur.
+
+À venir (RFC 0006) : routes par fichiers en TypeScript (`Link`, `useRouter`), transitions
+animées, onglets, modales, liens profonds.
 
 ## 10. Animations
 

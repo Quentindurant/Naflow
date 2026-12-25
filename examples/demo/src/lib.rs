@@ -1,6 +1,8 @@
-//! Application de démonstration Naflow : compteur, animations, tâches, liste géante.
+//! Application de démonstration Naflow : compteur, animations, tâches, liste géante et
+//! détail d'un élément (routeur).
 
 use naflow::prelude::*;
+use naflow::router::{back, depth, navigate, pathname, router, Routes};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tab {
@@ -257,7 +259,71 @@ fn todo_row(t: Todo, todos: Signal<Vec<Todo>>) -> Element {
 
 const PALETTE: [u32; 6] = [0x6750A4, 0x1E88E5, 0x00897B, 0xF4511E, 0xD81B60, 0x7CB342];
 
+/// L'onglet « Liste » : la liste géante et le détail d'un élément, deux écrans d'un
+/// routeur. La barre du haut est un layout : elle reste affichée d'un écran à l'autre.
 fn liste() -> Element {
+    router(
+        Routes::new()
+            .layout("/", |_, children| col((barre_liste(), children)).grow(1.0))
+            .page("/", |_| liste_elements())
+            .page("/elements/[n]", |p| detail(p.get("n").and_then(|n| n.parse::<usize>().ok()))),
+    )
+    .grow(1.0)
+}
+
+fn barre_liste() -> Element {
+    row((
+        show(
+            || depth() > 1,
+            || {
+                text("‹ Liste").semibold().color(theme::PRIMARY).pressed_opacity(0.6).label("retour").on_click(|| {
+                    back();
+                })
+            },
+        ),
+        spacer(),
+        text(|| format!("Adresse : {}", pathname())).font_size(12.0).color(MUTED),
+    ))
+    .padding_x(20.0)
+    .height(24.0)
+    .align_center()
+}
+
+/// Le détail d'un élément. Le numéro vient de l'adresse : il est validé ici.
+fn detail(n: Option<usize>) -> Element {
+    let Some(n) = n.filter(|n| (1..=100_000).contains(n)) else {
+        return col(text("Élément inconnu").font_size(22.0).bold()).padding(24.0);
+    };
+    let i = n - 1;
+    let c = Color::hex(PALETTE[i % PALETTE.len()]);
+    let initial = ((b'A' + (i % 26) as u8) as char).to_string();
+    col((
+        row(text(initial).font_size(40.0).bold().color(Color::WHITE))
+            .justify_center()
+            .size(96.0, 96.0)
+            .radius(48.0)
+            .bg(c),
+        text(format!("Élément n°{n}")).font_size(26.0).bold(),
+        text(format!("Index {i} · ouvert par le routeur")).font_size(14.0).color(MUTED),
+        col((
+            text("Ce qui s'est passé").semibold(),
+            text("La liste est restée construite, masquée : au retour, elle reprend à la même position.")
+                .font_size(14.0)
+                .color(MUTED),
+            text("Bouton retour du téléphone ou « ‹ Liste » : l'écran se ferme.").font_size(14.0).color(MUTED),
+        ))
+        .gap(6.0)
+        .padding(16.0)
+        .radius(16.0)
+        .bg(Color::WHITE)
+        .fill_width(),
+    ))
+    .gap(12.0)
+    .padding(20.0)
+    .align_center()
+}
+
+fn liste_elements() -> Element {
     col((
         text("100 000 éléments · seules les lignes visibles existent").font_size(13.0).color(MUTED).padding_x(20.0),
         virtual_list(
@@ -284,6 +350,8 @@ fn liste() -> Element {
                 .radius(16.0)
                 .bg(Color::WHITE)
                 .pressed_bg(Color::hex(0xF6F3FB))
+                .label(format!("element-{}", i + 1))
+                .on_click(move || navigate(&format!("/elements/{}", i + 1)))
             },
         )
         .label("liste")

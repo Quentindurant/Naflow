@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Layouts du routeur et démo à deux écrans** (B-076a2, RFC 0006 R1).
+  - `Routes::layout(motif, |params, children| …)` enveloppe tous les écrans sous ce chemin,
+    imbriqués du plus court au plus long. Il reste construit tant qu'on navigue sous lui et
+    il est détruit quand plus aucun écran n'est sous lui ; un layout à paramètres est propre
+    à ses valeurs. Un layout qui oublie `children` est signalé au démarrage.
+  - Démo, onglet « Liste » : un tap sur une ligne ouvre son détail (`/elements/[n]`), une
+    barre (layout) affiche « ‹ Liste » et l'adresse. Nouvelle capture `5-detail.png`.
 - **Plusieurs écrans : crate `naflow-router`** (B-076a1, [RFC 0006](docs/rfc/0006-routeur-ecrans-navigation.md)),
   exposée en `naflow::router`.
   - Routes de Next.js (`/produits/[id]`, `[...slug]`, `[[...slug]]`, groupes) avec leurs
@@ -374,6 +381,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Une zone défilante masquée garde sa position** (trouvé avec B-076a2). Avant, masquée
+  (`hidden`, écran du dessous d'un routeur), sa taille nulle ramenait le défilement en haut :
+  au retour du détail, la liste de la démo repartait du début.
 - Demande de permission sur Android (B-098e) : une fenêtre fermée sans choix (retour,
   toucher à côté) était prise pour un refus définitif (`DeniedForever`, repère « déjà
   refusée » posé), alors qu'Android la réaffiche à la demande suivante. Elle rend
