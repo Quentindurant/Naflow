@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-25 (2) — Routeur, première étape (B-076a1)
+- Élément : B-076a, découpé. B-076a1 couvre les motifs, la pile et le retour ; B-076a2
+  couvrira les layouts imbriqués, la démo et les captures.
+- Fait : crate `naflow-router` (`naflow::router`). Motifs de Next.js et priorités (fonctions
+  pures) ; pile d'écrans masqués (`hidden` → hors mise en page) ; `navigate`, `back`,
+  `replace`, `reset`, `pathname`, `depth` ; `not-found`.
+- Choix pour le retour : chaque écran empilé enregistre son gestionnaire « dépiler » en
+  premier. Les gestionnaires propres à l'écran passent avant, et ceux d'un écran masqué ne
+  sont jamais atteints (un gestionnaire unique du routeur, enregistré au montage, serait
+  passé après ceux de l'écran du dessous).
+- Défaut trouvé en chemin : un en-tête au-dessus du routeur lisait `pathname()` avant que
+  le routeur existe et ne se mettait jamais à jour. L'adresse et la profondeur sont donc
+  des signaux par thread, créés à la première lecture.
+- Vérifié : 6 tests des motifs, 6 tests headless (dont 50 allers-retours sans fuite).
+- PR : à venir.
+- Prochain passage : B-076a2 (layouts, démo, captures).
+
 ## 2026-12-25 — RFC 0006 : le routeur (B-076)
 - Élément : B-101 (premier élément débloqué) demande des écrans multiples, que la couche
   TypeScript n'a pas (un seul `app/page.tsx`). B-076 (routeur, taille L) passe donc avant,
