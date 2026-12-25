@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   le routeur existe et ne se mettait jamais à jour. L'adresse et la profondeur sont donc
   des signaux par thread, créés à la première lecture.
 - Vérifié : 6 tests des motifs, 6 tests headless (dont 50 allers-retours sans fuite).
-- PR : à venir.
+- PR : [#77](https://github.com/Quentindurant/Naflow/pull/77), fusionnée (14 jobs verts).
 - Prochain passage : B-076a2 (layouts, démo, captures).
 
 ## 2026-12-25 — RFC 0006 : le routeur (B-076)
