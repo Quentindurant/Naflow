@@ -26,17 +26,29 @@ pub(crate) struct Registry {
     next: u32,
 }
 
+/// Ce qui attend que le JavaScript rende la main.
+enum Job {
+    /// Un événement : `__naflow_dispatch(id, arg)`.
+    Dispatch(u32, Option<String>),
+    /// L'adresse affichée a changé : `__naflow_location(path)`.
+    Location(String),
+}
+
 struct Engine {
     // L'ordre compte : le contexte est libéré avant le runtime.
     context: Context,
     _runtime: Runtime,
     busy: Cell<bool>,
-    queue: RefCell<VecDeque<(u32, Option<String>)>>,
+    queue: RefCell<VecDeque<Job>>,
 }
 
 thread_local! {
     static ENGINE: RefCell<Option<Rc<Engine>>> = const { RefCell::new(None) };
     pub(crate) static REGISTRY: RefCell<Option<Registry>> = const { RefCell::new(None) };
+    /// Navigations demandées par le JavaScript (`router.push`…) : appliquées quand il a
+    /// rendu la main, car construire l'écran demande de l'appeler à nouveau.
+    static NAVIGATION: RefCell<VecDeque<(String, String)>> = const { RefCell::new(VecDeque::new()) };
+    static NAVIGATING: Cell<bool> = const { Cell::new(false) };
 }
 
 fn with_registry<R>(f: impl FnOnce(&mut Registry) -> R) -> Option<R> {
@@ -159,6 +171,12 @@ fn install_host(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
         Function::new(ctx.clone(), |name: String, arg: String| -> String { crate::modules::native(&name, &arg) })?,
     )?;
     host.set(
+        "navigate",
+        Function::new(ctx.clone(), |kind: String, path: String| {
+            NAVIGATION.with(|n| n.borrow_mut().push_back((kind, path)));
+        })?,
+    )?;
+    host.set(
         "log",
         Function::new(ctx.clone(), |level: u32, message: String| match level {
             2 => log::error!("[js] {message}"),
@@ -253,6 +271,7 @@ pub(crate) fn start(bundle: &str) -> Result<Value, String> {
     });
     engine.busy.set(false);
     drain(&engine);
+    navigate_pending();
     let json = result?;
     serde_json::from_str(&json).map_err(|e| format!("description d'interface invalide : {e}"))
 }
@@ -260,24 +279,40 @@ pub(crate) fn start(bundle: &str) -> Result<Value, String> {
 /// Transmet un événement au JavaScript (`__naflow_dispatch(id, arg)`), tout de suite, ou dès
 /// que le JavaScript a rendu la main s'il est en cours d'exécution.
 pub(crate) fn dispatch(id: u32, arg: Option<String>) {
+    push_job(Job::Dispatch(id, arg));
+}
+
+/// Prévient le JavaScript que l'adresse affichée a changé (`pathname()` de `@naflow/ui`).
+pub(crate) fn location(path: String) {
+    push_job(Job::Location(path));
+}
+
+fn push_job(job: Job) {
     let Some(engine) = ENGINE.with(|e| e.borrow().clone()) else { return };
-    engine.queue.borrow_mut().push_back((id, arg));
+    engine.queue.borrow_mut().push_back(job);
     if !engine.busy.get() {
         drain(&engine);
+        navigate_pending();
     }
 }
 
 fn drain(engine: &Engine) {
     loop {
         let next = engine.queue.borrow_mut().pop_front();
-        let Some((id, arg)) = next else { break };
+        let Some(job) = next else { break };
         engine.busy.set(true);
         engine.context.with(|ctx| {
-            let call = ctx
-                .globals()
-                .get::<_, Function>("__naflow_dispatch")
-                .and_then(|f| f.call::<_, ()>((id, arg)))
-                .map_err(|e| exception(&ctx, e));
+            let call = match job {
+                Job::Dispatch(id, arg) => {
+                    ctx.globals().get::<_, Function>("__naflow_dispatch").and_then(|f| f.call::<_, ()>((id, arg)))
+                }
+                // Facultatif : un bundle sans routeur n'écoute pas l'adresse.
+                Job::Location(path) => match ctx.globals().get::<_, Option<Function>>("__naflow_location") {
+                    Ok(Some(f)) => f.call::<_, ()>((path,)),
+                    other => other.map(|_| ()),
+                },
+            }
+            .map_err(|e| exception(&ctx, e));
             if let Err(message) = call {
                 log::error!("naflow-js : erreur dans un gestionnaire d'événement : {message}");
             }
@@ -285,4 +320,52 @@ fn drain(engine: &Engine) {
         });
         engine.busy.set(false);
     }
+}
+
+/// Applique les navigations demandées par le JavaScript, une fois qu'il a rendu la main.
+/// Jamais imbriqué : une navigation demandée pendant qu'on en applique une attend son tour.
+fn navigate_pending() {
+    if NAVIGATING.with(|n| n.replace(true)) {
+        return;
+    }
+    loop {
+        let next = NAVIGATION.with(|n| n.borrow_mut().pop_front());
+        let Some((kind, path)) = next else { break };
+        match kind.as_str() {
+            "push" => naflow::router::navigate(&path),
+            "replace" => naflow::router::replace(&path),
+            "reset" => naflow::router::reset(&path),
+            "back" => {
+                naflow::router::back();
+            }
+            other => log::warn!("naflow-js : navigation « {other} » inconnue"),
+        }
+    }
+    NAVIGATING.with(|n| n.set(false));
+}
+
+/// Fait construire par le JavaScript l'écran (ou le layout) `id` de `@naflow/ui` avec ces
+/// paramètres : `__naflow_screen(id, params)` rend `{dispose, node}`. Appelé par le
+/// routeur quand le JavaScript a rendu la main ; refusé s'il s'exécute (pas d'appel
+/// imbriqué : un routeur placé dans un contenu conditionnel n'est pas pris en charge).
+pub(crate) fn screen(id: u32, params: &Value) -> Result<(Option<u32>, Value), String> {
+    let Some(engine) = ENGINE.with(|e| e.borrow().clone()) else { return Err("moteur JavaScript arrêté".into()) };
+    if engine.busy.get() {
+        return Err("écran demandé pendant que le JavaScript s'exécute (routeur dans un contenu conditionnel ?)".into());
+    }
+    engine.busy.set(true);
+    let json = engine.context.with(|ctx| {
+        let r = ctx
+            .globals()
+            .get::<_, Function>("__naflow_screen")
+            .and_then(|f| f.call::<_, String>((id, params.to_string())))
+            .map_err(|e| exception(&ctx, e));
+        run_jobs(&ctx);
+        r
+    });
+    engine.busy.set(false);
+    drain(&engine);
+    let value: Value = serde_json::from_str(&json?).map_err(|e| format!("écran invalide : {e}"))?;
+    let dispose = value.get("dispose").and_then(Value::as_u64).map(|id| id as u32);
+    Ok((dispose, value.get("node").cloned().unwrap_or(Value::Null)))
 }

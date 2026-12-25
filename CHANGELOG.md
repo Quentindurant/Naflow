@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Plusieurs écrans en TypeScript** (B-076b1, RFC 0006 R2) : `<Router>` de `@naflow/ui`
+  (écrans, layouts, écran introuvable) sur le routeur Rust.
+  - `Link`, `router` / `useRouter()` (`push`, `replace`, `back`, `reset`), `useParams()`
+    et `pathname()` / `usePathname()` (réactif, bouton retour compris) gardent les noms de
+    Next.js. `page({ params })` : `[id]` donne une chaîne, `[...slug]` un tableau.
+  - Pas d'appel JavaScript imbriqué (ADR 0012) : une navigation demandée par le JS est
+    appliquée quand il a rendu la main, puis le noyau lui fait construire l'écran. La
+    portée JavaScript d'un écran fermé est libérée.
+  - Une table de routes invalide (motif mal formé, routes en conflit) s'affiche en message.
 - **Layouts du routeur et démo à deux écrans** (B-076a2, RFC 0006 R1).
   - `Routes::layout(motif, |params, children| …)` enveloppe tous les écrans sous ce chemin,
     imbriqués du plus court au plus long. Il reste construit tant qu'on navigue sous lui et

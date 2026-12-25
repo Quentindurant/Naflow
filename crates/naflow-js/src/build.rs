@@ -85,6 +85,13 @@ pub(crate) fn view(desc: &Value) -> AnyView {
         Value::String(_) | Value::Number(_) => text(as_string(desc)).any(),
         Value::Array(items) => col(items.iter().map(view).collect::<Vec<_>>()).any(),
         Value::Object(o) => {
+            if o.contains_key("$children") {
+                // L'écran courant, à la place choisie par le layout (RFC 0006).
+                return match CHILDREN.with(|c| c.borrow_mut().take()) {
+                    Some(children) => children,
+                    None => error_element("`children` d'un layout placé hors du layout (dans un Show ?)").any(),
+                };
+            }
             if let Some(id) = cell_id(desc, "$slot") {
                 return naflow::core::widgets::dynamic(move || match engine::slot(id) {
                     Some(d) => view(&d),
@@ -106,6 +113,7 @@ fn node(o: &Map<String, Value>) -> Element {
     let content = || props.get("content").map(|v| prop(v, as_string)).unwrap_or(Prop::Static(String::new()));
     let kind = o.get("k").and_then(Value::as_str).unwrap_or("");
     let el = match kind {
+        "router" => router(props),
         "col" => col(children(o)),
         "row" => row(children(o)),
         "stack" => stack(children(o)),
@@ -137,6 +145,92 @@ fn node(o: &Map<String, Value>) -> Element {
     apply(el, props)
 }
 
+thread_local! {
+    /// L'écran que le layout en cours de construction doit placer (`{"$children": true}`).
+    static CHILDREN: std::cell::RefCell<Option<AnyView>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Les paramètres d'une route, pour le JavaScript : `{"id": ["42"], "slug": ["a", "b"]}`.
+fn params_json(params: &naflow::router::Params) -> Value {
+    Value::Object(params.iter().map(|(name, values)| (name.to_string(), Value::from(values.to_vec()))).collect())
+}
+
+/// Un écran (ou un layout) construit par le JavaScript : sa portée JavaScript est libérée
+/// quand le routeur détruit l'écran.
+fn js_screen(id: u32, params: Value, children: Option<AnyView>) -> AnyView {
+    AnyView::new(move || match engine::screen(id, &params) {
+        Ok((dispose, desc)) => {
+            if let Some(cb) = dispose {
+                naflow::reactive::on_cleanup(move || engine::dispatch(cb, None));
+            }
+            let previous = CHILDREN.with(|c| c.replace(children));
+            let node = view(&desc).build();
+            if CHILDREN.with(|c| c.replace(previous)).is_some() {
+                log::warn!("naflow-js : un layout n'affiche pas `children`");
+            }
+            node
+        }
+        Err(message) => {
+            log::error!("naflow-js : {message}");
+            error_view(&message).build()
+        }
+    })
+}
+
+/// `<Router>` de `@naflow/ui` : la table des routes, dont les écrans sont construits par le
+/// JavaScript, et la pile tenue par `naflow-router` (RFC 0006).
+fn router(props: &Map<String, Value>) -> Element {
+    let entries = |key: &str| -> Vec<(String, u32)> {
+        props
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|r| Some((r.get("path")?.as_str()?.to_string(), r.get("id")?.as_u64()? as u32)))
+            .collect()
+    };
+    let build = || -> Result<naflow::router::Routes, String> {
+        // Vérifiée ici plutôt que par `Routes` (qui arrête l'app) : un message à l'écran.
+        let check = |list: &[(String, u32)], what: &str| -> Result<(), String> {
+            let mut seen: Vec<naflow::router::Pattern> = Vec::new();
+            for (path, _) in list {
+                let p = naflow::router::Pattern::parse(path).map_err(|e| e.to_string())?;
+                if let Some(other) = seen.iter().find(|o| o.same_as(&p)) {
+                    return Err(format!("{what} « {} » et « {path} » en conflit : mêmes adresses", other.as_str()));
+                }
+                seen.push(p);
+            }
+            Ok(())
+        };
+        let (pages, layouts) = (entries("pages"), entries("layouts"));
+        check(&pages, "routes")?;
+        check(&layouts, "layouts")?;
+        let mut routes = naflow::router::Routes::new();
+        for (path, id) in pages {
+            routes = routes.page(&path, move |params| js_screen(id, params_json(&params), None));
+        }
+        for (path, id) in layouts {
+            routes = routes.layout(&path, move |params, children| js_screen(id, params_json(&params), Some(children)));
+        }
+        if let Some(id) = props.get("notFound").and_then(Value::as_u64) {
+            let id = id as u32;
+            routes = routes.not_found(move |path| js_screen(id, serde_json::json!({ "pathname": [path] }), None));
+        }
+        if let Some(initial) = props.get("initial").and_then(Value::as_str) {
+            routes = routes.initial(initial);
+        }
+        Ok(routes)
+    };
+    match build() {
+        Ok(routes) => {
+            // Le JavaScript suit l'adresse affichée (`pathname()`), y compris après le retour.
+            naflow::reactive::effect(|| engine::location(naflow::router::pathname()));
+            naflow::router::router(routes)
+        }
+        Err(message) => error_element(&message),
+    }
+}
+
 trait IntoElement {
     fn into_element(self) -> Element;
 }
@@ -152,6 +246,8 @@ fn apply(mut el: Element, props: &Map<String, Value>) -> Element {
     for (key, v) in props {
         el = match key.as_str() {
             "content" | "$input" | "key" => el,
+            // Lues par le routeur.
+            "pages" | "layouts" | "notFound" | "initial" => el,
             // Dimensions et espacements (px logiques).
             "gap" => el.gap(prop(v, as_f32)),
             "padding" => el.padding(prop(v, as_f32)),

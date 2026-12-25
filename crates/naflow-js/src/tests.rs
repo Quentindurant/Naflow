@@ -370,3 +370,56 @@ fn lien_de_lancement_depuis_le_javascript() {
     h.tap_text("Lire");
     assert!(h.has_text("Lancée par : monapp://commande/42"));
 }
+
+const ROUTEUR: &str = r#"
+const lieu = __naflow.cell(JSON.stringify(""));
+const ferme = __naflow.cell(JSON.stringify("ouvert"));
+const rappels = {
+  1: () => __naflow.navigate("push", "/b/7"),
+  2: () => { __naflow.navigate("push", "/b/8"); __naflow.navigate("back", ""); },
+  9: () => __naflow.set(ferme, JSON.stringify("écran B libéré")),
+};
+globalThis.__naflow_dispatch = (id, arg) => rappels[id] && rappels[id](arg);
+globalThis.__naflow_location = (p) => __naflow.set(lieu, JSON.stringify("Lieu : " + p));
+globalThis.__naflow_screen = (id, params) => {
+  const p = JSON.parse(params);
+  if (id === 1) return JSON.stringify({ dispose: null, node: { k: "col", p: {}, c: [
+    { k: "button", p: { content: "Aller", onClick: { $cb: 1 } } },
+    { k: "text", p: { content: { $cell: ferme } } },
+  ] } });
+  if (id === 2) return JSON.stringify({ dispose: 9, node: { k: "col", p: {}, c: [
+    { k: "text", p: { content: "B " + p.id[0] } },
+    { k: "button", p: { content: "Aller et revenir", onClick: { $cb: 2 } } },
+  ] } });
+  return JSON.stringify({ node: { k: "col", p: {}, c: [{ k: "text", p: { content: { $cell: lieu } } }, { $children: true }] } });
+};
+globalThis.__naflow_main = () => JSON.stringify({ k: "router", p: {
+  pages: [{ path: "/", id: 1 }, { path: "/b/[id]", id: 2 }],
+  layouts: [{ path: "/", id: 3 }],
+} });
+"#;
+
+#[test]
+fn routeur_construit_par_le_javascript() {
+    let mut h = ecran(ROUTEUR);
+    assert!(h.has_text("Aller") && h.has_text("Lieu : /"), "écran et layout construits par le JS");
+    h.tap_text("Aller");
+    h.frame();
+    assert!(h.has_text("B 7") && h.has_text("Lieu : /b/7"), "navigation demandée par le JS, paramètre transmis");
+    h.tap_text("Aller et revenir");
+    h.frame();
+    assert!(h.has_text("B 7"), "deux navigations dans un même geste, appliquées dans l'ordre");
+    assert!(h.back());
+    h.frame();
+    assert!(h.has_text("Aller") && h.has_text("Lieu : /"), "le JS suit aussi le bouton retour");
+    assert!(h.has_text("écran B libéré"), "la portée JS de l'écran fermé est libérée");
+}
+
+#[test]
+fn routes_en_conflit_signalees() {
+    let h = ecran(
+        r#"globalThis.__naflow_main = () => JSON.stringify({ k: "router", p: {
+            pages: [{ path: "/a/[x]", id: 1 }, { path: "/a/[y]", id: 2 }] } });"#,
+    );
+    assert!(h.has_text("⚠ routes « /a/[x] » et « /a/[y] » en conflit : mêmes adresses"));
+}

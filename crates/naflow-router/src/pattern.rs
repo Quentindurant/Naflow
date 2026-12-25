@@ -187,6 +187,11 @@ impl Params {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// Chaque paramètre et ses valeurs (une seule pour `[id]`), dans l'ordre du motif.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &[String])> {
+        self.0.iter().map(|(n, v)| (n.as_str(), v.as_slice()))
+    }
 }
 
 /// `/produits/42/?tri=prix#haut` → `["produits", "42"]`, segments décodés.
