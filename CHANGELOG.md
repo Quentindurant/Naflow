@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Routes lues dans `app/`, et `next/link` / `next/navigation`** (B-076b2, RFC 0006 R2).
+  - Comme Next.js, chaque dossier de `app/` avec un `page.tsx` est un écran, un
+    `layout.tsx` enveloppe son dossier, `app/not-found.tsx` gère les adresses inconnues ;
+    dossiers `_privés` et `@parallèles` ignorés. `naflow` génère le `<Router>` : rien à
+    déclarer.
+  - `import Link from "next/link"` et `import { useRouter, useParams, usePathname } from
+    "next/navigation"` se compilent tels quels (alias esbuild, `paths` du `tsconfig.json`
+    de `naflow new`).
+  - `examples/typescript` gagne un deuxième écran, `app/a-propos/page.tsx`.
 - **Plusieurs écrans en TypeScript** (B-076b1, RFC 0006 R2) : `<Router>` de `@naflow/ui`
   (écrans, layouts, écran introuvable) sur le routeur Rust.
   - `Link`, `router` / `useRouter()` (`push`, `replace`, `back`, `reset`), `useParams()`

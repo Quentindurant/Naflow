@@ -18,3 +18,7 @@ rquickjs = { version = "0.15", default-features = false }
 # générées (bindgen, libclang). `naflow build android` passe les en-têtes du NDK.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 rquickjs = { version = "0.15", default-features = false, features = ["bindgen"] }
+
+[dev-dependencies]
+# Le test de bout en bout prépare l'exemple TypeScript comme `naflow` (routes de app/).
+naflow-cli.workspace = true

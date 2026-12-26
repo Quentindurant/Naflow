@@ -19,17 +19,37 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
 }
 
-/// Le bundle de examples/typescript (layout + page), comme le produit `naflow`.
+/// Le bundle de examples/typescript, préparé par la CLI elle-même (`.naflow/`, routes lues
+/// dans `app/`) et compilé avec sa commande esbuild, sur une copie de l'exemple.
 fn bundle() -> &'static str {
-    let example = root().join("examples/typescript");
-    compile(
-        "exemple",
-        &format!(
-            "import {{ mount }} from \"@naflow/ui\";\nimport Layout from \"{}\";\nimport Page from \"{}\";\nmount(() => Layout({{ children: Page({{}}) }}));\n",
-            path(example.join("app/layout")),
-            path(example.join("app/page"))
-        ),
-    )
+    let _un_a_la_fois = NPX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    fn copier(de: &Path, vers: &Path) {
+        std::fs::create_dir_all(vers).unwrap();
+        for e in std::fs::read_dir(de).unwrap() {
+            let e = e.unwrap();
+            let nom = e.file_name();
+            if [".naflow", "target", "node_modules"].iter().any(|n| nom == *n) {
+                continue;
+            }
+            if e.file_type().unwrap().is_dir() {
+                copier(&e.path(), &vers.join(&nom));
+            } else {
+                std::fs::copy(e.path(), vers.join(&nom)).unwrap();
+            }
+        }
+    }
+    let projet = std::env::temp_dir().join(format!("naflow-js-exemple-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&projet);
+    copier(&root().join("examples/typescript"), &projet);
+    naflow_cli::typescript::prepare(&projet, "exemple", "Exemple").expect("préparation de .naflow/");
+    let c = naflow_cli::typescript::bundle_command(&projet);
+    let status = Command::new(&c.program)
+        .args(&c.args)
+        .current_dir(c.cwd.as_deref().unwrap())
+        .status()
+        .expect("npx introuvable : ce test a besoin de Node");
+    assert!(status.success(), "esbuild a échoué");
+    Box::leak(std::fs::read_to_string(projet.join(".naflow/bundle.js")).unwrap().into_boxed_str())
 }
 
 /// Une seule compilation à la fois : les tests tournent en parallèle, et plusieurs
@@ -355,6 +375,24 @@ fn exemple_typescript_de_bout_en_bout() {
     h.tap_text("Ajouter");
     assert!(h.has_text("2. Appeler Léa"));
     assert!(h.has_text("2 à faire"));
+
+    // app/a-propos/page.tsx : un deuxième écran, `next/link` et `next/navigation` (B-076b2).
+    h.tap_text("À propos de cette app");
+    h.frame();
+    assert!(h.has_text("Écran /a-propos, rendu en natif par le noyau Rust."), "route lue dans app/");
+    assert!(h.has_text("Naflow en TypeScript"), "le layout reste affiché");
+    h.tap_text("Fermer");
+    h.frame();
+    assert!(h.has_text("2. Appeler Léa"), "router.back() : l'accueil est retrouvé avec son état");
+    h.tap_text("À propos de cette app");
+    h.frame();
+    h.tap_text("Revenir à l'accueil");
+    h.frame();
+    assert!(h.has_text("Rien à faire 🎉"), "Link replace : « À propos » remplacé par un nouvel accueil");
+    assert!(h.back(), "dessous, l'accueil d'origine");
+    h.frame();
+    assert!(h.has_text("2. Appeler Léa"), "retrouvé avec ses tâches");
+    assert!(!h.back(), "premier écran : le retour ferme l'app");
 
     // Capture du rendu GPU réel (même pipeline que sur téléphone), si demandée.
     if let Some(dir) = std::env::var_os("NAFLOW_CAPTURES") {

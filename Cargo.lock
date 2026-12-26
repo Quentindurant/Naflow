@@ -1349,6 +1349,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "naflow",
+ "naflow-cli",
  "naflow-modules",
  "rquickjs",
  "serde_json",

@@ -572,7 +572,12 @@ naflow-js = {js_dep}
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ES2020"],
-    "paths": { "@naflow/ui": ["./.naflow/ui/index.ts"], "@naflow/ui/*": ["./.naflow/ui/*"] }
+    "paths": {
+      "@naflow/ui": ["./.naflow/ui/index.ts"],
+      "@naflow/ui/*": ["./.naflow/ui/*"],
+      "next/link": ["./.naflow/ui/next-link.ts"],
+      "next/navigation": ["./.naflow/ui/next-navigation.ts"]
+    }
   },
   "include": ["app", "components", "lib"]
 }
@@ -906,6 +911,7 @@ mod tests {
         assert!(cargo.contains("path = \".naflow/lib.rs\"") && cargo.contains("naflow-js = { git ="), "{cargo}");
         assert!(cargo.contains("package = \"com.example.caisse\""), "bloc Android généré");
         assert!(file(&files, "tsconfig.json").contains("\"jsxImportSource\": \"@naflow/ui\""));
+        assert!(file(&files, "tsconfig.json").contains("\"next/link\": [\"./.naflow/ui/next-link.ts\"]"));
         assert!(file(&files, ".gitignore").contains("/.naflow/"));
         let local = NewOptions { naflow_path: Some("/src/naflow/crates/naflow".into()), ..o };
         assert!(

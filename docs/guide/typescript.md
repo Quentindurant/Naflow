@@ -23,7 +23,11 @@ mon-app/
 ├── naflow.toml          nom, identifiant, version, modules natifs
 ├── app/
 │   ├── layout.tsx       cadre commun à tous les écrans (facultatif)
-│   └── page.tsx         écran d'accueil : export default function Page()
+│   ├── page.tsx         écran d'accueil : export default function Page()
+│   ├── not-found.tsx    adresse inconnue (facultatif)
+│   └── produits/
+│       ├── page.tsx     /produits
+│       └── [id]/page.tsx  /produits/42 → params.id === "42"
 ├── components/          composants réutilisables
 ├── lib/                 logique, appels d'API (TypeScript pur)
 ├── assets/              icône, images
@@ -32,9 +36,12 @@ mon-app/
 └── .naflow/             généré : @naflow/ui, bundle (ne pas modifier, ignoré par git)
 ```
 
-Les écrans supplémentaires se déclarent pour l'instant avec `<Router>` (voir
-« Plusieurs écrans » plus bas). La lecture automatique de `app/reglages/page.tsx` →
-`/reglages` arrive ensuite (B-076b2, [RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)).
+Comme dans Next.js, **chaque dossier de `app/` qui contient un `page.tsx` est un écran**,
+et un `layout.tsx` enveloppe son dossier et ses sous-dossiers
+([RFC 0006](../rfc/0006-routeur-ecrans-navigation.md)). Les dossiers `_privés` et
+`@parallèles` ne sont pas des routes ; les groupes `(nom)` n'apparaissent pas dans
+l'adresse. `naflow dev` et `naflow build` lisent `app/` à chaque lancement : rien à
+déclarer.
 
 ## Les bases
 
@@ -95,8 +102,36 @@ l'éditeur propose et vérifie tout.
 
 ## Plusieurs écrans
 
-`<Router>` déclare les écrans avec les adresses de Next.js. `Link`, `useRouter`,
-`useParams` et `usePathname` gardent les noms de `next/link` et `next/navigation` :
+Les écrans viennent des dossiers de `app/` (voir plus haut). On navigue comme dans
+Next.js, avec les mêmes imports :
+
+```tsx
+// app/produits/[id]/page.tsx
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Col, Text, type PageProps } from "@naflow/ui";
+
+export default function Produit({ params }: PageProps<{ id: string }>) {
+  const router = useRouter();
+  return (
+    <Col>
+      <Text>{`Produit ${params.id}`}</Text>
+      <Link href="/panier">Voir le panier</Link>
+      <Text onClick={() => router.back()}>Fermer</Text>
+    </Col>
+  );
+}
+```
+
+`next/link` (le `Link` par défaut) et `next/navigation` (`useRouter`, `useParams`,
+`usePathname`) sont reliés à `@naflow/ui` par `naflow`, à la compilation et dans l'éditeur
+(`paths` du `tsconfig.json` créé par `naflow new`). Ce qui n'a pas de sens sans serveur
+(`redirect` côté serveur, `cookies()`…) n'est pas fourni : la compilation le signale.
+L'exemple [`examples/typescript`](../../examples/typescript) a un deuxième écran,
+`app/a-propos/page.tsx`.
+
+Sans dossiers, `<Router>` déclare les mêmes écrans dans le code (utile pour un routeur
+dans un layout, ou une app sans `app/`) :
 
 ```tsx
 import { Col, Link, Router, Text, mount, pathname, useRouter } from "@naflow/ui";
@@ -217,7 +252,7 @@ téléphone.
 
 | Fonction | Backlog |
 |---|---|
-| Routes lues dans `app/<route>/page.tsx` (sans `<Router>`), alias `next/link` et `next/navigation` | B-076b2 |
+| Transitions animées entre écrans, onglets, modales, liens profonds | B-076c à B-076e |
 | Haptique, presse-papiers, liens… depuis TypeScript | B-073, puis B-100 |
 | Images, polices, icônes | B-091 |
 | Rechargement à chaud (`naflow dev` sans recompiler) | B-089 |
