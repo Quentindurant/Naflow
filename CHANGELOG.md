@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` : l'app native d'un site Next.js** (B-101b).
+  - Dans le dépôt du site, crée l'app TypeScript Naflow dans `mobile/` avec un écran par
+    route embarquée, au même chemin que sur le site (`app/produits/[id]/page.tsx`).
+  - Chaque écran est une ébauche qui se compile et s'affiche. Elle nomme le fichier
+    d'origine et liste en commentaire ce qu'il faut réécrire (`naflow analyser --natif`).
+  - Le layout relie les écrans par des `Link`. Les routes connectées et API restent sur le
+    site. Le workflow « un APK à chaque push » est ajouté.
 - **`naflow analyser --natif` : ce qu'il faut réécrire pour porter un site Next.js en
   natif** (B-101a).
   - Pour les routes embarquées, fichier par fichier (page, layouts, imports locaux) :

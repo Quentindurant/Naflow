@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-26 (3) — `naflow init --natif` : l'app native d'un site Next.js (B-101b)
+- Élément : B-101b.
+- Fait : `init::native_screens`, une fonction pure, produit un écran-ébauche par route
+  embarquée, au même chemin que sur le site. Chaque ébauche contient le fichier
+  d'origine et les réécritures de la page ; celles du layout du site vont dans le layout
+  natif. Le layout généré porte des liens vers les écrans sans paramètre, et une ébauche
+  « / » est créée si l'accueil reste sur le site. `cmd_init_native` part du modèle
+  TypeScript de `naflow new` (exemple retiré), écrit les écrans, relance `prepare` et
+  ajoute le workflow.
+- Vérifié : test de la commande (copie de `examples/next-nest`) ; test de bout en bout
+  (l'app générée compilée par esbuild, affichée, navigation par le layout) ; `tsc` à la
+  main sur l'app générée.
+- PR : à venir.
+- Prochain passage : B-101c (conversions simples), ou B-076c (transitions animées).
+
 ## 2026-12-26 (2) — Portage natif d'un site Next.js : `naflow analyser --natif` (B-101a)
 - Élément : B-101, découpé. Un composant Next.js est du React rendu en HTML ; une app
   Naflow utilise des signaux et `@naflow/ui`. La première étape est de dire, fichier par

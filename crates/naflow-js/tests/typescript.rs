@@ -501,3 +501,51 @@ fn routeur_depuis_typescript() {
     assert!(h.back());
     assert!(!h.back(), "premier écran : l'app se ferme");
 }
+
+/// `naflow init --natif` (B-101b) sur une copie du projet de référence Next.js : l'app
+/// générée se compile et s'affiche, ses écrans reprennent les routes du site.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn app_native_generee_depuis_un_site_next() {
+    let _un_a_la_fois = NPX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    fn copier(de: &Path, vers: &Path) {
+        std::fs::create_dir_all(vers).unwrap();
+        for e in std::fs::read_dir(de).unwrap() {
+            let e = e.unwrap();
+            let nom = e.file_name();
+            if ["node_modules", ".next", "dist"].iter().any(|n| nom == *n) {
+                continue;
+            }
+            if e.file_type().unwrap().is_dir() {
+                copier(&e.path(), &vers.join(&nom));
+            } else {
+                std::fs::copy(e.path(), vers.join(&nom)).unwrap();
+            }
+        }
+    }
+    let depot = std::env::temp_dir().join(format!("naflow-js-init-natif-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&depot);
+    copier(&root().join("examples/next-nest"), &depot);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let args = ["init", "--natif", "--nom-affiche", "Boulangerie"].map(String::from).to_vec();
+    let code = naflow_cli::run(args, &naflow_cli::host::RealHost, &depot, &mut out, &mut err);
+    assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+
+    let mobile = depot.join("mobile");
+    let c = naflow_cli::typescript::bundle_command(&mobile);
+    let status = Command::new(&c.program).args(&c.args).current_dir(c.cwd.as_deref().unwrap()).status().unwrap();
+    assert!(status.success(), "esbuild a échoué sur l'app générée");
+    let js: &'static str =
+        Box::leak(std::fs::read_to_string(mobile.join(".naflow/bundle.js")).unwrap().into_boxed_str());
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Boulangerie"), "le layout généré");
+    assert!(h.has_text("À compléter depuis apps/web/app/page.tsx"), "l'écran « / »");
+    h.tap_text("produits");
+    h.frame();
+    assert!(h.has_text("À compléter depuis apps/web/app/produits/page.tsx"), "le lien du layout ouvre /produits");
+    assert!(h.back());
+    h.frame();
+    assert!(h.has_text("À compléter depuis apps/web/app/page.tsx"));
+    std::fs::remove_dir_all(&depot).unwrap();
+}
