@@ -130,6 +130,22 @@ fn js(text: &str) -> String {
     serde_json::to_string(text).expect("chaîne JSON")
 }
 
+/// Texte venu du dépôt analysé (nom de fichier ou de dossier, import, adresse), rendu sûr
+/// pour un commentaire `//` : un saut de ligne en sortirait et injecterait du code dans le
+/// fichier généré (B-102). Les caractères de contrôle et les fins de ligne de JavaScript
+/// (U+2028, U+2029) sont écrits `\u{…}`.
+fn comment_safe(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() || c == '\u{2028}' || c == '\u{2029}' {
+                format!("\\u{{{:x}}}", c as u32)
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
+}
+
 /// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du
 /// site Next.js (`app/<route>/page.tsx`, comme le site), et le layout qui les relie.
 /// Chaque écran est une ébauche : il nomme le fichier d'origine et liste, en commentaire, ce
@@ -146,7 +162,13 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
     let line = |r: &naflow_next::RewriteAt| {
         let count = if r.count > 1 { format!(" ×{}", r.count) } else { String::new() };
         let file = format!("{prefix}{}", r.file.display().to_string().replace('\\', "/"));
-        format!("//   - {file}:{} : {}{count} → {}\n", r.line, r.rewrite, r.suggestion())
+        format!(
+            "//   - {}:{} : {}{count} → {}\n",
+            comment_safe(&file),
+            r.line,
+            comment_safe(&r.rewrite.to_string()),
+            r.suggestion()
+        )
     };
     let mut layout_todo: Vec<String> = Vec::new();
     for r in embedded.iter().flat_map(|route| &route.native).filter(|r| is_layout(r)) {
@@ -179,8 +201,9 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
              {todo}\
              {signature} {{\n  return (\n    <Col gap={{12}}>\n      <Text size={{22}} bold>\n        {{{path_js}}}\n      </Text>\n\
              {params}      <Text>{{{todo_js}}}</Text>\n    </Col>\n  );\n}}\n",
-            path = route.path,
-            next = if next_dir.is_empty() { "." } else { next_dir },
+            path = comment_safe(&route.path),
+            source = comment_safe(&source),
+            next = comment_safe(if next_dir.is_empty() { "." } else { next_dir }),
             path_js = js(&route.path),
             todo_js = js(&format!("À compléter depuis {source}")),
         );
@@ -209,7 +232,10 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
     let elsewhere = if elsewhere.is_empty() {
         String::new()
     } else {
-        format!("// Restent sur le site (connectées au serveur ou routes API) : {}.\n", elsewhere.join(", "))
+        format!(
+            "// Restent sur le site (connectées au serveur ou routes API) : {}.\n",
+            comment_safe(&elsewhere.join(", "))
+        )
     };
     files.push((
         PathBuf::from("app/layout.tsx"),

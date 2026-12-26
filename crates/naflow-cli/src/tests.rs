@@ -748,3 +748,42 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
     assert!(err.contains("aucune trouvée"), "{err}");
     std::fs::remove_dir_all(&vite).unwrap();
 }
+
+/// B-102 : un nom de dossier ou un import du dépôt analysé ne doit jamais sortir d'un
+/// commentaire du code généré (saut de ligne permis dans un nom de fichier sous Linux).
+#[cfg(unix)]
+#[test]
+fn naflow_init_natif_ne_laisse_pas_injecter_de_code() {
+    let dir = temp("init-natif-injection");
+    let piege = "x\nfoo();//\u{2028}bar();//";
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    std::fs::create_dir_all(dir.join("app").join(piege)).unwrap();
+    std::fs::write(
+        dir.join("app/page.tsx"),
+        "import x from \"next/a\\nfoo();//\";\nexport default function P() { return <p>{x}</p>; }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("app").join(piege).join("page.tsx"), "export default function P() { return null; }\n")
+        .unwrap();
+    let (code, _, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+
+    let app = dir.join("mobile/app");
+    let accueil = std::fs::read_to_string(app.join("page.tsx")).unwrap();
+    let piege_ecran = std::fs::read_to_string(app.join(piege).join("page.tsx")).unwrap();
+    let cadre = std::fs::read_to_string(app.join("layout.tsx")).unwrap();
+    assert!(accueil.contains("module `next/a\\u{a}foo();//`"), "{accueil}");
+    for (nom, contenu) in [("accueil", &accueil), ("écran piégé", &piege_ecran), ("layout", &cadre)] {
+        for ligne in contenu.lines() {
+            let debut = ligne.trim_start();
+            assert!(!debut.starts_with("foo()") && !debut.starts_with("bar()"), "{nom} : code injecté : {ligne:?}");
+            if debut.starts_with("//") {
+                assert!(
+                    !ligne.chars().any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}'),
+                    "{nom} : fin de ligne dans un commentaire : {ligne:?}"
+                );
+            }
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
