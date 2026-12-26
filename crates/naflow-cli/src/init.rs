@@ -125,6 +125,112 @@ pub fn write_workflow(root: &Path, next: Option<&Path>) -> Result<Workflow, CliE
     Ok(Workflow::Written(PathBuf::from(WORKFLOW_PATH)))
 }
 
+/// Chaîne JavaScript entre guillemets (un nom de route peut contenir `"` ou `\\`).
+fn js(text: &str) -> String {
+    serde_json::to_string(text).expect("chaîne JSON")
+}
+
+/// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du
+/// site Next.js (`app/<route>/page.tsx`, comme le site), et le layout qui les relie.
+/// Chaque écran est une ébauche : il nomme le fichier d'origine et liste, en commentaire, ce
+/// qu'il faut y réécrire (`naflow analyser --natif`). Les routes connectées et les routes
+/// API restent sur le site. `next_dir` : l'app Next.js, relative au dépôt (`apps/web`).
+pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &str) -> Vec<(PathBuf, String)> {
+    use naflow_next::Verdict;
+    let prefix = if next_dir.is_empty() { String::new() } else { format!("{next_dir}/") };
+    let embedded: Vec<&naflow_next::Route> = report.routes.iter().filter(|r| r.verdict == Verdict::Embarquee).collect();
+    let mut files = Vec::new();
+    // Les layouts du site servent à toutes leurs pages : leurs réécritures vont dans le layout
+    // natif, une seule fois.
+    let is_layout = |r: &naflow_next::RewriteAt| r.file.file_stem().is_some_and(|s| s == "layout");
+    let line = |r: &naflow_next::RewriteAt| {
+        let count = if r.count > 1 { format!(" ×{}", r.count) } else { String::new() };
+        let file = format!("{prefix}{}", r.file.display().to_string().replace('\\', "/"));
+        format!("//   - {file}:{} : {}{count} → {}\n", r.line, r.rewrite, r.suggestion())
+    };
+    let mut layout_todo: Vec<String> = Vec::new();
+    for r in embedded.iter().flat_map(|route| &route.native).filter(|r| is_layout(r)) {
+        let l = line(r);
+        if !layout_todo.contains(&l) {
+            layout_todo.push(l);
+        }
+    }
+    for route in &embedded {
+        let source = format!("{prefix}{}", route.file.display().to_string().replace('\\', "/"));
+        let dynamic = route.path.contains('[');
+        let mut todo: String = route.native.iter().filter(|r| !is_layout(r)).map(line).collect();
+        if todo.is_empty() {
+            todo.push_str("//   (rien de signalé : recopie le contenu de la page)\n");
+        }
+        let (import, signature, params) = if dynamic {
+            (
+                "import { Col, Text, type PageProps } from \"@naflow/ui\";",
+                "export default function Ecran({ params }: PageProps)",
+                "      <Text>{`Paramètres : ${JSON.stringify(params)}`}</Text>\n",
+            )
+        } else {
+            ("import { Col, Text } from \"@naflow/ui\";", "export default function Ecran()", "")
+        };
+        let content = format!(
+            "{import}\n\n\
+             // Écran natif de « {path} », créé par `naflow init --natif` depuis {source}.\n\
+             // À compléter : le site reste la référence. À réécrire depuis le site\n\
+             // (`naflow analyser {next} --natif`) :\n\
+             {todo}\
+             {signature} {{\n  return (\n    <Col gap={{12}}>\n      <Text size={{22}} bold>\n        {{{path_js}}}\n      </Text>\n\
+             {params}      <Text>{{{todo_js}}}</Text>\n    </Col>\n  );\n}}\n",
+            path = route.path,
+            next = if next_dir.is_empty() { "." } else { next_dir },
+            path_js = js(&route.path),
+            todo_js = js(&format!("À compléter depuis {source}")),
+        );
+        let dir = route.path.trim_start_matches('/');
+        let file =
+            if dir.is_empty() { PathBuf::from("app/page.tsx") } else { Path::new("app").join(dir).join("page.tsx") };
+        files.push((file, content));
+    }
+    // L'écran d'accueil est obligatoire : si `/` reste sur le site, une ébauche le remplace.
+    if !embedded.iter().any(|r| r.path == "/") {
+        files.push((
+            PathBuf::from("app/page.tsx"),
+            "import { Text } from \"@naflow/ui\";\n\n// Écran d'accueil : la page « / » du site reste connectée au serveur (voir\n// `naflow analyser`). À écrire en natif.\nexport default function Accueil() {\n  return <Text>Accueil</Text>;\n}\n".to_string(),
+        ));
+    }
+    let links: String = embedded
+        .iter()
+        .filter(|r| !r.path.contains('['))
+        .map(|r| {
+            let label = r.path.rsplit('/').find(|s| !s.is_empty()).unwrap_or("Accueil");
+            format!("        <Link href={{{}}}>{{{}}}</Link>\n", js(&r.path), js(label))
+        })
+        .collect();
+    let elsewhere: Vec<&str> =
+        report.routes.iter().filter(|r| r.verdict != Verdict::Embarquee).map(|r| r.path.as_str()).collect();
+    let elsewhere = if elsewhere.is_empty() {
+        String::new()
+    } else {
+        format!("// Restent sur le site (connectées au serveur ou routes API) : {}.\n", elsewhere.join(", "))
+    };
+    files.push((
+        PathBuf::from("app/layout.tsx"),
+        format!(
+            "import {{ Col, Row, Text, type LayoutProps }} from \"@naflow/ui\";\nimport Link from \"next/link\";\n\n\
+             // Cadre commun aux écrans natifs, créé par `naflow init --natif`. Le layout du site\n\
+             // est à reporter ici ; à y réécrire :\n{layout_todo}{elsewhere}\
+             export default function Layout({{ children }}: LayoutProps) {{\n  return (\n    <Col fill padding={{24}} gap={{16}}>\n\
+             \x20     <Text size={{26}} bold>\n        {{{title}}}\n      </Text>\n      <Row gap={{12}} wrap>\n{links}      </Row>\n\
+             \x20     {{children}}\n    </Col>\n  );\n}}\n",
+            title = js(display),
+            layout_todo = if layout_todo.is_empty() {
+                "//   (rien de signalé)\n".to_string()
+            } else {
+                layout_todo.concat()
+            },
+        ),
+    ));
+    files
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

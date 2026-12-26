@@ -90,6 +90,8 @@ COMMANDES
                          (coque web dans mobile/) et le workflow « un APK à chaque push »,
                          puis montre les routes Next.js embarquables plus tard
       --sans-site, --id, --nom-affiche, --naflow-local   comme pour web
+  init --natif [url]     Pareil, mais l'app est native (TypeScript, @naflow/ui) : un écran par
+                         route embarquable du site Next.js, avec ce qu'il faut y réécrire
   add <module>           Active un module natif (camera, location, haptics…) et ses permissions
       --raison \"<texte>\"   pourquoi l'app en a besoin (obligatoire pour les données sensibles)
   doctor                 Vérifie l'installation (Rust, cibles, SDK/NDK Android, Java…)
@@ -149,6 +151,8 @@ pub enum Command {
         new: new::NewOptions,
         /// Lire le site (manifeste, icônes).
         site: bool,
+        /// `--natif` : app TypeScript native, écrans repris des routes du site (B-101b).
+        native: bool,
     },
     /// `naflow add`.
     Add {
@@ -310,9 +314,11 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
         "init" => {
             let mut options = new::NewOptions::default();
             let mut site = true;
+            let mut native = false;
             while let Some(arg) = it.next() {
                 match arg.as_str() {
                     "--sans-site" | "--offline" => site = false,
+                    "--natif" | "--native" => native = true,
                     "--id" | "--identifiant" => options.id = Some(value(&mut it, &arg)?),
                     "--nom-affiche" | "--display-name" => options.display_name = Some(value(&mut it, &arg)?),
                     "--naflow-local" | "--naflow-path" => {
@@ -323,12 +329,22 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     a => return Err(CliError::usage(format!("argument en trop : {a}"))),
                 }
             }
-            let url = options.web.clone().ok_or_else(|| {
-                CliError::usage("l'adresse du site déployé ? `naflow init https://monsite.fr` (dans le dépôt du site)")
-            })?;
-            options.name = new::name_from_url(&url)
-                .ok_or_else(|| CliError::usage(format!("impossible de tirer un nom de « {url} »")))?;
-            Command::Init { new: options, site }
+            if native {
+                // Pas de coque : l'adresse du site, facultative, ne sert qu'au nom de l'app.
+                let url = options.web.take();
+                options.typescript = true;
+                options.name = url.as_deref().and_then(new::name_from_url).unwrap_or_default();
+                Command::Init { new: options, site: false, native }
+            } else {
+                let url = options.web.clone().ok_or_else(|| {
+                    CliError::usage(
+                        "l'adresse du site déployé ? `naflow init https://monsite.fr` (dans le dépôt du site)",
+                    )
+                })?;
+                options.name = new::name_from_url(&url)
+                    .ok_or_else(|| CliError::usage(format!("impossible de tirer un nom de « {url} »")))?;
+                Command::Init { new: options, site, native }
+            }
         }
         "add" | "ajouter" => {
             let mut module = None;
@@ -484,7 +500,8 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
             cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), format, &embedded, out)
         }
         Command::Web { new, build, site } => cmd_web(&new, &build, site, host, dir, out),
-        Command::Init { new, site } => cmd_init(&new, site, host, dir, out),
+        Command::Init { new, native: true, .. } => cmd_init_native(&new, dir, out),
+        Command::Init { new, site, native: false } => cmd_init(&new, site, host, dir, out),
         Command::Add { module, reason } => cmd_add(&module, reason.as_deref(), dir, out),
         Command::Doctor { fix } => cmd_doctor(fix, host, dir, out),
         Command::Check => cmd_check(dir, out),
@@ -678,6 +695,105 @@ fn cmd_init(
         out,
         "\nEnsuite :\n  git add {0} .github && git commit -m \"feat: app mobile (Naflow)\" && git push\n  \
          naflow -C {0} run android      # sur le téléphone branché",
+        init::MOBILE_DIR
+    )
+    .map_err(io)
+}
+
+/// `naflow init --natif` : l'app mobile native d'un dépôt Next.js (B-101b). Les écrans
+/// reprennent les routes embarquables du site, chacun avec ce qu'il faut y réécrire.
+fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let web = init::detect(dir)?;
+    let next = web.next_app.ok_or_else(|| {
+        CliError::new("--natif reprend les routes d'une app Next.js : aucune trouvée dans package.json")
+    })?;
+    let mobile = dir.join(init::MOBILE_DIR);
+    if mobile.exists() {
+        return Err(CliError::new(format!(
+            "{} existe déjà : l'app mobile est déjà là (`naflow -C {} check`)",
+            mobile.display(),
+            init::MOBILE_DIR
+        )));
+    }
+    let shown =
+        if next.as_os_str().is_empty() { ".".to_string() } else { next.display().to_string().replace('\\', "/") };
+    let report = naflow_next::analyze(&dir.join(&next)).map_err(|e| CliError::new(e.to_string()))?;
+    let mut options = options.clone();
+    if options.name.is_empty() {
+        // Sans adresse : le nom du dossier du dépôt.
+        let folder =
+            std::fs::canonicalize(dir).ok().and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()));
+        options.name = folder.as_deref().and_then(new::name_from_url).unwrap_or_else(|| "app".to_string());
+    }
+    let project = new::create_in(&mobile, &options)?;
+    let _ = std::fs::remove_dir_all(project.join(".github"));
+    // L'exemple du modèle laisse la place aux écrans du site.
+    let _ = std::fs::remove_dir_all(project.join("components"));
+    let _ = std::fs::remove_dir_all(project.join("app"));
+    let display = options.display_name.clone().unwrap_or_else(|| new::display_name_from(&options.name));
+    let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display);
+    for (path, content) in &screens {
+        let path = project.join(path);
+        std::fs::create_dir_all(path.parent().expect("dossier de l'écran"))
+            .and_then(|_| std::fs::write(&path, content))
+            .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+    }
+    typescript::prepare(&project, &options.name, &display)?;
+    let routes: Vec<&str> = report
+        .routes
+        .iter()
+        .filter(|r| r.verdict == naflow_next::Verdict::Embarquee)
+        .map(|r| r.path.as_str())
+        .collect();
+    writeln!(
+        out,
+        "✅ App mobile native (TypeScript) créée dans {}/ : {} écran(s) repris du site ({})",
+        init::MOBILE_DIR,
+        routes.len(),
+        routes.join(", ")
+    )
+    .map_err(io)?;
+    writeln!(
+        out,
+        "   Chaque écran de {}/app/ liste, en commentaire, ce qu'il faut réécrire depuis le site.",
+        init::MOBILE_DIR
+    )
+    .map_err(io)?;
+    let elsewhere: Vec<&str> = report
+        .routes
+        .iter()
+        .filter(|r| r.verdict != naflow_next::Verdict::Embarquee)
+        .map(|r| r.path.as_str())
+        .collect();
+    if !elsewhere.is_empty() {
+        writeln!(out, "   Restent sur le site : {}", elsewhere.join(", ")).map_err(io)?;
+    }
+    match init::write_workflow(dir, Some(&next))? {
+        init::Workflow::Written(path) => {
+            writeln!(out, "✅ {} : un APK à chaque push (onglet Actions)", path.display()).map_err(io)?
+        }
+        init::Workflow::Kept(path) => writeln!(
+            out,
+            "ℹ️  {} existe déjà : gardé tel quel (le projet à construire est `project: {}`)",
+            path.display(),
+            init::MOBILE_DIR
+        )
+        .map_err(io)?,
+    }
+    if options.id.is_none() {
+        writeln!(
+            out,
+            "⚠️  Identifiant provisoire « {} » : remplace-le dans {}/naflow.toml avant de publier.",
+            new::default_id(&options.name),
+            init::MOBILE_DIR
+        )
+        .map_err(io)?;
+    }
+    writeln!(
+        out,
+        "\nEnsuite :\n  naflow -C {0} dev              # les écrans sur le bureau\n  \
+         naflow analyser {shown} --natif    # le détail de ce qu'il faut réécrire\n  \
+         git add {0} .github && git commit -m \"feat: app mobile native (Naflow)\" && git push",
         init::MOBILE_DIR
     )
     .map_err(io)

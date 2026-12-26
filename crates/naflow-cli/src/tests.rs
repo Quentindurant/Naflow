@@ -671,3 +671,80 @@ fn check_avertit_si_le_pont_demande_des_permissions_sans_module() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn naflow_init_natif_reprend_les_routes_du_site() {
+    let dir = temp("init-natif");
+    let exemple = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest");
+    fn copier(de: &Path, vers: &Path) {
+        std::fs::create_dir_all(vers).unwrap();
+        for entree in std::fs::read_dir(de).unwrap() {
+            let entree = entree.unwrap();
+            let nom = entree.file_name();
+            if ["node_modules", ".next", "dist"].iter().any(|n| nom == *n) {
+                continue;
+            }
+            if entree.path().is_dir() {
+                copier(&entree.path(), &vers.join(&nom));
+            } else {
+                std::fs::copy(entree.path(), vers.join(&nom)).unwrap();
+            }
+        }
+    }
+    copier(&exemple, &dir);
+    let (code, out, err) =
+        naflow("init --natif --id fr.boulangerie.app --nom-affiche Boulangerie", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("App mobile native (TypeScript) créée dans mobile/ : 3 écran(s) repris du site (/, /produits, /produits/[id])"),
+        "{out}"
+    );
+    assert!(out.contains("Restent sur le site : /api/sante, /commandes/[id], /compte, /contact"), "{out}");
+
+    let mobile = dir.join("mobile");
+    let mut ecrans: Vec<String> = Vec::new();
+    fn lister(dossier: &Path, base: &Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dossier).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                lister(&p, base, out);
+            } else {
+                out.push(p.strip_prefix(base).unwrap().display().to_string().replace('\\', "/"));
+            }
+        }
+    }
+    lister(&mobile.join("app"), &mobile, &mut ecrans);
+    ecrans.sort();
+    assert_eq!(ecrans, ["app/layout.tsx", "app/page.tsx", "app/produits/[id]/page.tsx", "app/produits/page.tsx"]);
+    assert!(!mobile.join("components").exists(), "l'exemple du modèle est retiré");
+    let fiche = std::fs::read_to_string(mobile.join("app/produits/[id]/page.tsx")).unwrap();
+    assert!(fiche.contains("depuis apps/web/app/produits/[id]/page.tsx"), "{fiche}");
+    assert!(
+        fiche.contains("//   - apps/web/app/produits/[id]/page.tsx:1 : `notFound` de `next/navigation`"),
+        "{fiche}"
+    );
+    assert!(!fiche.contains("apps/web/app/layout.tsx"), "les réécritures du layout vont dans le layout");
+    let cadre = std::fs::read_to_string(mobile.join("app/layout.tsx")).unwrap();
+    assert!(cadre.contains("//   - apps/web/app/layout.tsx:15 : balise HTML `<a>` ×4 → Link de next/link"), "{cadre}");
+    assert!(cadre.contains("<Link href={\"/produits\"}>{\"produits\"}</Link>"), "{cadre}");
+    assert!(!cadre.contains("[id]\"}>"), "pas de lien vers une route à paramètre");
+    let entree = std::fs::read_to_string(mobile.join(".naflow/entry.tsx")).unwrap();
+    assert!(entree.contains("{ path: \"/produits/[id]\", page: Page2 }"), "{entree}");
+
+    // L'app est une vraie app TypeScript Naflow : configuration valide, Cargo.toml à jour.
+    let projet = crate::project::load(&mobile).unwrap();
+    assert_eq!(projet.config.name(), "Boulangerie");
+    assert!(projet.config.web().is_none(), "pas de coque web");
+    assert_eq!(naflow("-C mobile sync --verifier", &FakeHost::new(), &dir).0, 0);
+    let workflow = std::fs::read_to_string(dir.join(".github/workflows/naflow-android.yml")).unwrap();
+    assert!(workflow.contains("project: mobile\n          next: apps/web\n"), "{workflow}");
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    // Sans app Next.js : refus clair.
+    let vite = temp("init-natif-vite");
+    std::fs::write(vite.join("package.json"), r#"{"dependencies": {"vite": "7"}}"#).unwrap();
+    let (code, _, err) = naflow("init --natif", &FakeHost::new(), &vite);
+    assert_eq!(code, 1);
+    assert!(err.contains("aucune trouvée"), "{err}");
+    std::fs::remove_dir_all(&vite).unwrap();
+}

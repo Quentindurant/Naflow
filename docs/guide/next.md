@@ -227,7 +227,33 @@ Dans le rapport JSON, chaque route a une liste `native` : `code`, `detail`, `mes
 
 Limites : un hook appelé par `React.useState` (sans import nommé) et un composant `async`
 exporté en deux temps (`async function P…` puis `export default P`) ne sont pas repérés.
-La génération de l'app native elle-même viendra avec `naflow init` (B-101b).
+### Créer l'app native : `naflow init --natif`
+
+Dans le dépôt du site, `naflow init --natif` crée l'app mobile **native** dans `mobile/` (au
+lieu de la coque web de `naflow init <url>`). C'est une app TypeScript Naflow, avec un écran
+par route embarquée du site, au même chemin (`mobile/app/produits/[id]/page.tsx`).
+
+```console
+$ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
+✅ App mobile native (TypeScript) créée dans mobile/ : 3 écran(s) repris du site (/, /produits, /produits/[id])
+   Chaque écran de mobile/app/ liste, en commentaire, ce qu'il faut réécrire depuis le site.
+   Restent sur le site : /api/sante, /commandes/[id], /compte, /contact
+✅ .github/workflows/naflow-android.yml : un APK à chaque push (onglet Actions)
+```
+
+- Chaque écran est une **ébauche** qui se compile et s'affiche tout de suite. Elle nomme le
+  fichier d'origine et liste en commentaire ce qu'il faut y réécrire, avec le
+  remplacement. Les réécritures du layout du site vont dans `mobile/app/layout.tsx`, une
+  seule fois.
+- Le layout généré relie les écrans sans paramètre par des `Link` (`next/link`).
+- Les routes connectées et les routes API restent sur le site.
+- Le code du site n'est pas modifié. Le workflow « un APK à chaque push » est ajouté à la
+  racine.
+- L'adresse du site est facultative (`naflow init --natif https://monsite.fr`) : elle ne
+  donne que le nom de l'app. Sans elle, c'est le nom du dossier du dépôt.
+
+La conversion automatique des cas simples (balises de texte, `useState` → `signal`)
+viendra ensuite (B-101c).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
