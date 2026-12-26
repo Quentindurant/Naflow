@@ -24,7 +24,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : test de la commande (copie de `examples/next-nest`) ; test de bout en bout
   (l'app générée compilée par esbuild, affichée, navigation par le layout) ; `tsc` à la
   main sur l'app générée.
-- PR : à venir.
+- PR : [#82](https://github.com/Quentindurant/Naflow/pull/82), fusionnée (14 jobs verts, test de
+  bout en bout passé en CI).
 - Prochain passage : B-101c (conversions simples), ou B-076c (transitions animées).
 
 ## 2026-12-26 (2) — Portage natif d'un site Next.js : `naflow analyser --natif` (B-101a)
