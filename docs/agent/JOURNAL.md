@@ -23,8 +23,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   d'entrée écrit à la main.
 - Erreur de ma part dans le test, corrigée : `replace` remplace l'écran du dessus. Un
   nouvel accueil s'empile donc au-dessus de l'ancien, comme dans Next.js.
-- Vérifié : tests de la CLI, 9 tests TSX, `tsc` (paquet et exemple).
-- PR : à venir.
+- Vérifié : tests de la CLI, 9 tests TSX, `tsc` (paquet et exemple) ; en CI, APK de
+  l'exemple construit avec les alias.
+- PR : [#80](https://github.com/Quentindurant/Naflow/pull/80), fusionnée (14 jobs verts).
 - Prochain passage : B-101 (`naflow init` dans un projet Next.js : app native à côté du
   site, routes embarquables reprises), ou B-076c (transitions).
 
