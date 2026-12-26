@@ -10,6 +10,21 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow analyser --natif` : ce qu'il faut réécrire pour porter un site Next.js en
+  natif** (B-101a).
+  - Pour les routes embarquées, fichier par fichier (page, layouts, imports locaux) :
+    - balises HTML ;
+    - hooks de React ;
+    - modules de Next.js sans équivalent (`next/image`, `next/head`…) ;
+    - fonctions de `next/navigation` absentes de `@naflow/ui` (`notFound`, `redirect`) ;
+    - feuilles de style ;
+    - composants `async`.
+
+    Chaque point vient avec sa ligne et son remplacement (`<div>` → `Col ou Row`,
+    `useState` → `signal`…).
+  - Ce qui passe tel quel n'est pas signalé : `next/link`, `useRouter`, `useParams`,
+    `usePathname`, les imports de type. Le rapport JSON gagne une liste `native` par route.
+  - `naflow init` l'indique après le rapport Next.js.
 - **Routes lues dans `app/`, et `next/link` / `next/navigation`** (B-076b2, RFC 0006 R2).
   - Comme Next.js, chaque dossier de `app/` avec un `page.tsx` est un écran, un
     `layout.tsx` enveloppe son dossier, `app/not-found.tsx` gère les adresses inconnues ;

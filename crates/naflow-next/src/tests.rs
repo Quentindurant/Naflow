@@ -687,3 +687,106 @@ fn routes_attendues_embarquees() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn portage_natif_fichier_par_fichier() {
+    let dir = projet(
+        "natif",
+        &[
+            (
+                "app/layout.tsx",
+                "import type { ReactNode } from 'react';\nimport type { Metadata } from 'next';\nimport './globals.css';\nexport default function L({ children }: { children: ReactNode }) {\n  return <html><body>{children}</body></html>;\n}\n",
+            ),
+            (
+                "app/page.tsx",
+                "import Link from 'next/link';\nimport { useRouter, redirect } from 'next/navigation';\nimport Image from 'next/image';\nimport Head from 'next/head';\nimport { Carte } from './carte';\nimport { envoyer } from './actions';\nexport default async function P() {\n  return <div><Carte /><Link href='/a'>a</Link><div /><p>x</p></div>;\n}\n",
+            ),
+            (
+                "app/carte.tsx",
+                "'use client';\nimport { useState, useEffect, type FC } from 'react';\nexport function Carte() {\n  const [n] = useState(0);\n  useEffect(() => {}, []);\n  return <span>{n}</span>;\n}\n",
+            ),
+            ("app/actions.ts", "'use server';\nimport { cookies } from 'next/headers';\nexport async function envoyer() {}\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    let route = report.route("/").unwrap();
+    let vu: Vec<(String, String, u32, u32)> =
+        route.native.iter().map(|r| (r.file.display().to_string(), r.rewrite.to_string(), r.line, r.count)).collect();
+    let attendu: Vec<(String, String, u32, u32)> = [
+        ("app/carte.tsx", "`useState` de React", 2, 1),
+        ("app/carte.tsx", "`useEffect` de React", 2, 1),
+        ("app/carte.tsx", "balise HTML `<span>`", 6, 1),
+        ("app/layout.tsx", "feuille de style `./globals.css`", 3, 1),
+        ("app/layout.tsx", "balise HTML `<html>`", 5, 1),
+        ("app/layout.tsx", "balise HTML `<body>`", 5, 1),
+        ("app/page.tsx", "`redirect` de `next/navigation`", 2, 1),
+        ("app/page.tsx", "module `next/image`", 3, 1),
+        ("app/page.tsx", "module `next/head`", 4, 1),
+        ("app/page.tsx", "composant `async`", 7, 1),
+        ("app/page.tsx", "balise HTML `<div>`", 8, 2),
+        ("app/page.tsx", "balise HTML `<p>`", 8, 1),
+    ]
+    .iter()
+    .map(|(f, m, l, c)| (f.to_string(), m.to_string(), *l, *c))
+    .collect();
+    assert_eq!(
+        vu, attendu,
+        "imports de type ignorés, Link et useRouter acceptés, actions serveur non suivies (cookies absent)"
+    );
+    assert_eq!(route.native[4].rewrite.suggestion(), "rien : le layout racine est un Col");
+
+    let json = report.to_json();
+    let premier = &json["routes"][0]["native"][0];
+    assert_eq!(premier["code"], "react_hook");
+    assert_eq!(premier["detail"], "useState");
+    assert_eq!(premier["suggestion"], "signal");
+    assert_eq!(json["routes"][0]["native"][6]["detail"], "next/navigation#redirect");
+
+    let texte = report.native_text();
+    assert!(texte.contains("Restent sur le site (connectées au serveur) : /"), "{texte}");
+    assert!(texte.starts_with("📱 Portage natif (@naflow/ui) : 0 route(s) embarquée(s) (), 0 fichier(s)"), "{texte}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn portage_natif_du_projet_de_reference() {
+    let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest/apps/web");
+    let texte = analyze(&web).unwrap().native_text();
+    assert!(
+        texte.contains("3 route(s) embarquée(s) (/, /produits, /produits/[id]), 6 fichier(s) à réécrire"),
+        "{texte}"
+    );
+    assert!(
+        texte.contains(
+            "app/produits/prix.tsx\n  ↳ `useEffect` de React — ligne 3 → effect (et onCleanup)\n  ↳ `useState` de React — ligne 3 → signal\n"
+        ),
+        "ordre du source : {texte}"
+    );
+    assert!(texte.contains("  ↳ balise HTML `<a>` ×4 — ligne 15 → Link de next/link\n"), "{texte}");
+    assert!(
+        texte.contains("Restent sur le site (connectées au serveur) : /commandes/[id], /compte, /contact"),
+        "{texte}"
+    );
+    assert!(
+        texte.contains("À réécrire : 19 balise(s) HTML, 3 hook(s) React, 0 module(s) Next.js, 1 fonction(s)"),
+        "{texte}"
+    );
+}
+
+#[test]
+fn chaque_reecriture_a_un_code_documente() {
+    let reecritures = [
+        Rewrite::HtmlTag("div".into()),
+        Rewrite::ReactHook("useState".into()),
+        Rewrite::NextModule("next/image".into()),
+        Rewrite::NextApi("next/navigation".into(), "redirect".into()),
+        Rewrite::Stylesheet("a.css".into()),
+        Rewrite::AsyncComponent,
+    ];
+    let codes: HashSet<&str> = reecritures.iter().map(Rewrite::code).collect();
+    assert_eq!(codes.len(), reecritures.len());
+    let guide = include_str!("../../../docs/guide/next.md");
+    for code in codes {
+        assert!(guide.contains(&format!("`{code}`")), "code « {code} » absent de docs/guide/next.md");
+    }
+}

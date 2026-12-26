@@ -494,6 +494,11 @@ fn analyser_un_projet_next() {
         Command::Analyze { project: Some(PathBuf::from(".")), format: ReportFormat::Markdown, embedded: vec![] }
     );
     assert_eq!(parse(args("analyser --json --markdown")).unwrap_err().code, 2);
+    assert_eq!(
+        parse(args("analyser --natif apps/web")).unwrap().command,
+        Command::Analyze { project: Some(PathBuf::from("apps/web")), format: ReportFormat::Native, embedded: vec![] }
+    );
+    assert_eq!(parse(args("analyser --natif --json")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser --jsn")).unwrap_err().code, 2);
     assert_eq!(parse(args("analyser a b")).unwrap_err().code, 2);
     assert_eq!(
@@ -547,6 +552,12 @@ fn analyser_un_projet_next() {
         "{out}"
     );
 
+    // Portage natif (B-101) : ce qu'il faut réécrire, fichier par fichier.
+    let (code, out, err) = naflow("analyser apps/web --natif", &FakeHost::new(), &exemple);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.starts_with("📱 Portage natif (@naflow/ui) : 3 route(s) embarquée(s)"), "{out}");
+    assert!(out.contains("app/produits/ajouter.tsx\n  ↳ `useState` de React — ligne 3 → signal\n"), "{out}");
+
     // Routes attendues embarquées : succès si elles le sont, sinon échec après le rapport.
     let (code, _, err) =
         naflow("analyser apps/web --embarquee / --embarquee /produits/[id]", &FakeHost::new(), &exemple);
@@ -599,6 +610,7 @@ fn naflow_init_ajoute_l_app_mobile_a_un_depot_next() {
     assert!(out.contains(".github/workflows/naflow-android.yml : un APK à chaque push"), "{out}");
     assert!(out.contains("Projet Next.js trouvé (apps/web)"), "{out}");
     assert!(out.contains("🌐 /compte") && out.contains("3 embarquée(s), 3 connectée(s)"), "{out}");
+    assert!(out.contains("naflow analyser apps/web --natif"), "piste vers le portage natif : {out}");
 
     // L'app : nom pris sur le site, synchronisée, sans workflow inutile dans mobile/.
     let projet = crate::project::load(&dir.join("mobile")).unwrap();
