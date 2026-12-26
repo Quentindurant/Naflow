@@ -465,6 +465,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   d'appareil.
 
 ### Sécurité
+- **`naflow init --natif` : un nom venu du dépôt ne sort plus d'un commentaire** (B-102,
+  signalé par la session parente). Les noms de dossiers et de fichiers, les imports et les
+  adresses sont recopiés dans des commentaires `//` du code généré. Un saut de ligne (permis
+  dans un nom de fichier sous Linux), `\r` ou U+2028/U+2029 en sortait et pouvait injecter du
+  code dans l'écran généré. Ces caractères sont maintenant écrits `\u{…}`. Les chaînes
+  JavaScript étaient déjà échappées.
 - **`naflow analyser` et `naflow init` ne lisent rien hors du dépôt analysé** (B-066).
   Un `tsconfig.json` malveillant (alias `paths`, `extends`), un import en `../` ou un lien
   symbolique ne peuvent plus faire lire de fichier hors de la racine (celle du monorepo,

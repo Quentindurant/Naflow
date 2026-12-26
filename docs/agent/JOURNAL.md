@@ -12,6 +12,21 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-26 (4) — Noms du dépôt dans les commentaires générés (B-102, sécurité)
+- Élément : B-102, signalé par la session parente après #82 et vérifié avant d'être noté
+  au backlog.
+- Fait : `comment_safe` dans `init.rs` écrit `\u{…}` à la place des caractères de contrôle
+  et de U+2028/U+2029. Il s'applique à chaque texte venu du dépôt avant son
+  interpolation dans un commentaire `//` : adresse, fichier source, fichier et texte de
+  chaque réécriture, dossier Next.js, routes restées sur le site. Les chaînes JS passaient
+  déjà par `serde_json`. `README.md` et `naflow.toml` ne reprennent que des noms
+  normalisés (`name_from_url`, `toml_quoted`).
+- Vérifié : test Unix avec un dossier et un import piégés. Je l'ai vu échouer sans le
+  correctif : le code injecté se retrouvait en début de ligne.
+- Découvert : B-104 (séquences ANSI d'un nom de fichier dans la sortie du terminal).
+- PR : à venir.
+- Prochain passage : B-103 (identifiant provisoire réservé), puis B-101c ou B-104.
+
 ## 2026-12-26 (3) — `naflow init --natif` : l'app native d'un site Next.js (B-101b)
 - Élément : B-101b.
 - Fait : `init::native_screens`, une fonction pure, produit un écran-ébauche par route
