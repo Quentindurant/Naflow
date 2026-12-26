@@ -24,7 +24,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : test Unix avec un dossier et un import piégés. Je l'ai vu échouer sans le
   correctif : le code injecté se retrouvait en début de ligne.
 - Découvert : B-104 (séquences ANSI d'un nom de fichier dans la sortie du terminal).
-- PR : à venir.
+- PR : [#83](https://github.com/Quentindurant/Naflow/pull/83), fusionnée (14 jobs verts).
 - Prochain passage : B-103 (identifiant provisoire réservé), puis B-101c ou B-104.
 
 ## 2026-12-26 (3) — `naflow init --natif` : l'app native d'un site Next.js (B-101b)
