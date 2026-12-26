@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   dans `@naflow/ui` ; il est signalé avec une suggestion.
 - Vérifié : 3 tests de `naflow-next`, tests de la CLI. Sortie relue sur le projet de
   référence, total des balises compté à la main (19).
-- PR : à venir.
+- PR : [#81](https://github.com/Quentindurant/Naflow/pull/81), fusionnée (14 jobs verts).
 - Prochain passage : B-101b (`naflow init --natif`).
 
 ## 2026-12-26 — Routes lues dans `app/`, `next/link` et `next/navigation` (B-076b2)
