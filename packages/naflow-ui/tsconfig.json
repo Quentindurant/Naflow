@@ -11,5 +11,5 @@
     "lib": ["ES2020"],
     "paths": { "@naflow/ui": ["./index.ts"], "@naflow/ui/*": ["./*"] }
   },
-  "files": ["index.ts", "jsx-runtime.ts"]
+  "files": ["index.ts", "jsx-runtime.ts", "next-link.ts", "next-navigation.ts"]
 }

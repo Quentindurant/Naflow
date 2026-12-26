@@ -1,4 +1,5 @@
 import { Col } from "@naflow/ui";
+import Link from "next/link";
 import Compteur from "../components/Compteur";
 import Taches from "../components/Taches";
 
@@ -10,6 +11,9 @@ export default function Accueil() {
     <Col gap={24}>
       <Compteur />
       <Taches />
+      <Link href="/a-propos" color="#5B3CC4">
+        À propos de cette app
+      </Link>
     </Col>
   );
 }

@@ -9,7 +9,12 @@
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ES2020"],
-    "paths": { "@naflow/ui": ["../../packages/naflow-ui/index.ts"], "@naflow/ui/*": ["../../packages/naflow-ui/*"] }
+    "paths": {
+      "@naflow/ui": ["../../packages/naflow-ui/index.ts"],
+      "@naflow/ui/*": ["../../packages/naflow-ui/*"],
+      "next/link": ["../../packages/naflow-ui/next-link.ts"],
+      "next/navigation": ["../../packages/naflow-ui/next-navigation.ts"]
+    }
   },
   "include": ["app", "components"]
 }

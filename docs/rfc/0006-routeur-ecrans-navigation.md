@@ -1,6 +1,6 @@
 # RFC 0006 — Routeur : plusieurs écrans, navigation et routes par fichiers
 
-- **Statut** : Acceptée, R1 réalisée (B-076a1 : motifs, pile, retour, `not-found` ; B-076a2 : layouts, démo) ; R2 en cours (B-076b1 : `<Router>`, `Link`, `useRouter`, `useParams` en TypeScript)
+- **Statut** : Acceptée, R1 réalisée (B-076a1 : motifs, pile, retour, `not-found` ; B-076a2 : layouts, démo) ; R2 réalisée (B-076b1 : `<Router>`, `Link`, `useRouter`, `useParams` en TypeScript ; B-076b2 : routes lues dans `app/`, alias `next/link` et `next/navigation`)
 - **Date** : 2026-12-25
 - **Version cible** : 0.4 → 0.6
 - **Backlog** : B-076 (remplace B-022), débloque B-101

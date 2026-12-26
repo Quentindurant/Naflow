@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-26 — Routes lues dans `app/`, `next/link` et `next/navigation` (B-076b2)
+- Élément : B-076b2. Termine la phase R2 de la RFC 0006 et débloque B-101.
+- Fait : `typescript::routes` parcourt `app/**` comme l'App Router (dossiers `_privés` et
+  `@parallèles` ignorés, groupes gardés dans le motif). `entry` génère le `<Router>`.
+  `@naflow/ui` gagne `next-link.ts` et `next-navigation.ts`, vers lesquels pointent les
+  alias esbuild et les `paths` du `tsconfig`. L'exemple TypeScript a un deuxième écran.
+- Le test de bout en bout de l'exemple passe maintenant par la vraie CLI (`prepare` et
+  commande esbuild, dépendance de développement de `naflow-js`), au lieu d'un point
+  d'entrée écrit à la main.
+- Erreur de ma part dans le test, corrigée : `replace` remplace l'écran du dessus. Un
+  nouvel accueil s'empile donc au-dessus de l'ancien, comme dans Next.js.
+- Vérifié : tests de la CLI, 9 tests TSX, `tsc` (paquet et exemple).
+- PR : à venir.
+- Prochain passage : B-101 (`naflow init` dans un projet Next.js : app native à côté du
+  site, routes embarquables reprises), ou B-076c (transitions).
+
 ## 2026-12-25 (4) — Routeur en TypeScript (B-076b1)
 - Élément : B-076b, découpé. B-076b1 couvre `<Router>` et la navigation depuis
   TypeScript ; B-076b2 couvrira les routes lues dans `app/` et les alias `next/*`.
