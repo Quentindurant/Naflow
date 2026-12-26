@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-26 (2) — Portage natif d'un site Next.js : `naflow analyser --natif` (B-101a)
+- Élément : B-101, découpé. Un composant Next.js est du React rendu en HTML ; une app
+  Naflow utilise des signaux et `@naflow/ui`. La première étape est de dire, fichier par
+  fichier, ce qu'il faut réécrire. B-101b (`naflow init --natif`, génération de l'app) et
+  B-101c (conversions automatiques simples) suivent.
+- Fait : module `native` de `naflow-next`. `Rewrite` couvre balise HTML, hook React, module
+  et fonction de `next/*`, feuille de style et composant `async`, chacun avec sa
+  suggestion. Le collecteur existant le lit pendant le même parcours ; les imports locaux
+  sont suivis comme pour le verdict. Rendu texte par fichier, champ JSON `native`,
+  option `--natif`, piste affichée par `naflow init`.
+- Remarque : `notFound` de `next/navigation` (utilisé par `examples/next-nest`) n'existe pas
+  dans `@naflow/ui` ; il est signalé avec une suggestion.
+- Vérifié : 3 tests de `naflow-next`, tests de la CLI. Sortie relue sur le projet de
+  référence, total des balises compté à la main (19).
+- PR : à venir.
+- Prochain passage : B-101b (`naflow init --natif`).
+
 ## 2026-12-26 — Routes lues dans `app/`, `next/link` et `next/navigation` (B-076b2)
 - Élément : B-076b2. Termine la phase R2 de la RFC 0006 et débloque B-101.
 - Fait : `typescript::routes` parcourt `app/**` comme l'App Router (dossiers `_privés` et

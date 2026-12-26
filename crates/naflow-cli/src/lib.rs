@@ -99,6 +99,7 @@ COMMANDES
                          lesquelles restent connectées au serveur, et pourquoi
       --json                 rapport en JSON (format stable, pour les outils et la CI)
       --markdown             rapport en Markdown (résumé d'un job GitHub Actions)
+      --natif                ce qu'il faut réécrire pour porter les pages en natif (@naflow/ui)
       --embarquee <route>    échoue si cette route n'est pas embarquée (répétable, pour la CI)
   sync                   Écrit dans Cargo.toml ce que naflow.toml décide
       --verifier             échoue si Cargo.toml n'est pas à jour (pour la CI)
@@ -124,6 +125,8 @@ pub enum ReportFormat {
     Text,
     Json,
     Markdown,
+    /// `--natif` : ce qu'il faut réécrire pour porter les routes embarquées en natif (B-101).
+    Native,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -393,11 +396,13 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             let mut project = None;
             let mut json = false;
             let mut markdown = false;
+            let mut native = false;
             let mut embedded = Vec::new();
             while let Some(arg) = it.next() {
                 match arg.as_str() {
                     "--json" => json = true,
                     "--markdown" => markdown = true,
+                    "--natif" | "--native" => native = true,
                     "--embarquee" | "--embedded" => match it.next() {
                         Some(route) if route.starts_with('/') => embedded.push(route),
                         Some(route) => {
@@ -414,13 +419,15 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
                     a => return Err(CliError::usage(format!("un seul projet à la fois (argument en trop : {a})"))),
                 }
             }
-            if json && markdown {
-                return Err(CliError::usage("--json ou --markdown, pas les deux"));
+            if [json, markdown, native].iter().filter(|f| **f).count() > 1 {
+                return Err(CliError::usage("--json, --markdown ou --natif : un seul à la fois"));
             }
             let format = if json {
                 ReportFormat::Json
             } else if markdown {
                 ReportFormat::Markdown
+            } else if native {
+                ReportFormat::Native
             } else {
                 ReportFormat::Text
             };
@@ -517,6 +524,7 @@ fn write_report(
             return writeln!(out, "{text}").map_err(io);
         }
         ReportFormat::Markdown => return write!(out, "{}", report.to_markdown()).map_err(io),
+        ReportFormat::Native => return write!(out, "{}", report.native_text()).map_err(io),
         ReportFormat::Text => {}
     }
     let routers: Vec<String> = [(&report.app_dir, "App Router"), (&report.pages_dir, "Pages Router")]
@@ -652,7 +660,14 @@ fn cmd_init(
             let shown = if next.as_os_str().is_empty() { ".".into() } else { next.display().to_string() };
             writeln!(out, "\n🔎 Projet Next.js trouvé ({shown}). L'app affiche le site déployé ; voici ce qui pourra y être embarqué plus tard :\n").map_err(io)?;
             match naflow_next::analyze(&dir.join(&next)) {
-                Ok(report) => writeln!(out, "{report}").map_err(io)?,
+                Ok(report) => {
+                    writeln!(out, "{report}").map_err(io)?;
+                    writeln!(
+                        out,
+                        "\nPour en faire des écrans natifs : naflow analyser {shown} --natif (ce qu'il faut réécrire)."
+                    )
+                    .map_err(io)?
+                }
                 Err(e) => writeln!(out, "   analyse impossible : {e}").map_err(io)?,
             }
         }

@@ -30,6 +30,9 @@ use oxc_parser::Parser;
 use oxc_span::{SourceType, Span};
 use resolve::Resolver;
 
+mod native;
+pub use native::{Rewrite, RewriteAt};
+
 mod resolve;
 
 /// Ce que l'app peut faire d'une route.
@@ -94,6 +97,10 @@ pub struct Route {
     pub verdict: Verdict,
     /// Vide pour une route embarquée.
     pub reasons: Vec<Reason>,
+    /// Portage natif (B-101) : ce qu'il faut réécrire dans les fichiers de la page (page,
+    /// layouts et leurs imports locaux) pour qu'elle tourne avec `@naflow/ui`. Vide pour une
+    /// route API.
+    pub native: Vec<RewriteAt>,
 }
 
 /// Le rapport d'un projet.
@@ -217,7 +224,7 @@ fn walk_pages(
         let file = relative(analyzer.project, &path);
         if parts.first().is_some_and(|p| p == "api") {
             let reasons = vec![Reason { cause: Cause::ApiRoute, file: file.clone(), line: 1 }];
-            routes.push(Route { path: path_url, file, verdict: Verdict::Serveur, reasons });
+            routes.push(Route { path: path_url, file, verdict: Verdict::Serveur, reasons, native: Vec::new() });
             continue;
         }
         let route = analyzer.pages_route(&path, app);
@@ -271,6 +278,7 @@ fn walk_app(
             file: relative(analyzer.project, &handler),
             verdict: Verdict::Serveur,
             reasons: vec![Reason { cause: Cause::ApiRoute, file: relative(analyzer.project, &handler), line: 1 }],
+            native: Vec::new(),
         });
     }
     let mut children: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -349,6 +357,10 @@ struct ModuleInfo {
     initial_props: Option<u32>,
     /// Images de `next/image` passées par l'optimiseur (sans `unoptimized`, hors SVG), lignes.
     images: Vec<u32>,
+    /// Portage natif : ce qui ne passe pas tel quel (une entrée par occurrence).
+    native: Vec<(Rewrite, u32)>,
+    /// `export default async function` : ligne.
+    async_default: Option<u32>,
     parse_error: Option<String>,
 }
 
@@ -477,7 +489,8 @@ impl Analyzer<'_> {
         reasons.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
         reasons.dedup();
         let verdict = if reasons.is_empty() { Verdict::Embarquee } else { Verdict::Connectee };
-        Route { path: url(segments), file: rel(page), verdict, reasons }
+        let native = self.native_rewrites(&roots);
+        Route { path: url(segments), file: rel(page), verdict, reasons, native }
     }
 }
 
@@ -517,11 +530,50 @@ impl Analyzer<'_> {
         }
         reasons.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
         let verdict = if reasons.is_empty() { Verdict::Embarquee } else { Verdict::Connectee };
-        Route { path: String::new(), file: rel(page), verdict, reasons }
+        let native = self.native_rewrites(&roots);
+        Route { path: String::new(), file: rel(page), verdict, reasons, native }
     }
 }
 
 impl Analyzer<'_> {
+    /// Portage natif : ce qu'il faut réécrire dans `roots` (page, layouts) et leurs imports
+    /// locaux, un par fichier et par sorte (première ligne, nombre). Les modules d'actions
+    /// serveur ne sont pas suivis (ils restent sur le serveur) ; `async` ne compte que pour
+    /// les composants de `roots`.
+    fn native_rewrites(&mut self, roots: &[PathBuf]) -> Vec<RewriteAt> {
+        let project = self.project;
+        // (première ligne, nombre, ordre d'apparition) : à ligne égale, l'ordre du source.
+        let mut found: BTreeMap<(PathBuf, Rewrite), (u32, u32, usize)> = BTreeMap::new();
+        let mut seen = HashSet::new();
+        let mut queue = roots.to_vec();
+        while let Some(file) = queue.pop() {
+            if !seen.insert(file.clone()) {
+                continue;
+            }
+            let info = self.module(&file);
+            let rel = relative(project, &file);
+            let async_root = roots.contains(&file).then_some(info.async_default).flatten();
+            for (rewrite, line) in info.native.iter().cloned().chain(async_root.map(|l| (Rewrite::AsyncComponent, l))) {
+                let order = found.len();
+                let entry = found.entry((rel.clone(), rewrite)).or_insert((line, 0, order));
+                entry.0 = entry.0.min(line);
+                entry.1 += 1;
+            }
+            let imports = info.local_imports.clone();
+            for (target, _) in imports {
+                if !self.module(&target).use_server {
+                    queue.push(target);
+                }
+            }
+        }
+        let mut list: Vec<(usize, RewriteAt)> = found
+            .into_iter()
+            .map(|((file, rewrite), (line, count, order))| (order, RewriteAt { rewrite, file, line, count }))
+            .collect();
+        list.sort_by(|(oa, a), (ob, b)| (&a.file, a.line, oa).cmp(&(&b.file, b.line, ob)));
+        list.into_iter().map(|(_, r)| r).collect()
+    }
+
     /// Images passées par l'optimiseur dans `roots` et leurs imports locaux (fichier, ligne).
     fn optimized_images(&mut self, roots: &[PathBuf]) -> Vec<(PathBuf, u32)> {
         let mut found = Vec::new();
@@ -695,6 +747,17 @@ impl Collector<'_> {
             }
         }
         for statement in &program.body {
+            if let Statement::ExportDefaultDeclaration(export) = statement {
+                let is_async = match &export.declaration {
+                    oxc_ast::ast::ExportDefaultDeclarationKind::FunctionDeclaration(f) => f.r#async,
+                    oxc_ast::ast::ExportDefaultDeclarationKind::ArrowFunctionExpression(f) => f.r#async,
+                    oxc_ast::ast::ExportDefaultDeclarationKind::FunctionExpression(f) => f.r#async,
+                    _ => false,
+                };
+                if is_async {
+                    self.info.async_default = Some(self.line(export.span));
+                }
+            }
             let declaration = match statement {
                 Statement::ExportDeclaration(export) => &export.declaration,
                 // `export { getServerSideProps }`, `export { x } from "./y"` : noms seulement.
@@ -758,6 +821,7 @@ impl<'a> Visit<'a> for Collector<'_> {
         // Tous les imports : le résolveur ne garde que ceux du projet (relatifs, alias de
         // tsconfig.json, paquets du monorepo).
         self.imports.push((source.to_string(), line));
+        native::read_import(&mut self.info, it, source, line);
         let image_module = IMAGE_MODULES.contains(&source);
         for specifier in it.specifiers.iter().flatten() {
             if image_module {
@@ -795,6 +859,11 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_jsx_opening_element(&mut self, it: &JSXOpeningElement<'a>) {
+        // `<div>` (minuscule) : une balise HTML ; `<Produit>` : un composant.
+        if let JSXElementName::Identifier(tag) = &it.name {
+            let line = self.line(it.span);
+            self.info.native.push((Rewrite::HtmlTag(tag.name.as_str().to_string()), line));
+        }
         if let JSXElementName::IdentifierReference(name) = &it.name {
             if self.image_components.contains(name.name.as_str()) && !image_element_bypass(it) {
                 let line = self.line(it.span);
@@ -1011,7 +1080,7 @@ impl Verdict {
 pub const JSON_VERSION: u32 = 1;
 
 /// Chemin relatif écrit avec des `/`, sur tous les systèmes.
-fn slash_path(path: &Path) -> String {
+pub(crate) fn slash_path(path: &Path) -> String {
     path.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
@@ -1110,11 +1179,27 @@ impl Report {
                         })
                     })
                     .collect();
+                let native: Vec<_> = route
+                    .native
+                    .iter()
+                    .map(|r| {
+                        json!({
+                            "code": r.rewrite.code(),
+                            "detail": r.rewrite.detail(),
+                            "message": r.rewrite.to_string(),
+                            "suggestion": r.suggestion(),
+                            "file": slash_path(&r.file),
+                            "line": r.line,
+                            "count": r.count,
+                        })
+                    })
+                    .collect();
                 json!({
                     "path": route.path,
                     "file": slash_path(&route.file),
                     "verdict": route.verdict.code(),
                     "reasons": reasons,
+                    "native": native,
                 })
             })
             .collect();

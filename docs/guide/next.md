@@ -184,6 +184,51 @@ La sortie ne contient que le rapport, pour un script ou la CI :
 | `unreadable` | l'erreur | Fichier illisible, classée connectée par prudence |
 | `outside_project` | l'import | Import hors du projet, non lu |
 
+## Porter les pages en natif (`--natif`)
+
+Une page embarquée peut aussi devenir un écran **natif** de l'app, rendu par le noyau
+Rust avec [`@naflow/ui`](typescript.md), sans WebView. Les routes de `app/`, `next/link` et
+`useRouter`, `useParams`, `usePathname` de `next/navigation` passent tels quels. Le reste
+d'un composant React se réécrit. `--natif` dit quoi, où et par quoi, fichier par fichier,
+pour les routes embarquées :
+
+```console
+$ naflow analyser apps/web --natif
+📱 Portage natif (@naflow/ui) : 3 route(s) embarquée(s) (/, /produits, /produits/[id]), 6 fichier(s) à réécrire
+
+app/layout.tsx
+  ↳ balise HTML `<html>` — ligne 12 → rien : le layout racine est un Col
+  ↳ balise HTML `<a>` ×4 — ligne 15 → Link de next/link
+…
+app/produits/prix.tsx
+  ↳ `useEffect` de React — ligne 3 → effect (et onCleanup)
+  ↳ `useState` de React — ligne 3 → signal
+  ↳ balise HTML `<span>` — ligne 15 → Text
+
+Restent sur le site (connectées au serveur) : /commandes/[id], /compte, /contact
+Routes API (sur le serveur) : /api/sante
+```
+
+Les fichiers suivis sont la page, ses layouts et leurs imports locaux, sauf les modules
+d'actions serveur. Un fichier partagé (le layout) n'apparaît qu'une fois. Les imports de
+type (`import type { Metadata }`) sont effacés à la compilation et ne comptent pas.
+
+Dans le rapport JSON, chaque route a une liste `native` : `code`, `detail`, `message`,
+`suggestion`, `file`, `line`, `count` (occurrences dans le fichier).
+
+| `code` | `detail` | Ce qui ne passe pas |
+|---|---|---|
+| `html_tag` | la balise (`div`) | Balise HTML : pas de DOM en natif (`Col`, `Row`, `Text`…) |
+| `react_hook` | le hook (`useState`) | Hook de React : `@naflow/ui` utilise des signaux |
+| `next_module` | le module (`next/image`) | Module de Next.js sans équivalent natif |
+| `next_api` | `module#fonction` (`next/navigation#redirect`) | Fonction de `next/navigation` ou `next/link` absente de `@naflow/ui` |
+| `stylesheet` | le fichier (`./page.module.css`) | Feuille de style : styles de `@naflow/ui` |
+| `async_component` | — | Page ou layout `async` : en natif, `params` est un objet |
+
+Limites : un hook appelé par `React.useState` (sans import nommé) et un composant `async`
+exporté en deux temps (`async function P…` puis `export default P`) ne sont pas repérés.
+La génération de l'app native elle-même viendra avec `naflow init` (B-101b).
+
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
   entièrement : si un seul de ses composants lit un cookie, toute page qui importe le paquet
@@ -191,4 +236,4 @@ La sortie ne contient que le rapport, pour un script ou la CI :
 - Le middleware (`middleware.ts`, `proxy.ts`) est signalé : il ne s'applique pas aux pages
   embarquées.
 - L'analyse ne change rien au projet. Le passage en mode embarqué ou hybride (`@naflow/next`)
-  viendra ensuite (B-013c, B-101).
+  viendra ensuite (B-101).
