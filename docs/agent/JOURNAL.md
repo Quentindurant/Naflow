@@ -20,7 +20,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   `init --natif`. `comment_safe` (B-102) réutilise la même règle. Le JSON ne change pas.
 - Vérifié : 1 test Unix (ESC, U+202E, `\n` dans un nom de dossier), vu échouer sans le
   correctif ; tests, fmt, clippy, MSRV 1.97.
-- PR : [#85](https://github.com/Quentindurant/Naflow/pull/85).
+- PR : [#85](https://github.com/Quentindurant/Naflow/pull/85), fusionnée (14 jobs verts).
 - Prochain passage : B-101c (conversions automatiques simples) ou B-076c (transitions).
 
 ## 2026-12-27 — Identifiant provisoire toujours valide (B-103)
