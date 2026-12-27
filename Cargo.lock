@@ -1351,6 +1351,7 @@ dependencies = [
  "naflow",
  "naflow-cli",
  "naflow-modules",
+ "naflow-next",
  "rquickjs",
  "serde_json",
 ]

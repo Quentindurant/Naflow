@@ -242,8 +242,8 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 ✅ .github/workflows/naflow-android.yml : un APK à chaque push (onglet Actions)
 ```
 
-- Une page **simple** est **convertie** : faite de balises HTML et de texte, sans hook de
-  React, sans `async` et sans import d'un autre fichier (`next/link` et `useRouter`,
+- Une page **simple** est **convertie** : faite de balises HTML, de texte et d'état
+  `useState`, sans autre hook de React, sans `async` et sans import d'un autre fichier (`next/link` et `useRouter`,
   `useParams`, `usePathname` de `next/navigation` passent). Ses balises deviennent les
   composants de `@naflow/ui` :
 
@@ -258,9 +258,23 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 
   Les attributs sans équivalent (`className`, `style`, `id`…) sont retirés et listés en
   tête de l'écran : les styles se refont avec `bg`, `padding`, `color`… de `@naflow/ui`.
+
+  L'état de React devient un **signal** : un composant Naflow ne s'exécute qu'une fois, et
+  ce qui lit le signal se met à jour seul.
+
+  | Site (React) | Écran natif |
+  |---|---|
+  | `const [n, setN] = useState(0)` | `const n = signal(0)` |
+  | `{n}` dans le JSX | `{n}` (le signal lui-même) |
+  | `{n > 2 ? "Beaucoup" : "Peu"}` | `{() => n.get() > 2 ? "Beaucoup" : "Peu"}` |
+  | `setN(5)`, `setN((v) => v + 1)` | `n.set(5)`, `n.update((v) => v + 1)` |
+  | `n` dans un gestionnaire (`onClick`) | `n.get()` |
+
+  Une lecture hors du JSX et hors d'une fonction (`const double = n * 2`) n'est pas
+  convertie : elle se réécrit avec `memo`.
 - Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
   Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
-  (conversion à venir)`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec
+  (conversion à venir)`, ici pour `useEffect`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec
   le remplacement. Les réécritures du layout du site vont dans `mobile/app/layout.tsx`, une
   seule fois.
 - Le layout généré relie les écrans sans paramètre par des `Link` (`next/link`).
@@ -270,8 +284,8 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 - L'adresse du site est facultative (`naflow init --natif https://monsite.fr`) : elle ne
   donne que le nom de l'app. Sans elle, c'est le nom du dossier du dépôt.
 
-La conversion de `useState` en `signal` et la reprise des composants importés viendront
-ensuite (B-101c2).
+La reprise des composants importés et la conversion de `useEffect` viendront ensuite
+(B-101c3, B-101c4).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
