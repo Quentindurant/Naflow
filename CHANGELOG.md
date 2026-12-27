@@ -10,6 +10,17 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` convertit les pages simples** (B-101c1). Une page faite de
+  balises HTML et de texte, sans hook de React, sans `async` et sans import d'un autre
+  fichier, devient un vrai écran `@naflow/ui` au lieu d'une ébauche.
+  - Correspondances : `<main>`/`<div>`/`<ul>`… → `Col`, `<h1>`–`<h3>` → `Text` en gras
+    (28, 24, 20), `<p>` → `Text`, `<a href>` → `Link`, `<button>` → `Button`, `<hr>` →
+    `Divider`.
+  - Les attributs sans équivalent (`className`, `style`…) sont retirés et listés en tête de
+    l'écran.
+  - Une page plus complexe garde son ébauche, qui dit maintenant pourquoi
+    (`hook useState (conversion à venir)`).
+  - Fonction `naflow_next::convert_page`.
 - **`naflow init --natif` : l'app native d'un site Next.js** (B-101b).
   - Dans le dépôt du site, crée l'app TypeScript Naflow dans `mobile/` avec un écran par
     route embarquée, au même chemin que sur le site (`app/produits/[id]/page.tsx`).

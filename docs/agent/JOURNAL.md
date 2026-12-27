@@ -12,6 +12,20 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-27 (3) — Conversion des pages simples par `init --natif` (B-101c1)
+- Élément : B-101c (priorité n° 1 : web → mobile), découpé en c1 (balises), c2 (`useState`
+  → `signal`) et c3 (composants importés).
+- Fait : `naflow_next::convert_page` transforme le code d'une page (éditions aux positions
+  de l'AST d'oxc). Balises HTML → `Col`, `Text`, `Link`, `Button`, `Divider`. Attributs de
+  style retirés et listés, mise en forme en ligne retirée dans les textes. Une page avec
+  hook, `async`, import local ou balise sans équivalent garde son ébauche, qui dit
+  pourquoi. Nouvelle dépendance directe `oxc_syntax` (déjà dans l'arbre, `cargo deny` OK).
+- Vérifié : sorties exactes et 12 refus en test unitaire ; `init --natif` sur le projet de
+  référence ; de bout en bout (Node), l'accueil converti est compilé par esbuild puis
+  affiché par le noyau. Tests, fmt, clippy, MSRV 1.97.
+- PR : [#86](https://github.com/Quentindurant/Naflow/pull/86).
+- Prochain passage : B-101c2 (`useState` → `signal`) ou B-076c (transitions).
+
 ## 2026-12-27 (2) — Noms du dépôt dans la sortie du terminal (B-104, sécurité)
 - Élément : B-104, découvert pendant B-102.
 - Fait : `naflow_next::display_safe` écrit `\u{…}` à la place des caractères de contrôle,
