@@ -12,6 +12,17 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-27 — Identifiant provisoire toujours valide (B-103)
+- Élément : B-103, signalé par la session parente. Je l'avais reproduit avant de le noter
+  au backlog : un dossier `class` faisait échouer `init --natif`.
+- Fait : `naflow_config::is_java_keyword` expose la liste existante. `default_id` met le
+  dernier segment en minuscules, préfixe `app` à un segment vide ou qui commence par un
+  chiffre, et suffixe `app` à un mot réservé.
+- Vérifié : chaque identifiant obtenu est validé par `naflow.toml` ; `init --natif` dans un
+  dossier `class`, puis `naflow check`.
+- PR : à venir.
+- Prochain passage : B-104 (séquences ANSI dans la sortie), ou B-101c.
+
 ## 2026-12-26 (4) — Noms du dépôt dans les commentaires générés (B-102, sécurité)
 - Élément : B-102, signalé par la session parente après #82 et vérifié avant d'être noté
   au backlog.

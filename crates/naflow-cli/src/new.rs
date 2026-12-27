@@ -108,9 +108,17 @@ pub fn display_name_from(name: &str) -> String {
 }
 
 /// `mon-app` → `com.example.monapp` (à remplacer avant publication : Google Play refuse
-/// `com.example`).
+/// `com.example`). Le dernier segment est toujours valide pour Android : un mot réservé de
+/// Java (`class` → `classapp`), un nom vide ou qui commence par un chiffre (`1site` →
+/// `app1site`) est complété par `app` (B-103).
 pub fn default_id(name: &str) -> String {
-    let last: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let mut last: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+    if !last.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        last.insert_str(0, "app");
+    }
+    if naflow_config::is_java_keyword(&last) {
+        last.push_str("app");
+    }
     format!("com.example.{last}")
 }
 
@@ -871,6 +879,19 @@ mod tests {
         assert_eq!(display_name_from("mon-app_2"), "Mon App 2");
         assert_eq!(display_name_from("caisse"), "Caisse");
         assert_eq!(default_id("mon-app_2"), "com.example.monapp2");
+        // B-103 : toujours un identifiant accepté par Android (et par naflow.toml).
+        for (nom, id) in [
+            ("class", "com.example.classapp"),
+            ("new", "com.example.newapp"),
+            ("int", "com.example.intapp"),
+            ("1site", "com.example.app1site"),
+            ("---", "com.example.app"),
+            ("Mon-App", "com.example.monapp"),
+        ] {
+            assert_eq!(default_id(nom), id, "{nom}");
+            let toml = format!("[app]\nnom = \"A\"\nidentifiant = \"{id}\"\nversion = \"1.0.0\"\n");
+            assert!(naflow_config::AppConfig::from_toml(&toml).is_ok(), "{id} refusé");
+        }
     }
 
     #[test]
