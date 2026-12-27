@@ -540,12 +540,13 @@ fn app_native_generee_depuis_un_site_next() {
 
     let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
     assert!(h.has_text("Boulangerie"), "le layout généré");
-    assert!(h.has_text("À compléter depuis apps/web/app/page.tsx"), "l'écran « / »");
+    assert!(h.has_text("Boulangerie de la Gare"), "l'écran « / », converti (B-101c1)");
+    assert!(h.has_text("Pain au levain, viennoiseries du matin, commande en ligne."));
     h.tap_text("produits");
     h.frame();
     assert!(h.has_text("À compléter depuis apps/web/app/produits/page.tsx"), "le lien du layout ouvre /produits");
     assert!(h.back());
     h.frame();
-    assert!(h.has_text("À compléter depuis apps/web/app/page.tsx"));
+    assert!(h.has_text("Boulangerie de la Gare"));
     std::fs::remove_dir_all(&depot).unwrap();
 }

@@ -731,7 +731,10 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
     let _ = std::fs::remove_dir_all(project.join("components"));
     let _ = std::fs::remove_dir_all(project.join("app"));
     let display = options.display_name.clone().unwrap_or_else(|| new::display_name_from(&options.name));
-    let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display);
+    let site = dir.join(&next);
+    let read = |file: &Path| std::fs::read_to_string(site.join(file)).ok();
+    let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display, &read);
+    let converted = screens.iter().filter(|(_, code)| code.starts_with(init::CONVERTED)).count();
     for (path, content) in &screens {
         let path = project.join(path);
         std::fs::create_dir_all(path.parent().expect("dossier de l'écran"))
@@ -753,9 +756,16 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
         routes.join(", ")
     )
     .map_err(io)?;
+    if converted > 0 {
+        writeln!(
+            out,
+            "   {converted} écran(s) converti(s) automatiquement (balises HTML → @naflow/ui) : vérifie le rendu."
+        )
+        .map_err(io)?;
+    }
     writeln!(
         out,
-        "   Chaque écran de {}/app/ liste, en commentaire, ce qu'il faut réécrire depuis le site.",
+        "   Les autres écrans de {}/app/ listent, en commentaire, ce qu'il faut réécrire depuis le site.",
         init::MOBILE_DIR
     )
     .map_err(io)?;

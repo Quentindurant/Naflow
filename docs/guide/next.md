@@ -236,14 +236,32 @@ par route embarquée du site, au même chemin (`mobile/app/produits/[id]/page.ts
 ```console
 $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 ✅ App mobile native (TypeScript) créée dans mobile/ : 3 écran(s) repris du site (/, /produits, /produits/[id])
-   Chaque écran de mobile/app/ liste, en commentaire, ce qu'il faut réécrire depuis le site.
+   1 écran(s) converti(s) automatiquement (balises HTML → @naflow/ui) : vérifie le rendu.
+   Les autres écrans de mobile/app/ listent, en commentaire, ce qu'il faut réécrire depuis le site.
    Restent sur le site : /api/sante, /commandes/[id], /compte, /contact
 ✅ .github/workflows/naflow-android.yml : un APK à chaque push (onglet Actions)
 ```
 
-- Chaque écran est une **ébauche** qui se compile et s'affiche tout de suite. Elle nomme le
-  fichier d'origine et liste en commentaire ce qu'il faut y réécrire, avec le
-  remplacement. Les réécritures du layout du site vont dans `mobile/app/layout.tsx`, une
+- Une page **simple** est **convertie** : faite de balises HTML et de texte, sans hook de
+  React, sans `async` et sans import d'un autre fichier (`next/link` et `useRouter`,
+  `useParams`, `usePathname` de `next/navigation` passent). Ses balises deviennent les
+  composants de `@naflow/ui` :
+
+  | Site | Écran natif |
+  |---|---|
+  | `<main>`, `<div>`, `<section>`, `<ul>`, `<li>`, `<nav>`… | `<Col>` |
+  | `<h1>`, `<h2>`, `<h3>` | `<Text size={28} bold>`, `size={24}`, `size={20}` |
+  | `<p>`, `<span>`, `<label>`, `<h4>`… | `<Text>` |
+  | `<a href>` | `<Link href>` |
+  | `<button>`, `<hr>` | `<Button>`, `<Divider>` |
+  | `<strong>`, `<em>`, `<br>` dans un texte | retirés (un texte natif a un seul style), `{"\n"}` |
+
+  Les attributs sans équivalent (`className`, `style`, `id`…) sont retirés et listés en
+  tête de l'écran : les styles se refont avec `bg`, `padding`, `color`… de `@naflow/ui`.
+- Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
+  Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
+  (conversion à venir)`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec
+  le remplacement. Les réécritures du layout du site vont dans `mobile/app/layout.tsx`, une
   seule fois.
 - Le layout généré relie les écrans sans paramètre par des `Link` (`next/link`).
 - Les routes connectées et les routes API restent sur le site.
@@ -252,8 +270,8 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 - L'adresse du site est facultative (`naflow init --natif https://monsite.fr`) : elle ne
   donne que le nom de l'app. Sans elle, c'est le nom du dossier du dépôt.
 
-La conversion automatique des cas simples (balises de texte, `useState` → `signal`)
-viendra ensuite (B-101c).
+La conversion de `useState` en `signal` et la reprise des composants importés viendront
+ensuite (B-101c2).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte

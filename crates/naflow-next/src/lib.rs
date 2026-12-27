@@ -30,6 +30,8 @@ use oxc_parser::Parser;
 use oxc_span::{SourceType, Span};
 use resolve::Resolver;
 
+mod convert;
+pub use convert::{convert_page, Conversion};
 mod native;
 pub use native::{Rewrite, RewriteAt};
 

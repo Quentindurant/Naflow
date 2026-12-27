@@ -827,3 +827,106 @@ fn les_noms_du_depot_ne_pilotent_pas_le_terminal() {
     assert!(report.to_json().to_string().contains("\\u001b[31mrouge"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// B-101c1 : une page de balises HTML et de texte devient un écran `@naflow/ui`.
+#[test]
+fn une_page_simple_est_convertie() {
+    let accueil = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/next-nest/apps/web/app/page.tsx"),
+    )
+    .unwrap();
+    let c = crate::convert_page(&accueil, Path::new("page.tsx")).unwrap();
+    assert_eq!(
+        c.source,
+        "import { Col, Text } from \"@naflow/ui\";\n\
+         // Page statique : embarquable telle quelle dans l'app.\n\
+         export default function Accueil() {\n  return (\n    <Col>\n\
+         \x20     <Text size={28} bold>Boulangerie de la Gare</Text>\n\
+         \x20     <Text>Pain au levain, viennoiseries du matin, commande en ligne.</Text>\n\
+         \x20   </Col>\n  );\n}\n"
+    );
+    assert!(c.dropped.is_empty() && !c.inline_removed);
+
+    let contact = r#""use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+export default function Contact() {
+  const router = useRouter();
+  return (
+    <section className="page" id="contact">
+      <h2 style={{ color: "red" }}>Nous écrire</h2>
+      <p className="intro">
+        Ouvert <strong>tous les jours</strong> sauf le lundi.<br />
+        Tél. <em>01 23 45 67 89</em>
+      </p>
+      <a href="/produits" className="lien">Nos produits</a>
+      <Link href="/" className="retour">Accueil</Link>
+      <button type="button" onClick={() => router.back()}>Retour</button>
+      <hr />
+    </section>
+  );
+}
+"#;
+    let c = crate::convert_page(contact, Path::new("page.tsx")).unwrap();
+    let attendu = r#""use client";
+import { Button, Col, Divider, Text } from "@naflow/ui";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+export default function Contact() {
+  const router = useRouter();
+  return (
+    <Col>
+      <Text size={24} bold>Nous écrire</Text>
+      <Text>
+        Ouvert tous les jours sauf le lundi.{"\n"}
+        Tél. 01 23 45 67 89
+      </Text>
+      <Link href="/produits">Nos produits</Link>
+      <Link href="/">Accueil</Link>
+      <Button onClick={() => router.back()}>Retour</Button>
+      <Divider />
+    </Col>
+  );
+}
+"#;
+    assert_eq!(c.source, attendu, "la directive reste en tête, Link de next/link est réutilisé");
+    let retires: Vec<(&str, u32)> = c.dropped.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    assert_eq!(retires, [("className", 4), ("id", 1), ("style", 1), ("type", 1)]);
+    assert!(c.inline_removed);
+
+    // Sans next/link, `<a>` devient le Link de @naflow/ui ; un fichier .jsx se lit aussi.
+    let c = crate::convert_page(
+        "export default function A() { return <nav><a href=\"/\">Accueil</a></nav>; }",
+        Path::new("page.jsx"),
+    )
+    .unwrap();
+    assert_eq!(
+        c.source,
+        "import { Col, Link } from \"@naflow/ui\";\nexport default function A() { return <Col><Link href=\"/\">Accueil</Link></Col>; }"
+    );
+}
+
+/// B-101c1 : ce qui demande plus que des balises n'est pas converti, et la raison est dite.
+#[test]
+fn une_page_complexe_garde_sa_raison() {
+    let cas = [
+        ("import { useState } from 'react';\nexport default function P() { const [n] = useState(0); return <p>{n}</p>; }", "import de « react » (fichier non repris)"),
+        ("export default function P() { const [n] = useState(0); return <p>{n}</p>; }", "hook useState (conversion à venir)"),
+        ("export default async function P() { return <p>x</p>; }", "fonction async (params est un objet en natif)"),
+        ("import { Prix } from './prix';\nexport default function P() { return <Prix />; }", "import de « ./prix » (fichier non repris)"),
+        ("export default function P() { return <img src=\"/a.png\" />; }", "balise <img> sans équivalent simple"),
+        ("export default function P() { return <p>Voir <a href=\"/\">ici</a></p>; }", "<a> dans un texte"),
+        ("export default function P() { return <p>{true && <strong>x</strong>}</p>; }", "<strong> dans une expression à l'intérieur d'un texte"),
+        ("export default function P() { return <div {...p}>x</div>; }", "attributs étalés ({...props})"),
+        ("export default function P() { return <a>x</a>; }", "<a> sans href"),
+        ("function Text() { return null; }\nexport default function P() { return <p>x</p>; }", "le nom Text est déjà pris dans la page"),
+        ("import { notFound } from 'next/navigation';\nexport default function P() { notFound(); return <p>x</p>; }", "notFound de next/navigation"),
+        ("export default function P() { return <p>x</div>; }", "le fichier ne se lit pas"),
+    ];
+    for (code, raison) in cas {
+        assert_eq!(crate::convert_page(code, Path::new("page.tsx")).unwrap_err(), raison, "{code}");
+    }
+}

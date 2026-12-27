@@ -724,6 +724,22 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
         "{fiche}"
     );
     assert!(!fiche.contains("apps/web/app/layout.tsx"), "les réécritures du layout vont dans le layout");
+    assert!(fiche.contains("// Conversion automatique impossible : notFound de next/navigation."), "{fiche}");
+    // B-101c1 : la page d'accueil, faite de balises et de texte, est convertie.
+    assert!(out.contains("1 écran(s) converti(s) automatiquement"), "{out}");
+    let accueil = std::fs::read_to_string(mobile.join("app/page.tsx")).unwrap();
+    assert!(
+        accueil
+            .starts_with("// Écran natif de « / », converti par `naflow init --natif` depuis apps/web/app/page.tsx.\n"),
+        "{accueil}"
+    );
+    assert!(accueil.contains("import { Col, Text } from \"@naflow/ui\";"), "{accueil}");
+    assert!(accueil.contains("<Text size={28} bold>Boulangerie de la Gare</Text>"), "{accueil}");
+    let liste = std::fs::read_to_string(mobile.join("app/produits/page.tsx")).unwrap();
+    assert!(
+        liste.contains("// Conversion automatique impossible : import de « @/lib/produits » (fichier non repris)."),
+        "{liste}"
+    );
     let cadre = std::fs::read_to_string(mobile.join("app/layout.tsx")).unwrap();
     assert!(cadre.contains("//   - apps/web/app/layout.tsx:15 : balise HTML `<a>` ×4 → Link de next/link"), "{cadre}");
     assert!(cadre.contains("<Link href={\"/produits\"}>{\"produits\"}</Link>"), "{cadre}");

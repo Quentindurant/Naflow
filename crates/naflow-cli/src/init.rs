@@ -139,12 +139,49 @@ fn comment_safe(text: &str) -> String {
     naflow_next::display_safe(text)
 }
 
+/// Début d'un écran converti (B-101c1).
+pub const CONVERTED: &str = "// Écran natif de";
+
+/// L'écran d'une page convertie (B-101c1) : un en-tête qui dit d'où il vient et ce qui a
+/// été retiré, puis le code converti.
+fn converted_screen(path: &str, source: &str, c: &naflow_next::Conversion) -> String {
+    let mut head = format!(
+        "{CONVERTED} « {} », converti par `naflow init --natif` depuis {}.\n\
+         // Balises HTML remplacées par les composants de @naflow/ui : vérifie le rendu.\n",
+        comment_safe(path),
+        comment_safe(source)
+    );
+    if !c.dropped.is_empty() {
+        let list: Vec<String> = c
+            .dropped
+            .iter()
+            .map(|(name, n)| if *n > 1 { format!("{} ×{n}", comment_safe(name)) } else { comment_safe(name) })
+            .collect();
+        head.push_str(&format!(
+            "// Attributs retirés (les styles se refont avec bg, padding, color… de @naflow/ui) : {}.\n",
+            list.join(", ")
+        ));
+    }
+    if c.inline_removed {
+        head.push_str("// Mise en forme en ligne (<strong>, <em>…) retirée : un texte natif a un seul style.\n");
+    }
+    head.push('\n');
+    head + &c.source
+}
+
 /// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du
 /// site Next.js (`app/<route>/page.tsx`, comme le site), et le layout qui les relie.
-/// Chaque écran est une ébauche : il nomme le fichier d'origine et liste, en commentaire, ce
-/// qu'il faut y réécrire (`naflow analyser --natif`). Les routes connectées et les routes
+/// Une page simple (balises HTML et texte, B-101c1) est convertie
+/// ([`naflow_next::convert_page`]) ; les autres écrans sont des ébauches : ils nomment le
+/// fichier d'origine, la raison, et listent en commentaire ce qu'il faut y réécrire
+/// (`naflow analyser --natif`). `read` lit un fichier de l'app Next.js (chemin relatif). Les routes connectées et les routes
 /// API restent sur le site. `next_dir` : l'app Next.js, relative au dépôt (`apps/web`).
-pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &str) -> Vec<(PathBuf, String)> {
+pub fn native_screens(
+    report: &naflow_next::Report,
+    next_dir: &str,
+    display: &str,
+    read: &dyn Fn(&Path) -> Option<String>,
+) -> Vec<(PathBuf, String)> {
     use naflow_next::Verdict;
     let prefix = if next_dir.is_empty() { String::new() } else { format!("{next_dir}/") };
     let embedded: Vec<&naflow_next::Route> = report.routes.iter().filter(|r| r.verdict == Verdict::Embarquee).collect();
@@ -172,6 +209,20 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
     }
     for route in &embedded {
         let source = format!("{prefix}{}", route.file.display().to_string().replace('\\', "/"));
+        let dir = route.path.trim_start_matches('/');
+        let file =
+            if dir.is_empty() { PathBuf::from("app/page.tsx") } else { Path::new("app").join(dir).join("page.tsx") };
+        let converted = match read(&route.file) {
+            Some(code) => naflow_next::convert_page(&code, &route.file),
+            None => Err("fichier illisible".into()),
+        };
+        let reason = match converted {
+            Ok(c) => {
+                files.push((file, converted_screen(&route.path, &source, &c)));
+                continue;
+            }
+            Err(reason) => reason,
+        };
         let dynamic = route.path.contains('[');
         let mut todo: String = route.native.iter().filter(|r| !is_layout(r)).map(line).collect();
         if todo.is_empty() {
@@ -189,6 +240,7 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
         let content = format!(
             "{import}\n\n\
              // Écran natif de « {path} », créé par `naflow init --natif` depuis {source}.\n\
+             // Conversion automatique impossible : {reason}.\n\
              // À compléter : le site reste la référence. À réécrire depuis le site\n\
              // (`naflow analyser {next} --natif`) :\n\
              {todo}\
@@ -197,12 +249,10 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
             path = comment_safe(&route.path),
             source = comment_safe(&source),
             next = comment_safe(if next_dir.is_empty() { "." } else { next_dir }),
+            reason = comment_safe(&reason),
             path_js = js(&route.path),
             todo_js = js(&format!("À compléter depuis {source}")),
         );
-        let dir = route.path.trim_start_matches('/');
-        let file =
-            if dir.is_empty() { PathBuf::from("app/page.tsx") } else { Path::new("app").join(dir).join("page.tsx") };
         files.push((file, content));
     }
     // L'écran d'accueil est obligatoire : si `/` reste sur le site, une ébauche le remplace.
