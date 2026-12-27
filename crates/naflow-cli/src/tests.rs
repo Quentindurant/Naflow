@@ -787,3 +787,19 @@ fn naflow_init_natif_ne_laisse_pas_injecter_de_code() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// B-103 : un dépôt dont le dossier porte un mot réservé de Java (`class`) ; avant, `naflow
+/// init --natif` s'arrêtait sur « com.example.class contient un mot réservé de Java ».
+#[test]
+fn naflow_init_natif_dans_un_dossier_au_nom_reserve() {
+    let parent = temp("init-reserve");
+    let dir = parent.join("class");
+    std::fs::create_dir_all(dir.join("app")).unwrap();
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    std::fs::write(dir.join("app/page.tsx"), "export default function P() { return <p>ok</p>; }\n").unwrap();
+    let (code, out, err) = naflow("init --natif", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("Identifiant provisoire « com.example.classapp »"), "{out}");
+    assert_eq!(naflow("-C mobile check", &FakeHost::new(), &dir).0, 0, "naflow.toml valide");
+    std::fs::remove_dir_all(&parent).unwrap();
+}

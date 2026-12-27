@@ -997,6 +997,12 @@ const JAVA_KEYWORDS: &[&str] = &[
 /// Identifiant valide **à la fois** comme package Android et comme bundle id iOS : au
 /// moins deux segments, chacun commençant par une lettre et ne contenant que des lettres
 /// ASCII et des chiffres (Android refuse `-`, iOS refuse `_`).
+/// `true` si `word` est un mot réservé de Java/Kotlin, interdit comme partie d'un
+/// identifiant Android (`class`, `new`, `int`…).
+pub fn is_java_keyword(word: &str) -> bool {
+    JAVA_KEYWORDS.contains(&word)
+}
+
 fn check_app_id(id: &str) -> Result<(), &'static str> {
     if id.len() > 150 {
         return Err("est trop long");

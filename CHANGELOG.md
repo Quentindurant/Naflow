@@ -423,6 +423,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Identifiant provisoire toujours valide** (B-103, signalé par la session parente).
+  Dans un dossier nommé d'après un mot réservé de Java (`class`, `new`, `int`…), `naflow
+  init` s'arrêtait sur « com.example.class contient un mot réservé de Java ». L'identifiant
+  provisoire devient `com.example.classapp`. Un nom qui commence par un chiffre donne
+  `com.example.app1site`. `naflow new` et `naflow web` en profitent aussi.
 - **Une zone défilante masquée garde sa position** (trouvé avec B-076a2). Avant, masquée
   (`hidden`, écran du dessous d'un routeur), sa taille nulle ramenait le défilement en haut :
   au retour du détail, la liste de la démo repartait du début.
