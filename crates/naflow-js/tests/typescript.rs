@@ -550,3 +550,33 @@ fn app_native_generee_depuis_un_site_next() {
     assert!(h.has_text("Boulangerie de la Gare"));
     std::fs::remove_dir_all(&depot).unwrap();
 }
+
+/// Une page Next.js avec `useState`, convertie par `naflow_next::convert_page` (B-101c2),
+/// compilée par esbuild et touchée : les signaux remplacent l'état de React.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn page_next_avec_etat_convertie() {
+    let page = include_str!("../../naflow-next/src/fixtures/compteur.tsx");
+    let converti = naflow_next::convert_page(page, Path::new("page.tsx")).expect("page convertie");
+    let source = format!("{}\nimport {{ mount }} from \"@naflow/ui\";\nmount(Compteur);\n", converti.source);
+    let js = compile("compteur-converti", &source);
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Bonjour Léa"), "un signal en enfant d'un texte");
+    assert!(h.has_text("Compteur : 0"));
+    h.tap_text("+1");
+    h.tap_text("+1");
+    assert!(h.has_text("Compteur : 2"), "setN(v => v + 1) → n.update");
+    h.tap_text("-1");
+    assert!(h.has_text("Compteur : 1"), "setN(n - 1) → n.set(n.get() - 1)");
+    assert!(!h.has_text("Peu"), "{{ouvert && …}} : rien tant que fermé");
+    h.tap_text("Détails");
+    h.frame();
+    assert!(h.has_text("Peu"), "l'expression enveloppée suit le signal");
+    h.tap_text("+1");
+    h.tap_text("+1");
+    h.frame();
+    assert!(h.has_text("Beaucoup"), "le texte imbriqué suit n");
+    h.tap_text("Remettre à zéro");
+    h.frame();
+    assert!(h.has_text("Compteur : 0") && h.has_text("Peu"));
+}

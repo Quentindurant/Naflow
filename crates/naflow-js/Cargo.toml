@@ -22,3 +22,5 @@ rquickjs = { version = "0.15", default-features = false, features = ["bindgen"] 
 [dev-dependencies]
 # Le test de bout en bout prépare l'exemple TypeScript comme `naflow` (routes de app/).
 naflow-cli.workspace = true
+# Une page Next.js convertie (B-101c2) est compilée et touchée.
+naflow-next.workspace = true

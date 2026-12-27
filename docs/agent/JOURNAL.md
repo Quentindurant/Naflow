@@ -12,6 +12,20 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-27 (4) — `useState` → `signal` dans la conversion (B-101c2)
+- Élément : B-101c2 (priorité n° 1 : web → mobile).
+- Fait : dans `convert_page`, `const [n, setN] = useState(v)` devient `const n = signal(v)`.
+  Les lectures deviennent `n.get()`, `setN` devient `n.set`/`n.update`. Une expression du
+  JSX qui lit l'état est enveloppée dans `() => …` ; `{n}` seul passe le signal. L'import
+  de `react` est remplacé par `@naflow/ui`. Refus prudents : lecture hors du JSX, setter
+  passé tel quel, état dans `href`/`key`, propriété abrégée, nom déclaré deux fois.
+  Backlog : B-101c4 (`useEffect`, `useMemo`).
+- Vérifié : sorties exactes et 10 refus ; de bout en bout (Node), la page convertie est
+  compilée et touchée, et le test échoue sans l'enveloppe réactive. Tests, fmt, clippy,
+  MSRV 1.97, `cargo deny`.
+- PR : [#87](https://github.com/Quentindurant/Naflow/pull/87).
+- Prochain passage : B-101c3 (composants importés) ou B-076c (transitions).
+
 ## 2026-12-27 (3) — Conversion des pages simples par `init --natif` (B-101c1)
 - Élément : B-101c (priorité n° 1 : web → mobile), découpé en c1 (balises), c2 (`useState`
   → `signal`) et c3 (composants importés).

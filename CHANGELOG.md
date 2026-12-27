@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` convertit `useState` en signal** (B-101c2).
+  - `const [n, setN] = useState(0)` devient `const n = signal(0)`.
+  - `setN(v)` devient `n.set(v)`, et `setN((v) => …)` devient `n.update((v) => …)`.
+  - Une lecture dans un gestionnaire devient `n.get()`.
+  - Une expression du JSX qui lit l'état devient une fonction (`{() => …}`) qui se met à
+    jour seule ; `{n}` seul passe le signal tel quel.
+  - L'import de `react` est remplacé par celui de `@naflow/ui`.
+  - Une lecture hors du JSX (`const double = n * 2`), un `setN` passé sans être appelé ou
+    un état lu dans `href` gardent l'ébauche, avec la raison.
 - **`naflow init --natif` convertit les pages simples** (B-101c1). Une page faite de
   balises HTML et de texte, sans hook de React, sans `async` et sans import d'un autre
   fichier, devient un vrai écran `@naflow/ui` au lieu d'une ébauche.

@@ -913,20 +913,109 @@ export default function Contact() {
 #[test]
 fn une_page_complexe_garde_sa_raison() {
     let cas = [
-        ("import { useState } from 'react';\nexport default function P() { const [n] = useState(0); return <p>{n}</p>; }", "import de « react » (fichier non repris)"),
-        ("export default function P() { const [n] = useState(0); return <p>{n}</p>; }", "hook useState (conversion à venir)"),
+        (
+            "import { useEffect } from 'react';\nexport default function P() { useEffect(() => {}); return <p>x</p>; }",
+            "useEffect de react (conversion à venir)",
+        ),
+        (
+            "import React from 'react';\nexport default function P() { return <p>x</p>; }",
+            "React de react (conversion à venir)",
+        ),
+        (
+            "export default function P() { useEffect(() => {}); return <p>x</p>; }",
+            "hook useEffect (conversion à venir)",
+        ),
         ("export default async function P() { return <p>x</p>; }", "fonction async (params est un objet en natif)"),
-        ("import { Prix } from './prix';\nexport default function P() { return <Prix />; }", "import de « ./prix » (fichier non repris)"),
+        (
+            "import { Prix } from './prix';\nexport default function P() { return <Prix />; }",
+            "import de « ./prix » (fichier non repris)",
+        ),
         ("export default function P() { return <img src=\"/a.png\" />; }", "balise <img> sans équivalent simple"),
         ("export default function P() { return <p>Voir <a href=\"/\">ici</a></p>; }", "<a> dans un texte"),
-        ("export default function P() { return <p>{true && <strong>x</strong>}</p>; }", "<strong> dans une expression à l'intérieur d'un texte"),
+        (
+            "export default function P() { return <p>{true && <strong>x</strong>}</p>; }",
+            "<strong> dans une expression à l'intérieur d'un texte",
+        ),
         ("export default function P() { return <div {...p}>x</div>; }", "attributs étalés ({...props})"),
         ("export default function P() { return <a>x</a>; }", "<a> sans href"),
-        ("function Text() { return null; }\nexport default function P() { return <p>x</p>; }", "le nom Text est déjà pris dans la page"),
-        ("import { notFound } from 'next/navigation';\nexport default function P() { notFound(); return <p>x</p>; }", "notFound de next/navigation"),
+        (
+            "function Text() { return null; }\nexport default function P() { return <p>x</p>; }",
+            "le nom Text est déjà pris dans la page",
+        ),
+        (
+            "import { notFound } from 'next/navigation';\nexport default function P() { notFound(); return <p>x</p>; }",
+            "notFound de next/navigation",
+        ),
         ("export default function P() { return <p>x</div>; }", "le fichier ne se lit pas"),
     ];
     for (code, raison) in cas {
+        assert_eq!(crate::convert_page(code, Path::new("page.tsx")).unwrap_err(), raison, "{code}");
+    }
+}
+
+/// Page de compteur, convertie (B-101c2) puis compilée et touchée dans `naflow-js`.
+const COMPTEUR_TSX: &str = include_str!("fixtures/compteur.tsx");
+
+/// B-101c2 : `useState` devient un signal ; le JSX qui le lit devient réactif.
+#[test]
+fn use_state_devient_un_signal() {
+    let c = crate::convert_page(COMPTEUR_TSX, Path::new("page.tsx")).unwrap();
+    let attendu = r#""use client";
+import { Button, Col, Text, signal } from "@naflow/ui";
+
+export default function Compteur() {
+  const n = signal(0);
+  const nom = signal<string>("Léa");
+  const ouvert = signal(false);
+  const remettre = () => n.set(0);
+  return (
+    <Col>
+      <Text size={28} bold>Bonjour {nom}</Text>
+      <Text>Compteur : {n}</Text>
+      <Button onClick={() => n.update((v) => v + 1)}>+1</Button>
+      <Button onClick={() => n.set(n.get() - 1)}>-1</Button>
+      <Button onClick={remettre}>Remettre à zéro</Button>
+      <Button onClick={() => ouvert.set(!ouvert.get())}>Détails</Button>
+      {() => ouvert.get() && <Text>{() => n.get() > 2 ? "Beaucoup" : "Peu"}</Text>}
+    </Col>
+  );
+}
+"#;
+    assert_eq!(c.source, attendu);
+
+    // Sans valeur initiale, un objet littéral, une liste.
+    let c = crate::convert_page(
+        "import { useState } from 'react';\nexport default function P() {\n  const [v] = useState();\n  const [l] = useState([1, 2]);\n  return <ul hidden={l.length === 0}>{l.map((x) => <li key={x}>{x}</li>)}{v}</ul>;\n}\n",
+        Path::new("page.tsx"),
+    )
+    .unwrap();
+    assert_eq!(
+        c.source,
+        "import { Col, signal } from \"@naflow/ui\";\nexport default function P() {\n  const v = signal(undefined);\n  const l = signal([1, 2]);\n  return <Col>{() => l.get().map((x) => <Col key={x}>{x}</Col>)}{v}</Col>;\n}\n",
+        "hidden est retiré (attribut sans équivalent), la liste devient réactive"
+    );
+
+    let refus = [
+        ("const d = n * 2; return <p>{d}</p>;", "lecture de n hors du JSX (à réécrire avec memo)"),
+        ("return <div onClick={setN}>x</div>;", "setN utilisé sans être appelé"),
+        ("return <a href={n}>x</a>;", "état lu dans href"),
+        ("return <a href={`/p/${n}`}>x</a>;", "état lu dans href"),
+        ("const o = { n }; return <p>x</p>;", "n en propriété abrégée"),
+        ("setN(); return <p>x</p>;", "setN appelé sans une seule valeur"),
+    ];
+    for (corps, raison) in refus {
+        let code = format!(
+            "import {{ useState }} from 'react';\nexport default function P() {{ const [n, setN] = useState(0); {corps} }}"
+        );
+        assert_eq!(crate::convert_page(&code, Path::new("page.tsx")).unwrap_err(), raison, "{corps}");
+    }
+    let autres = [
+        ("export default function P() { const s = useState(0); return <p>x</p>; }", "useState sans `const [x, setX] = …`"),
+        ("export default function P() { const [n] = useState(() => 1); return <p>{n}</p>; }", "useState avec une fonction d'initialisation"),
+        ("function A() { const n = 1; return n; }\nexport default function P() { const [n] = useState(0); return <p>{n}</p>; }", "n est déclaré plusieurs fois"),
+        ("const signal = 1;\nexport default function P() { const [n] = useState(0); return <p>{n}</p>; }", "le nom signal est déjà pris dans la page"),
+    ];
+    for (code, raison) in autres {
         assert_eq!(crate::convert_page(code, Path::new("page.tsx")).unwrap_err(), raison, "{code}");
     }
 }

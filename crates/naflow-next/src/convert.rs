@@ -3,17 +3,27 @@
 //! Seules les balises HTML sont converties : conteneurs (`<main>`, `<div>`, `<ul>`…) en
 //! `Col`, textes (`<h1>`, `<p>`…) en `Text`, `<a>` en `Link`, `<button>` en `Button`,
 //! `<hr>` en `Divider`. Les attributs de style (`className`, `style`…) sont retirés et
-//! listés. Une page qui demande plus (hooks de React, `async`, import d'un autre fichier,
+//! listés.
+//!
+//! B-101c2 : `const [x, setX] = useState(v)` devient `const x = signal(v)`. Une lecture
+//! de `x` devient `x.get()`, `setX(v)` devient `x.set(v)` et `setX(p => …)` devient
+//! `x.update(p => …)`. Le composant ne s'exécute qu'une fois : une expression du JSX qui lit
+//! l'état est enveloppée dans une fonction (`{() => (…)}`) pour se mettre à jour seule. Une
+//! lecture hors du JSX et hors d'une fonction (`const double = x * 2`) n'est pas convertie.
+//!
+//! Une page qui demande plus (autres hooks de React, `async`, import d'un autre fichier,
 //! balise sans équivalent…) n'est pas convertie : la raison est rendue, et `naflow init`
 //! garde alors l'écran-ébauche. Le code converti garde la mise en page du site.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingIdentifier, CallExpression, Expression, Function, ImportDeclaration, ImportDeclarationSpecifier,
-    JSXAttributeItem, JSXAttributeName, JSXChild, JSXElement, JSXElementName,
+    Argument, ArrowFunctionExpression, BindingIdentifier, BindingPattern, CallExpression, Expression, Function,
+    IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute, JSXAttributeItem,
+    JSXAttributeName, JSXChild, JSXElement, JSXElementName, JSXExpression, JSXExpressionContainer, ObjectProperty,
+    VariableDeclarator,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
@@ -56,6 +66,9 @@ pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
     }
     let program = parsed.program;
     let mut c = Converter::new(source);
+    let mut counts = Counts::default();
+    counts.visit_program(&program);
+    c.binding_counts = counts.0;
     c.visit_program(&program);
     if let Some(e) = c.error {
         return Err(e);
@@ -72,8 +85,11 @@ pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
         }
         import.push(name);
     }
-    if !import.is_empty() {
-        let line = format!("import {{ {} }} from \"@naflow/ui\";\n", import.join(", "));
+    let line = format!("import {{ {} }} from \"@naflow/ui\";\n", import.join(", "));
+    if let Some((start, end)) = c.react_import {
+        // `@naflow/ui` remplace `react`, à sa place.
+        c.edits.push((start, end, if import.is_empty() { String::new() } else { line }));
+    } else if !import.is_empty() {
         match program.directives.last() {
             // Après `"use client"` : une directive reste en tête.
             Some(d) => c.edits.push((d.span.end, d.span.end, format!("\n{line}"))),
@@ -112,6 +128,31 @@ struct Converter<'s> {
     /// Tous les noms déclarés dans la page.
     bound: HashSet<String>,
     error: Option<String>,
+    /// Nombre de déclarations de chaque nom : un état n'est converti que si son nom est
+    /// unique dans la page (pas de masquage possible).
+    binding_counts: HashMap<String, u32>,
+    /// États (`useState`) : nom → profondeur de fonction de la déclaration.
+    states: HashMap<String, u32>,
+    /// Fonctions de mise à jour (`setX`) → nom de l'état.
+    setters: HashMap<String, String>,
+    /// Profondeur de fonctions imbriquées.
+    fn_depth: u32,
+    /// Expressions du JSX ouvertes : profondeur de fonction, à envelopper ou non.
+    containers: Vec<(u32, bool)>,
+    /// Attribut dont la valeur est visitée.
+    attribute: Option<String>,
+    /// L'import de `react` (avec sa fin de ligne) : remplacé par celui de `@naflow/ui`.
+    react_import: Option<(u32, u32)>,
+}
+
+/// Compte les déclarations de chaque nom.
+#[derive(Default)]
+struct Counts(HashMap<String, u32>);
+
+impl<'a> Visit<'a> for Counts {
+    fn visit_binding_identifier(&mut self, it: &BindingIdentifier<'a>) {
+        *self.0.entry(it.name.as_str().to_string()).or_default() += 1;
+    }
 }
 
 impl<'s> Converter<'s> {
@@ -128,6 +169,13 @@ impl<'s> Converter<'s> {
             link_imported: false,
             bound: HashSet::new(),
             error: None,
+            binding_counts: HashMap::new(),
+            states: HashMap::new(),
+            setters: HashMap::new(),
+            fn_depth: 0,
+            containers: Vec::new(),
+            attribute: None,
+            react_import: None,
         }
     }
 
@@ -198,6 +246,20 @@ impl<'a> Visit<'a> for Converter<'_> {
                     }
                 }
             }
+            "react" => {
+                // Seul `useState` est converti ; l'import disparaît.
+                for s in it.specifiers.iter().flatten() {
+                    match s {
+                        ImportDeclarationSpecifier::ImportSpecifier(s) if s.import_kind.is_type() => {}
+                        ImportDeclarationSpecifier::ImportSpecifier(s)
+                            if crate::module_export_name(&s.imported) == "useState" => {}
+                        _ => self.fail(format!("{} de react (conversion à venir)", s.local().name)),
+                    }
+                }
+                let end = it.span.end as usize;
+                let end = if self.src[end..].starts_with('\n') { end + 1 } else { end };
+                self.react_import = Some((it.span.start, end as u32));
+            }
             other => self.fail(format!("import de « {other} » (fichier non repris)")),
         }
         walk::walk_import_declaration(self, it);
@@ -207,19 +269,165 @@ impl<'a> Visit<'a> for Converter<'_> {
         if it.r#async {
             self.fail("fonction async (params est un objet en natif)".into());
         }
+        self.fn_depth += 1;
         walk::walk_function(self, it, flags);
+        self.fn_depth -= 1;
     }
 
-    fn visit_arrow_function_expression(&mut self, it: &oxc_ast::ast::ArrowFunctionExpression<'a>) {
+    fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         if it.r#async {
             self.fail("fonction async".into());
         }
+        self.fn_depth += 1;
         walk::walk_arrow_function_expression(self, it);
+        self.fn_depth -= 1;
+    }
+
+    fn visit_variable_declarator(&mut self, it: &VariableDeclarator<'a>) {
+        let Some(Expression::CallExpression(call)) = &it.init else {
+            return walk::walk_variable_declarator(self, it);
+        };
+        if !matches!(&call.callee, Expression::Identifier(id) if id.name == "useState") {
+            return walk::walk_variable_declarator(self, it);
+        }
+        // `const [x, setX] = useState(v)` → `const x = signal(v)`.
+        let BindingPattern::ArrayPattern(pattern) = &it.id else {
+            return self.fail("useState sans `const [x, setX] = …`".into());
+        };
+        let names: Vec<Option<&str>> = pattern
+            .elements
+            .iter()
+            .map(|e| match e {
+                Some(BindingPattern::BindingIdentifier(id)) => Some(id.name.as_str()),
+                _ => None,
+            })
+            .collect();
+        let (value, setter) = match names.as_slice() {
+            [Some(v)] => (*v, None),
+            [Some(v), Some(s)] => (*v, Some(*s)),
+            _ => return self.fail("useState sans `const [x, setX] = …`".into()),
+        };
+        if pattern.rest.is_some() {
+            return self.fail("useState sans `const [x, setX] = …`".into());
+        }
+        for name in std::iter::once(value).chain(setter) {
+            self.bound.insert(name.to_string());
+            if self.binding_counts.get(name).copied().unwrap_or(0) > 1 {
+                return self.fail(format!("{name} est déclaré plusieurs fois"));
+            }
+        }
+        if call.arguments.len() > 1
+            || matches!(
+                call.arguments.first(),
+                Some(Argument::ArrowFunctionExpression(_) | Argument::FunctionExpression(_))
+            )
+        {
+            return self.fail("useState avec une fonction d'initialisation".into());
+        }
+        self.states.insert(value.to_string(), self.fn_depth);
+        if let Some(setter) = setter {
+            self.setters.insert(setter.to_string(), value.to_string());
+        }
+        self.needed.insert("signal");
+        let id = it.id.span();
+        self.edits.push((id.start, id.end, value.to_string()));
+        let callee = call.callee.span();
+        self.edits.push((callee.start, callee.end, "signal".into()));
+        if call.arguments.is_empty() {
+            // `useState()` : `signal(undefined)`, avant la parenthèse fermante.
+            self.edits.push((call.span.end - 1, call.span.end - 1, "undefined".into()));
+        }
+        for argument in &call.arguments {
+            self.visit_argument(argument);
+        }
+    }
+
+    fn visit_identifier_reference(&mut self, it: &IdentifierReference<'a>) {
+        let name = it.name.as_str();
+        if self.setters.contains_key(name) {
+            return self.fail(format!("{name} utilisé sans être appelé"));
+        }
+        let Some(&depth) = self.states.get(name) else { return };
+        match self.containers.last_mut() {
+            // Lue directement dans une expression du JSX : l'expression devient réactive.
+            Some((d, wrap)) if *d == self.fn_depth => *wrap = true,
+            // Dans une fonction (gestionnaire d'événement…) : lue au moment de l'appel.
+            _ if self.fn_depth > depth => {}
+            _ => return self.fail(format!("lecture de {name} hors du JSX (à réécrire avec memo)")),
+        }
+        self.edits.push((it.span.start, it.span.end, format!("{name}.get()")));
+    }
+
+    fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
+        if it.shorthand {
+            if let Expression::Identifier(id) = &it.value {
+                if self.states.contains_key(id.name.as_str()) || self.setters.contains_key(id.name.as_str()) {
+                    return self.fail(format!("{} en propriété abrégée", id.name));
+                }
+            }
+        }
+        walk::walk_object_property(self, it);
+    }
+
+    fn visit_jsx_attribute(&mut self, it: &JSXAttribute<'a>) {
+        if let JSXAttributeName::Identifier(name) = &it.name {
+            self.attribute = Some(name.name.as_str().to_string());
+        }
+        walk::walk_jsx_attribute(self, it);
+        self.attribute = None;
+    }
+
+    fn visit_jsx_expression_container(&mut self, it: &JSXExpressionContainer<'a>) {
+        let attribute = self.attribute.take();
+        if matches!(it.expression, JSXExpression::EmptyExpression(_)) {
+            return;
+        }
+        // `{x}` seul : le signal lui-même, que `@naflow/ui` suit.
+        if let JSXExpression::Identifier(id) = &it.expression {
+            if self.states.contains_key(id.name.as_str()) {
+                if matches!(attribute.as_deref(), Some("href" | "key" | "replace")) {
+                    return self.fail(format!("état lu dans {}", attribute.unwrap_or_default()));
+                }
+                return;
+            }
+        }
+        self.containers.push((self.fn_depth, false));
+        walk::walk_jsx_expression_container(self, it);
+        let (_, wrap) = self.containers.pop().unwrap_or_default();
+        if wrap {
+            if matches!(attribute.as_deref(), Some("href" | "key" | "replace")) {
+                return self.fail(format!("état lu dans {}", attribute.unwrap_or_default()));
+            }
+            let span = it.expression.span();
+            // Un objet littéral garde ses parenthèses (`() => ({…})`).
+            let object = matches!(it.expression, JSXExpression::ObjectExpression(_));
+            self.edits.push((span.start, span.start, if object { "() => (" } else { "() => " }.into()));
+            if object {
+                self.edits.push((span.end, span.end, ")".into()));
+            }
+        }
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if let Expression::Identifier(id) = &it.callee {
+            if let Some(value) = self.setters.get(id.name.as_str()).cloned() {
+                // `setX(v)` → `x.set(v)` ; `setX(p => …)` → `x.update(p => …)`.
+                if it.arguments.len() != 1 {
+                    return self.fail(format!("{} appelé sans une seule valeur", id.name));
+                }
+                let update =
+                    matches!(it.arguments[0], Argument::ArrowFunctionExpression(_) | Argument::FunctionExpression(_));
+                let method = if update { "update" } else { "set" };
+                self.edits.push((id.span.start, id.span.end, format!("{value}.{method}")));
+                for argument in &it.arguments {
+                    self.visit_argument(argument);
+                }
+                return;
+            }
             let name = id.name.as_str();
+            if name == "useState" {
+                return self.fail("useState sans `const [x, setX] = …`".into());
+            }
             let hook = name.len() > 3 && name.starts_with("use") && name[3..].starts_with(|c: char| c.is_uppercase());
             if hook && !NAVIGATION.contains(&name) {
                 self.fail(format!("hook {name} (conversion à venir)"));
@@ -306,9 +514,7 @@ impl<'a> Visit<'a> for Converter<'_> {
                 for item in &opening.attributes {
                     if let JSXAttributeItem::Attribute(a) = item {
                         if !removed.iter().any(|r| r.0 == a.span.start) {
-                            if let Some(v) = &a.value {
-                                self.visit_jsx_attribute_value(v);
-                            }
+                            self.visit_jsx_attribute(a);
                         }
                     }
                 }
