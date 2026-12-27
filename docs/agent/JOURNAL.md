@@ -23,7 +23,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : sorties exactes et 12 refus en test unitaire ; `init --natif` sur le projet de
   référence ; de bout en bout (Node), l'accueil converti est compilé par esbuild puis
   affiché par le noyau. Tests, fmt, clippy, MSRV 1.97.
-- PR : [#86](https://github.com/Quentindurant/Naflow/pull/86).
+- PR : [#86](https://github.com/Quentindurant/Naflow/pull/86), fusionnée (14 jobs verts).
 - Prochain passage : B-101c2 (`useState` → `signal`) ou B-076c (transitions).
 
 ## 2026-12-27 (2) — Noms du dépôt dans la sortie du terminal (B-104, sécurité)
