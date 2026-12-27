@@ -12,6 +12,17 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-27 (2) — Noms du dépôt dans la sortie du terminal (B-104, sécurité)
+- Élément : B-104, découvert pendant B-102.
+- Fait : `naflow_next::display_safe` écrit `\u{…}` à la place des caractères de contrôle,
+  des marques bidirectionnelles et de U+2028/U+2029. Il est appliqué aux rapports texte,
+  Markdown et `--natif`, à la liste des routes non embarquées et au résumé de
+  `init --natif`. `comment_safe` (B-102) réutilise la même règle. Le JSON ne change pas.
+- Vérifié : 1 test Unix (ESC, U+202E, `\n` dans un nom de dossier), vu échouer sans le
+  correctif ; tests, fmt, clippy, MSRV 1.97.
+- PR : [#85](https://github.com/Quentindurant/Naflow/pull/85).
+- Prochain passage : B-101c (conversions automatiques simples) ou B-076c (transitions).
+
 ## 2026-12-27 — Identifiant provisoire toujours valide (B-103)
 - Élément : B-103, signalé par la session parente. Je l'avais reproduit avant de le noter
   au backlog : un dossier `class` faisait échouer `init --natif`.

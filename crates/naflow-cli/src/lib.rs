@@ -739,11 +739,11 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
     typescript::prepare(&project, &options.name, &display)?;
-    let routes: Vec<&str> = report
+    let routes: Vec<String> = report
         .routes
         .iter()
         .filter(|r| r.verdict == naflow_next::Verdict::Embarquee)
-        .map(|r| r.path.as_str())
+        .map(|r| naflow_next::display_safe(&r.path))
         .collect();
     writeln!(
         out,
@@ -759,11 +759,11 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
         init::MOBILE_DIR
     )
     .map_err(io)?;
-    let elsewhere: Vec<&str> = report
+    let elsewhere: Vec<String> = report
         .routes
         .iter()
         .filter(|r| r.verdict != naflow_next::Verdict::Embarquee)
-        .map(|r| r.path.as_str())
+        .map(|r| naflow_next::display_safe(&r.path))
         .collect();
     if !elsewhere.is_empty() {
         writeln!(out, "   Restent sur le site : {}", elsewhere.join(", ")).map_err(io)?;

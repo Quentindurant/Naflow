@@ -790,3 +790,40 @@ fn chaque_reecriture_a_un_code_documente() {
         assert!(guide.contains(&format!("`{code}`")), "code « {code} » absent de docs/guide/next.md");
     }
 }
+
+/// B-104 : un nom venu du dépôt (dossier, import) ne pilote pas le terminal et ne réordonne
+/// pas le texte (séquence ANSI, saut de ligne, marque bidirectionnelle).
+#[cfg(unix)]
+#[test]
+fn les_noms_du_depot_ne_pilotent_pas_le_terminal() {
+    let piege = "a\u{1b}[2J\u{1b}[31mrouge\u{202e}lmth.\nfaux";
+    let page_piegee = format!("app/{piege}/page.tsx");
+    let dir = projet(
+        "ansi",
+        &[
+            ("app/page.tsx", "import x from \"next/\\u001b[31mimg\";\nexport default function P() { return <p>{x}</p>; }\n"),
+            (page_piegee.as_str(), "import { cookies } from 'next/headers';\nexport default async function P() { await cookies(); return null; }\n"),
+        ],
+    );
+    let report = analyze(&dir).unwrap();
+    let route = report.routes.iter().find(|r| r.path.contains("rouge")).expect("route piégée");
+    let sorties = [
+        ("texte", report.to_string()),
+        ("markdown", report.to_markdown()),
+        ("natif", report.native_text()),
+        ("embarquée", report.not_embedded(std::slice::from_ref(&route.path)).join("\n")),
+    ];
+    for (nom, sortie) in &sorties {
+        let interdit = sortie.chars().find(|c| {
+            (c.is_control() && *c != '\n')
+                || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200e}' | '\u{200f}')
+        });
+        assert_eq!(interdit, None, "{nom} : caractère de contrôle dans la sortie : {sortie:?}");
+        assert!(!sortie.lines().any(|l| l.starts_with("faux")), "{nom} : ligne injectée : {sortie}");
+    }
+    assert!(sorties[0].1.contains("a\\u{1b}[2J\\u{1b}[31mrouge\\u{202e}lmth.\\u{a}faux"), "{}", sorties[0].1);
+    assert!(sorties[2].1.contains("module `next/\\u{1b}[31mimg`"), "{}", sorties[2].1);
+    // Le JSON reste exact : serde_json échappe lui-même les caractères de contrôle.
+    assert!(report.to_json().to_string().contains("\\u001b[31mrouge"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use oxc_ast::ast::{ImportDeclaration, ImportDeclarationSpecifier, ImportOrExportKind};
 
-use crate::{module_export_name, slash_path, ModuleInfo, Report, Verdict};
+use crate::{display_safe, module_export_name, slash_path, ModuleInfo, Report, Verdict};
 
 /// Ce qui ne passe pas tel quel en natif.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -126,7 +126,15 @@ impl fmt::Display for Rewrite {
 impl fmt::Display for RewriteAt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let count = if self.count > 1 { format!(" ×{}", self.count) } else { String::new() };
-        write!(f, "{}{count} — {}:{} → {}", self.rewrite, self.file.display(), self.line, self.suggestion())
+        let file = self.file.display().to_string();
+        write!(
+            f,
+            "{}{count} — {}:{} → {}",
+            display_safe(&self.rewrite.to_string()),
+            display_safe(&file),
+            self.line,
+            self.suggestion()
+        )
     }
 }
 
@@ -198,7 +206,8 @@ impl Report {
                 list.push(r);
             }
         }
-        let paths = |routes: &[&crate::Route]| routes.iter().map(|r| r.path.as_str()).collect::<Vec<_>>().join(", ");
+        let paths =
+            |routes: &[&crate::Route]| routes.iter().map(|r| display_safe(&r.path)).collect::<Vec<_>>().join(", ");
         let mut out = format!(
             "📱 Portage natif (@naflow/ui) : {} route(s) embarquée(s) ({}), {} fichier(s) à réécrire\n",
             embedded.len(),
@@ -206,10 +215,11 @@ impl Report {
             files.len()
         );
         for (file, list) in &files {
-            out.push_str(&format!("\n{file}\n"));
+            out.push_str(&format!("\n{}\n", display_safe(file)));
             for r in list {
                 let count = if r.count > 1 { format!(" ×{}", r.count) } else { String::new() };
-                out.push_str(&format!("  ↳ {}{count} — ligne {} → {}\n", r.rewrite, r.line, r.suggestion()));
+                let rewrite = display_safe(&r.rewrite.to_string());
+                out.push_str(&format!("  ↳ {rewrite}{count} — ligne {} → {}\n", r.line, r.suggestion()));
             }
         }
         let connected: Vec<&crate::Route> = self.routes.iter().filter(|r| r.verdict == Verdict::Connectee).collect();
