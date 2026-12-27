@@ -20,7 +20,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   chiffre, et suffixe `app` à un mot réservé.
 - Vérifié : chaque identifiant obtenu est validé par `naflow.toml` ; `init --natif` dans un
   dossier `class`, puis `naflow check`.
-- PR : à venir.
+- PR : [#84](https://github.com/Quentindurant/Naflow/pull/84), fusionnée (14 jobs verts).
 - Prochain passage : B-104 (séquences ANSI dans la sortie), ou B-101c.
 
 ## 2026-12-26 (4) — Noms du dépôt dans les commentaires générés (B-102, sécurité)
