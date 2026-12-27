@@ -132,18 +132,11 @@ fn js(text: &str) -> String {
 
 /// Texte venu du dépôt analysé (nom de fichier ou de dossier, import, adresse), rendu sûr
 /// pour un commentaire `//` : un saut de ligne en sortirait et injecterait du code dans le
-/// fichier généré (B-102). Les caractères de contrôle et les fins de ligne de JavaScript
-/// (U+2028, U+2029) sont écrits `\u{…}`.
+/// fichier généré (B-102). Les caractères de contrôle, les fins de ligne de JavaScript
+/// (U+2028, U+2029) et les marques bidirectionnelles (« Trojan Source ») sont écrits `\u{…}`.
 fn comment_safe(text: &str) -> String {
-    text.chars()
-        .map(|c| {
-            if c.is_control() || c == '\u{2028}' || c == '\u{2029}' {
-                format!("\\u{{{:x}}}", c as u32)
-            } else {
-                c.to_string()
-            }
-        })
-        .collect()
+    // Même règle que l'affichage (B-104) : contrôle, fins de ligne, marques bidirectionnelles.
+    naflow_next::display_safe(text)
 }
 
 /// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du

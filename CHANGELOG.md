@@ -470,6 +470,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   d'appareil.
 
 ### Sécurité
+- **`naflow analyser` et `naflow init --natif` : un nom venu du dépôt ne pilote plus le
+  terminal** (B-104). Les rapports texte, Markdown et `--natif`, la liste des routes non
+  embarquées et le résumé de `init --natif` recopiaient tels quels les noms de dossiers et
+  les imports. Une séquence d'échappement ANSI (ESC) ou une marque bidirectionnelle
+  (U+202E…) dans un nom de fichier pouvait maquiller la sortie. Ces caractères, les autres
+  caractères de contrôle et U+2028/U+2029 s'écrivent maintenant `\u{…}`
+  (`naflow_next::display_safe`). La sortie JSON, déjà échappée, ne change pas.
 - **`naflow init --natif` : un nom venu du dépôt ne sort plus d'un commentaire** (B-102,
   signalé par la session parente). Les noms de dossiers et de fichiers, les imports et les
   adresses sont recopiés dans des commentaires `//` du code généré. Un saut de ligne (permis

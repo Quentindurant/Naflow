@@ -1084,9 +1084,28 @@ pub(crate) fn slash_path(path: &Path) -> String {
     path.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
+/// Un texte venu du dépôt analysé (nom de fichier, import, adresse, message du parseur),
+/// rendu sûr pour un terminal ou un résumé de CI (B-104). Les caractères de contrôle
+/// (dont ESC et CSI, qui pilotent un terminal), les sauts de ligne et les marques de
+/// direction bidirectionnelles (« Trojan Source », qui réordonnent un texte à l'affichage)
+/// sont écrits `\u{…}`.
+pub fn display_safe(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            let bidi = matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            if c.is_control() || bidi || c == '\u{2028}' || c == '\u{2029}' {
+                format!("\\u{{{:x}}}", c as u32)
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
+}
+
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} — {}:{}", self.cause, self.file.display(), self.line)
+        let file = self.file.display().to_string();
+        write!(f, "{} — {}:{}", display_safe(&self.cause.to_string()), display_safe(&file), self.line)
     }
 }
 
@@ -1108,12 +1127,14 @@ impl Report {
         expected
             .iter()
             .filter_map(|path| match self.route(path) {
-                None => Some(format!("{path} : route introuvable")),
+                None => Some(format!("{} : route introuvable", display_safe(path))),
                 Some(route) if route.verdict == Verdict::Embarquee => None,
-                Some(route) if route.verdict == Verdict::Serveur => Some(format!("{path} : route API, sur le serveur")),
+                Some(route) if route.verdict == Verdict::Serveur => {
+                    Some(format!("{} : route API, sur le serveur", display_safe(path)))
+                }
                 Some(route) => Some(match route.reasons.first() {
-                    Some(reason) => format!("{path} : connectée ({reason})"),
-                    None => format!("{path} : connectée"),
+                    Some(reason) => format!("{} : connectée ({reason})", display_safe(path)),
+                    None => format!("{} : connectée", display_safe(path)),
                 }),
             })
             .collect()
@@ -1124,7 +1145,7 @@ impl Report {
     /// un tableau des routes et de leurs raisons, puis les remarques.
     pub fn to_markdown(&self) -> String {
         // Dans un tableau GitHub, `|` coupe la cellule même entre accents graves.
-        let cell = |text: &str| text.replace('|', "\\|").replace('\n', " ");
+        let cell = |text: &str| display_safe(text).replace('|', "\\|");
         let mut md = format!(
             "### 🔎 Next.js : {} embarquée(s), {} connectée(s), {} route(s) API\n\n\
              | Route | Verdict | Raisons |\n|---|---|---|\n",
@@ -1220,15 +1241,16 @@ impl Report {
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let width = self.routes.iter().map(|r| r.path.chars().count()).max().unwrap_or(0);
+        let width = self.routes.iter().map(|r| display_safe(&r.path).chars().count()).max().unwrap_or(0);
         for route in &self.routes {
+            let path = display_safe(&route.path);
             let (mark, label) = match route.verdict {
                 Verdict::Embarquee => ("✅", "embarquée"),
                 Verdict::Connectee => ("🌐", "connectée"),
                 Verdict::Serveur => ("🔌", "serveur (route API)"),
             };
-            let pad = width - route.path.chars().count();
-            writeln!(f, "{mark} {}{} {label}", route.path, " ".repeat(pad))?;
+            let pad = width - path.chars().count();
+            writeln!(f, "{mark} {path}{} {label}", " ".repeat(pad))?;
             if route.verdict == Verdict::Connectee {
                 for reason in &route.reasons {
                     writeln!(f, "     ↳ {reason}")?;
@@ -1236,7 +1258,7 @@ impl fmt::Display for Report {
             }
         }
         for note in &self.notes {
-            writeln!(f, "ℹ️  {note}")?;
+            writeln!(f, "ℹ️  {}", display_safe(note))?;
         }
         write!(
             f,
