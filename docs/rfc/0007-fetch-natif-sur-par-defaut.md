@@ -100,6 +100,12 @@ pub fn fetch(request: Request, done: impl FnOnce(Result<Response, FetchError>) +
   `https` vers `http`, jamais vers un hôte non déclaré. C'est plus strict que la lecture
   du manifeste par `naflow web` (#40, `curl --proto-redir =http,https`), qui ne s'exécute
   que sur le poste du développeur.
+- **Changement d'origine pendant une redirection** (hôte, schéma ou port différent, même
+  vers un hôte déclaré, par exemple de `api.monsite.fr` vers `cdn.monsite.fr` avec
+  `*.monsite.fr`) : `Authorization` et les en-têtes marqués sensibles sont **retirés**,
+  comme le font le standard fetch et curl. Sans cela, un sous-domaine compromis ou mal
+  configuré (un bucket statique) recevrait le jeton de l'API. Une réponse 303, ou une
+  301/302 à un `POST`, se suit en `GET` sans corps, comme dans le standard.
 - **Bornes** :
   - connexion en 10 s, réponse complète en 30 s ;
   - en-têtes de réponse : 64 Kio ;
@@ -157,7 +163,7 @@ pub fn fetch(request: Request, done: impl FnOnce(Result<Response, FetchError>) +
 
 | Phase | Contenu | Vérification |
 |---|---|---|
-| **F1** (B-106b) | Politique (`policy.rs`) ; module `fetch` Rust, backends simulé et desktop (`ureq` + `rustls`) ; `hotes` dans `naflow.toml` et `naflow check` (déclaration) ; `fetch` global en TypeScript | Tests de la politique sans réseau ; vrai client contre un serveur local (`127.0.0.1`, HTTP) : statut, en-têtes, JSON, taille max, délai, redirection refusée ; test headless TypeScript avec le backend simulé ; `cargo deny check` |
+| **F1** (B-106b) | Politique (`policy.rs`) ; module `fetch` Rust, backends simulé et desktop (`ureq` + `rustls`) ; `hotes` dans `naflow.toml` et `naflow check` (déclaration) ; `fetch` global en TypeScript | Tests de la politique sans réseau ; vrai client contre un serveur local (`127.0.0.1`, HTTP) : statut, en-têtes, JSON, taille max, délai, redirection refusée, redirection vers un **second hôte déclaré** (`localhost` ↔ `127.0.0.1`) qui vérifie l'absence d'`Authorization`, 303 suivie en `GET` sans corps ; test headless TypeScript avec le backend simulé ; `cargo deny check` |
 | **F2** | Android (certificats du système, trafic en clair en débogage seulement) ; iOS (compilation) | Job « émulateur » : une requête vers un serveur local de la CI (`10.0.2.2`) ; iOS compilé, non testé sans Mac (dit clairement) |
 | **F3** (B-106d) | `naflow check` sur les URL en dur ; `init --natif` déclare les hôtes et garde `fetch` | Tests CLI ; de bout en bout : une page qui lit une API convertie, compilée, servie par un serveur local |
 | **F4** (B-106c) | `resource()`, `AbortController`, minuteries (`setTimeout`) | Tests headless |
