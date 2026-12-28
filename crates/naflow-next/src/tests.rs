@@ -930,17 +930,14 @@ export default function Contact() {
 fn une_page_complexe_garde_sa_raison() {
     let cas = [
         (
-            "import { useEffect } from 'react';\nexport default function P() { useEffect(() => {}); return <p>x</p>; }",
-            "useEffect de react (conversion à venir)",
+            "import { useRef } from 'react';\nexport default function P() { useRef(0); return <p>x</p>; }",
+            "useRef de react (conversion à venir)",
         ),
         (
             "import React from 'react';\nexport default function P() { return <p>x</p>; }",
             "React de react (conversion à venir)",
         ),
-        (
-            "export default function P() { useEffect(() => {}); return <p>x</p>; }",
-            "hook useEffect (conversion à venir)",
-        ),
+        ("export default function P() { useRef(0); return <p>x</p>; }", "hook useRef (conversion à venir)"),
         ("export default async function P() { return <p>x</p>; }", "fonction async (params est un objet en natif)"),
         (
             "import { Prix } from './prix';\nexport default function P() { return <Prix />; }",
@@ -1091,9 +1088,9 @@ fn une_route_reprend_ses_fichiers() {
 fn une_route_refuse_un_fichier_importe_inconvertible() {
     let cas: [(&str, &str, &str); 4] = [
         (
-            "import { useEffect } from \"react\";\nexport function W() { useEffect(() => {}); return <p>w</p>; }\n",
+            "import { useRef } from \"react\";\nexport function W() { useRef(0); return <p>w</p>; }\n",
             "export function V() { return null; }\n",
-            "app/x/w.tsx : useEffect de react (conversion à venir)",
+            "app/x/w.tsx : useRef de react (conversion à venir)",
         ),
         (
             "export const URL = process.env.NEXT_PUBLIC_API ?? \"http://localhost\";\nexport function W() { return <p>{URL}</p>; }\n",
@@ -1145,4 +1142,82 @@ fn une_route_refuse_un_fichier_importe_inconvertible() {
     assert!(r.unwrap_err().ends_with(", hors du dépôt"));
     std::fs::remove_file(&dehors).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Page avec `useEffect`, `useMemo` et `useCallback`, convertie (B-101c4) puis compilée et
+/// touchée dans `naflow-js`.
+const PANIER_TSX: &str = include_str!("fixtures/panier.tsx");
+
+/// B-101c4 : `useEffect` devient `effect` relancé par ses seules dépendances d'état, son
+/// nettoyage `onCleanup` ; `useMemo` devient `memo`, `useCallback` la fonction elle-même.
+#[test]
+fn use_effect_devient_un_effet() {
+    let c = crate::convert_page(PANIER_TSX, Path::new("page.tsx")).unwrap();
+    let attendu = r#""use client";
+import { Button, Col, Text, effect, memo, onCleanup, signal, untrack } from "@naflow/ui";
+
+export default function Panier({ remise = 1 }: { remise?: number }) {
+  const n = signal(1);
+  const autre = signal(0);
+  const journal = signal("");
+  const nettoyages = signal(0);
+  const total = memo(() => n.get() * 3 - remise);
+  const plus = () => n.update((v) => v + 1);
+  effect(() => { n.get(); untrack(() => {
+    journal.set(`effet pour n = ${n.get()}, autre = ${autre.get()}`);
+    { onCleanup(() => nettoyages.update((c) => c + 1)); return; }
+  }); });
+  return (
+    <Col>
+      <Text>Total : {total}</Text>
+      <Text>{() => total() > 5 ? "cher" : "bon marché"}</Text>
+      <Text>{journal}</Text>
+      <Text>Nettoyages : {nettoyages}</Text>
+      <Button onClick={plus}>Plus</Button>
+      <Button onClick={() => autre.update((a) => a + 1)}>Autre</Button>
+    </Col>
+  );
+}
+"#;
+    assert_eq!(c.source, attendu);
+
+    // `() => abonner()` : la valeur rendue, si c'est une fonction, est le nettoyage.
+    let c = crate::convert_page(
+        "import { useEffect } from 'react';\nfunction abonner() { return () => {}; }\nexport default function P() { useEffect(() => abonner(), []); return <p>x</p>; }",
+        Path::new("page.tsx"),
+    )
+    .unwrap();
+    assert!(
+        c.source.contains("effect(() => { untrack(() => { const __nettoyage = (abonner()); if (typeof __nettoyage === \"function\") onCleanup(__nettoyage); }); });"),
+        "{}",
+        c.source
+    );
+
+    let refus = [
+        ("useEffect(() => {});", "useEffect sans tableau de dépendances (à chaque rendu : pas d'équivalent en natif)"),
+        ("useEffect(async () => {}, []);", "useEffect sans fonction simple (sans paramètre, pas async)"),
+        ("useEffect(() => {}, [props.id]);", "useEffect avec une dépendance qui n'est pas un simple nom"),
+        ("useEffect(() => { return 3; }, []);", "useEffect qui rend autre chose qu'une fonction de nettoyage"),
+        ("useEffect(() => { fetch('/api'); }, []);", "fetch (API du navigateur, absente de l'app native)"),
+        (
+            "useEffect(() => { const t = setTimeout(() => {}, 9); }, []);",
+            "setTimeout (API du navigateur, absente de l'app native)",
+        ),
+        ("useEffect(() => { document.title = 'x'; }, []);", "document (API du navigateur, absente de l'app native)"),
+        ("const t = useMemo(() => 1);", "useMemo sans tableau de dépendances"),
+        ("useMemo(() => 1, []);", "useMemo sans `const x = useMemo(…)`"),
+        ("const f = useCallback(g, []);", "useCallback sans fonction"),
+    ];
+    for (corps, raison) in refus {
+        let code = format!(
+            "import {{ useCallback, useEffect, useMemo }} from 'react';\nconst g = 1;\nexport default function P(props: {{ id: string }}) {{ {corps} return <p>x</p>; }}"
+        );
+        assert_eq!(crate::convert_page(&code, Path::new("page.tsx")).unwrap_err(), raison, "{corps}");
+    }
+    // Un nom local qui masque un nom du navigateur n'est pas refusé.
+    let c = crate::convert_page(
+        "function fetch(x: string) { return x; }\nexport default function P() { return <p>{fetch(\"a\")}</p>; }",
+        Path::new("page.tsx"),
+    );
+    assert!(c.is_ok(), "{c:?}");
 }

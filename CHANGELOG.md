@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` convertit `useEffect`, `useMemo` et `useCallback`** (B-101c4).
+  - `useEffect(f, [n])` devient un `effect` relancé par ses seules dépendances d'état, comme
+    dans React (`untrack` pour le reste).
+  - Le `return () => …` de nettoyage devient `onCleanup(…)`.
+  - `useMemo` devient `memo` (lu `t()`), et `useCallback(f, [..])` devient `f`.
+  - Les API du navigateur absentes de l'app native (`fetch`, `setTimeout`, `window`,
+    `document`, `localStorage`…) sont refusées avec leur nom, au lieu d'un plantage au
+    démarrage.
+  - Un effet sans tableau de dépendances garde l'ébauche.
 - **`naflow init --natif` reprend les fichiers importés par une page convertie**
   (B-101c3).
   - Les composants voisins (`./carte`), les alias de `tsconfig.json` (`@/lib/donnees`) et

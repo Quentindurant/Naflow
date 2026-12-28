@@ -12,6 +12,28 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-28 (3) — `useEffect`, `useMemo`, `useCallback` dans la conversion (B-101c4)
+- Élément : B-101c4 (priorité n° 1 : web → mobile).
+- Fait :
+  - `useEffect(f, [deps])` devient `effect(() => { deps.get(); untrack(f) })`. Comme dans
+    React, seules les dépendances d'état relancent l'effet. Sans `untrack`, un effet qui
+    écrit l'état qu'il lit bouclerait.
+  - `return () => …` devient `onCleanup`. Un effet à corps-expression (`() => abonner()`)
+    garde sa fonction de nettoyage.
+  - `useMemo` devient `memo` (lu `t()`), `useCallback(f)` devient `f`.
+  - Les API du navigateur absentes de QuickJS (`fetch`, `setTimeout`, `window`…) sont
+    refusées, ce qui évite un plantage au démarrage.
+  - Correctif en cours de route : deux insertions à la même position, dans le mauvais
+    ordre (corps-expression).
+- Vérifié :
+  - sorties exactes et 10 refus ;
+  - de bout en bout (Node), l'effet n'est pas relancé par un état hors des dépendances,
+    l'est pour `n`, et son nettoyage passe avant chaque relance ;
+  - ce test échoue sans `untrack` ;
+  - tests, fmt, clippy, MSRV 1.97.
+- PR : [#90](https://github.com/Quentindurant/Naflow/pull/90).
+- Prochain passage : B-101c5 (`process.env.NEXT_PUBLIC_*`) ou B-101c6 (`@naflow/bridge`).
+
 ## 2026-12-28 (2) — Fichiers importés repris par la conversion (B-101c3)
 - Élément : B-101c3 (priorité n° 1 : web → mobile).
 - Fait :
