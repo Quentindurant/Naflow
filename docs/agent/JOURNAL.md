@@ -29,7 +29,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - capture regardée ;
   - tests unitaire, CLI, et de bout en bout (bouton converti bloqué puis réactivé) ;
   - tests, fmt, clippy, MSRV 1.97.
-- PR : [#88](https://github.com/Quentindurant/Naflow/pull/88).
+- PR : [#88](https://github.com/Quentindurant/Naflow/pull/88), fusionnée (14 jobs verts).
 - Prochain passage : B-101c3 (composants importés) ou B-076c (transitions).
 
 ## 2026-12-27 (4) — `useState` → `signal` dans la conversion (B-101c2)
