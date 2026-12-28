@@ -31,7 +31,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
     l'est pour `n`, et son nettoyage passe avant chaque relance ;
   - ce test échoue sans `untrack` ;
   - tests, fmt, clippy, MSRV 1.97.
-- PR : [#90](https://github.com/Quentindurant/Naflow/pull/90).
+- PR : [#90](https://github.com/Quentindurant/Naflow/pull/90), fusionnée (14 jobs verts).
 - Prochain passage : B-101c5 (`process.env.NEXT_PUBLIC_*`) ou B-101c6 (`@naflow/bridge`).
 
 ## 2026-12-28 (2) — Fichiers importés repris par la conversion (B-101c3)
