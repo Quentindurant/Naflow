@@ -243,7 +243,8 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 ```
 
 - Une page **simple** est **convertie**. Elle est faite de balises HTML, de texte et
-  d'état `useState`, sans autre hook de React ni composant `async` (un gestionnaire
+  de hooks `useState`, `useEffect`, `useMemo` et `useCallback`, sans autre hook de React
+  ni composant `async` (un gestionnaire
   `onClick={async () => …}` passe). `next/link` et `useRouter`, `useParams`,
   `usePathname` de `next/navigation` passent aussi. Ses balises deviennent les composants
   de `@naflow/ui` :
@@ -278,6 +279,22 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 
   Une lecture hors du JSX et hors d'une fonction (`const double = n * 2`) n'est pas
   convertie : elle se réécrit avec `memo`.
+
+  Les effets gardent la règle de React : **seules les dépendances listées relancent
+  l'effet**. Une dépendance qui n'est pas un état (une propriété, une constante) ne change
+  jamais en natif, puisque le composant ne s'exécute qu'une fois.
+
+  | Site (React) | Écran natif |
+  |---|---|
+  | `useEffect(() => { … }, [n])` | `effect(() => { n.get(); untrack(() => { … }); })` |
+  | `return () => fermer()` dans l'effet | `onCleanup(() => fermer())` (avant chaque relance, et à la sortie de l'écran) |
+  | `const t = useMemo(() => n * 3, [n])` | `const t = memo(() => n.get() * 3)`, lu `t()` |
+  | `const f = useCallback(() => …, [])` | `const f = () => …` |
+
+  Un effet sans tableau de dépendances (relancé à chaque rendu) n'a pas d'équivalent : la
+  page reste une ébauche. Les API du navigateur absentes de l'app native (`fetch`,
+  `setTimeout`, `window`, `document`, `localStorage`…) sont refusées avec leur nom. Sans
+  ce refus, l'app planterait au démarrage.
 - Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
   Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
   (conversion à venir)`, ici pour `useEffect`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec
@@ -299,8 +316,9 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   (`apps/web/lib/produits.ts : process.env (variables d'environnement : à venir)`). Rien
   n'est lu hors du dépôt.
 
-La conversion de `useEffect`, des variables `process.env.NEXT_PUBLIC_*` et de
-`@naflow/bridge` viendra ensuite (B-101c4 à c6).
+La conversion des variables `process.env.NEXT_PUBLIC_*` et de `@naflow/bridge` viendra
+ensuite (B-101c5, B-101c6). `fetch` et les minuteries attendent leur arrivée dans l'app
+native (B-027).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte

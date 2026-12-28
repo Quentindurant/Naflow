@@ -11,6 +11,13 @@
 //! l'état est enveloppée dans une fonction (`{() => (…)}`) pour se mettre à jour seule. Une
 //! lecture hors du JSX et hors d'une fonction (`const double = x * 2`) n'est pas convertie.
 //!
+//! B-101c4 : `useEffect(f, [a, b])` devient `effect(() => { a.get(); b.get(); untrack(f') })`.
+//! Seuls les états listés relancent l'effet, comme dans React ; une dépendance qui n'est pas
+//! un état (une propriété, une constante) ne change jamais en natif. Le `return () => …`
+//! de nettoyage devient `onCleanup(…)`. `useMemo(f, [..])` devient `memo(f)`, lu `x()`.
+//! `useCallback(f, [..])` devient `f` (le composant ne s'exécute qu'une fois). Les API du
+//! navigateur absentes de l'app native (`fetch`, `setTimeout`, `window`…) sont refusées.
+//!
 //! Une page qui demande plus (autres hooks de React, `async`, import d'un autre fichier,
 //! balise sans équivalent…) n'est pas convertie : la raison est rendue, et `naflow init`
 //! garde alors l'écran-ébauche. Le code converti garde la mise en page du site.
@@ -56,6 +63,27 @@ const INLINE: [&str; 9] = ["span", "strong", "em", "b", "i", "small", "code", "u
 const KEPT: [&str; 3] = ["key", "onClick", "disabled"];
 /// Attributs retirés sans changer le comportement : l'apparence et l'identification.
 const COSMETIC: [&str; 7] = ["className", "class", "style", "id", "title", "role", "tabIndex"];
+/// Hooks de React convertis.
+const REACT_HOOKS: [&str; 4] = ["useState", "useEffect", "useMemo", "useCallback"];
+/// Noms globaux du navigateur absents de l'app native : un code qui les utilise planterait.
+const BROWSER: [&str; 16] = [
+    "window",
+    "document",
+    "localStorage",
+    "sessionStorage",
+    "navigator",
+    "location",
+    "history",
+    "fetch",
+    "XMLHttpRequest",
+    "setTimeout",
+    "setInterval",
+    "clearTimeout",
+    "clearInterval",
+    "requestAnimationFrame",
+    "alert",
+    "WebSocket",
+];
 /// Ce que `@naflow/ui` fournit pour `next/navigation`.
 const NAVIGATION: [&str; 3] = ["useRouter", "useParams", "usePathname"];
 
@@ -244,8 +272,11 @@ struct Converter<'s> {
     /// Nombre de déclarations de chaque nom : un état n'est converti que si son nom est
     /// unique dans la page (pas de masquage possible).
     binding_counts: HashMap<String, u32>,
-    /// États (`useState`) : nom → profondeur de fonction de la déclaration.
-    states: HashMap<String, u32>,
+    /// États (`useState`, `useMemo`) : nom → profondeur de fonction de la déclaration, et
+    /// lecture (`.get()` pour un signal, `()` pour un memo).
+    states: HashMap<String, (u32, &'static str)>,
+    /// Profondeur de fonction du corps des effets en cours (son `return` est le nettoyage).
+    effect_depths: Vec<u32>,
     /// Fonctions de mise à jour (`setX`) → nom de l'état.
     setters: HashMap<String, String>,
     /// Profondeur de fonctions imbriquées.
@@ -287,6 +318,7 @@ impl<'s> Converter<'s> {
             error: None,
             binding_counts: HashMap::new(),
             states: HashMap::new(),
+            effect_depths: Vec::new(),
             setters: HashMap::new(),
             fn_depth: 0,
             containers: Vec::new(),
@@ -371,12 +403,12 @@ impl<'a> Visit<'a> for Converter<'_> {
                 }
             }
             "react" => {
-                // Seul `useState` est converti ; l'import disparaît.
+                // Les hooks convertis ; l'import disparaît.
                 for s in it.specifiers.iter().flatten() {
                     match s {
                         ImportDeclarationSpecifier::ImportSpecifier(s) if s.import_kind.is_type() => {}
                         ImportDeclarationSpecifier::ImportSpecifier(s)
-                            if crate::module_export_name(&s.imported) == "useState" => {}
+                            if REACT_HOOKS.contains(&crate::module_export_name(&s.imported)) => {}
                         _ => self.fail(format!("{} de react (conversion à venir)", s.local().name)),
                     }
                 }
@@ -423,6 +455,9 @@ impl<'a> Visit<'a> for Converter<'_> {
         let Some(Expression::CallExpression(call)) = &it.init else {
             return walk::walk_variable_declarator(self, it);
         };
+        if matches!(&call.callee, Expression::Identifier(id) if id.name == "useMemo") {
+            return self.convert_memo(it, call);
+        }
         if !matches!(&call.callee, Expression::Identifier(id) if id.name == "useState") {
             return walk::walk_variable_declarator(self, it);
         }
@@ -460,7 +495,7 @@ impl<'a> Visit<'a> for Converter<'_> {
         {
             return self.fail("useState avec une fonction d'initialisation".into());
         }
-        self.states.insert(value.to_string(), self.fn_depth);
+        self.states.insert(value.to_string(), (self.fn_depth, ".get()"));
         if let Some(setter) = setter {
             self.setters.insert(setter.to_string(), value.to_string());
         }
@@ -483,7 +518,10 @@ impl<'a> Visit<'a> for Converter<'_> {
         if self.setters.contains_key(name) {
             return self.fail(format!("{name} utilisé sans être appelé"));
         }
-        let Some(&depth) = self.states.get(name) else { return };
+        if BROWSER.contains(&name) && !self.binding_counts.contains_key(name) {
+            return self.fail(format!("{name} (API du navigateur, absente de l'app native)"));
+        }
+        let Some(&(depth, read)) = self.states.get(name) else { return };
         match self.containers.last_mut() {
             // Lue directement dans une expression du JSX : l'expression devient réactive.
             Some((d, wrap)) if *d == self.fn_depth => *wrap = true,
@@ -491,7 +529,28 @@ impl<'a> Visit<'a> for Converter<'_> {
             _ if self.fn_depth > depth => {}
             _ => return self.fail(format!("lecture de {name} hors du JSX (à réécrire avec memo)")),
         }
-        self.edits.push((it.span.start, it.span.end, format!("{name}.get()")));
+        self.edits.push((it.span.start, it.span.end, format!("{name}{read}")));
+    }
+
+    fn visit_return_statement(&mut self, it: &oxc_ast::ast::ReturnStatement<'a>) {
+        // Le `return` du corps d'un effet : son nettoyage, `onCleanup(…)`.
+        if self.effect_depths.last() == Some(&self.fn_depth) {
+            if let Some(argument) = &it.argument {
+                if !matches!(
+                    argument,
+                    Expression::ArrowFunctionExpression(_)
+                        | Expression::FunctionExpression(_)
+                        | Expression::Identifier(_)
+                ) {
+                    return self.fail("useEffect qui rend autre chose qu'une fonction de nettoyage".into());
+                }
+                self.needed.insert("onCleanup");
+                let span = argument.span();
+                self.edits.push((it.span.start, span.start, "{ onCleanup(".into()));
+                self.edits.push((span.end, it.span.end, "); return; }".into()));
+            }
+        }
+        walk::walk_return_statement(self, it);
     }
 
     fn visit_static_member_expression(&mut self, it: &oxc_ast::ast::StaticMemberExpression<'a>) {
@@ -568,8 +627,21 @@ impl<'a> Visit<'a> for Converter<'_> {
                 return;
             }
             let name = id.name.as_str();
-            if name == "useState" {
-                return self.fail("useState sans `const [x, setX] = …`".into());
+            match name {
+                "useState" => return self.fail("useState sans `const [x, setX] = …`".into()),
+                "useMemo" => return self.fail("useMemo sans `const x = useMemo(…)`".into()),
+                "useEffect" | "useLayoutEffect" => return self.convert_effect(it),
+                "useCallback" => {
+                    // Le composant ne s'exécute qu'une fois : la fonction suffit.
+                    let Some(callback) = it.arguments.first().filter(|a| is_function(a)) else {
+                        return self.fail("useCallback sans fonction".into());
+                    };
+                    let span = callback.span();
+                    self.edits.push((it.span.start, span.start, String::new()));
+                    self.edits.push((span.end, it.span.end, String::new()));
+                    return self.visit_argument(callback);
+                }
+                _ => {}
             }
             let hook = name.len() > 3 && name.starts_with("use") && name[3..].starts_with(|c: char| c.is_uppercase());
             if hook && !NAVIGATION.contains(&name) {
@@ -691,7 +763,99 @@ impl<'a> Visit<'a> for Converter<'_> {
     }
 }
 
+/// `() => …` ou `function () {…}`.
+fn is_function(argument: &Argument) -> bool {
+    matches!(argument, Argument::ArrowFunctionExpression(_) | Argument::FunctionExpression(_))
+}
+
 impl Converter<'_> {
+    /// Le tableau de dépendances d'un hook : la lecture des états qu'il liste (`a.get(); `).
+    /// `None` : un élément qui n'est pas un simple nom.
+    fn dependency_reads(&self, deps: &oxc_ast::ast::ArrayExpression) -> Option<String> {
+        let mut reads = String::new();
+        for element in &deps.elements {
+            let oxc_ast::ast::ArrayExpressionElement::Identifier(id) = element else { return None };
+            // Une propriété ou une constante ne change pas : le composant ne s'exécute qu'une fois.
+            if let Some((_, read)) = self.states.get(id.name.as_str()) {
+                reads.push_str(&format!("{}{read}; ", id.name));
+            }
+        }
+        Some(reads)
+    }
+
+    /// `useEffect(f, [a])` → `effect(() => { a.get(); untrack(f) })`, nettoyage compris.
+    fn convert_effect(&mut self, it: &CallExpression) {
+        let [callback, Argument::ArrayExpression(deps)] = it.arguments.as_slice() else {
+            return self
+                .fail("useEffect sans tableau de dépendances (à chaque rendu : pas d'équivalent en natif)".into());
+        };
+        let reads = match callback {
+            Argument::ArrowFunctionExpression(f) if f.params.items.is_empty() && !f.r#async => {
+                self.dependency_reads(deps)
+            }
+            Argument::FunctionExpression(f) if f.params.items.is_empty() && !f.r#async => self.dependency_reads(deps),
+            _ => return self.fail("useEffect sans fonction simple (sans paramètre, pas async)".into()),
+        };
+        let Some(reads) = reads else {
+            return self.fail("useEffect avec une dépendance qui n'est pas un simple nom".into());
+        };
+        for name in ["effect", "untrack"] {
+            self.needed.insert(name);
+        }
+        // Avant la fin de `untrack(…)`, à la même position : le corps se ferme d'abord.
+        if let Argument::ArrowFunctionExpression(f) = callback {
+            if !matches!(f.body, oxc_ast::ast::ArrowFunctionBody::FunctionBody(_)) {
+                // `() => abonner()` : la valeur rendue, si c'est une fonction, est le nettoyage.
+                {
+                    let e = f.body.span();
+                    self.needed.insert("onCleanup");
+                    self.edits.push((e.start, e.start, "{ const __nettoyage = (".into()));
+                    self.edits.push((
+                        e.end,
+                        e.end,
+                        "); if (typeof __nettoyage === \"function\") onCleanup(__nettoyage); }".into(),
+                    ));
+                }
+            }
+        }
+        let callee = it.callee.span();
+        self.edits.push((callee.start, callee.end, "effect".into()));
+        let span = callback.span();
+        self.edits.push((span.start, span.start, format!("() => {{ {reads}untrack(")));
+        self.edits.push((span.end, span.end, "); }".into()));
+        // Les dépendances disparaissent : les états qu'elles listent sont lus plus haut.
+        self.edits.push((span.end, it.span.end - 1, String::new()));
+        self.effect_depths.push(self.fn_depth + 1);
+        self.visit_argument(callback);
+        self.effect_depths.pop();
+    }
+
+    /// `const t = useMemo(f, [..])` → `const t = memo(f)`, lu `t()`.
+    fn convert_memo(&mut self, it: &VariableDeclarator, call: &CallExpression) {
+        let BindingPattern::BindingIdentifier(id) = &it.id else {
+            return self.fail("useMemo sans `const x = useMemo(…)`".into());
+        };
+        let name = id.name.as_str();
+        if self.binding_counts.get(name).copied().unwrap_or(0) > 1 {
+            return self.fail(format!("{name} est déclaré plusieurs fois"));
+        }
+        let [callback, Argument::ArrayExpression(_)] = call.arguments.as_slice() else {
+            return self.fail("useMemo sans tableau de dépendances".into());
+        };
+        if !is_function(callback) {
+            return self.fail("useMemo sans fonction".into());
+        }
+        self.bound.insert(name.to_string());
+        self.needed.insert("memo");
+        let callee = call.callee.span();
+        self.edits.push((callee.start, callee.end, "memo".into()));
+        let span = callback.span();
+        // Les dépendances disparaissent : `memo` suit seul les signaux qu'il lit.
+        self.edits.push((span.end, call.span.end - 1, String::new()));
+        self.visit_argument(callback);
+        self.states.insert(name.to_string(), (self.fn_depth, "()"));
+    }
+
     /// Retire des attributs, avec l'espace qui les précède.
     fn remove_spans(&mut self, spans: &[(u32, u32)]) {
         for &(start, end) in spans {

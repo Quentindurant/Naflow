@@ -632,3 +632,33 @@ fn app_native_avec_fichiers_importes() {
     assert!(h.has_text("Voir pain"), "chaque carte a son propre état");
     std::fs::remove_dir_all(&depot).unwrap();
 }
+
+/// Une page Next.js avec `useEffect`, `useMemo` et `useCallback`, convertie (B-101c4),
+/// compilée et touchée : l'effet ne se relance que pour ses dépendances, comme dans React,
+/// et son nettoyage passe avant chaque relance.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn page_next_avec_effet_convertie() {
+    let page = include_str!("../../naflow-next/src/fixtures/panier.tsx");
+    let converti = naflow_next::convert_page(page, Path::new("page.tsx")).expect("page convertie");
+    let source = format!("{}\nimport {{ mount }} from \"@naflow/ui\";\nmount(Panier);\n", converti.source);
+    let js = compile("panier-converti", &source);
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Total : 2"), "useMemo → memo : 1 × 3 − 1");
+    assert!(h.has_text("bon marché"));
+    assert!(h.has_text("effet pour n = 1, autre = 0"), "l'effet s'exécute au montage");
+    assert!(h.has_text("Nettoyages : 0"));
+    h.tap_text("Autre");
+    h.frame();
+    assert!(h.has_text("effet pour n = 1, autre = 0"), "autre n'est pas une dépendance : pas de relance");
+    assert!(h.has_text("Nettoyages : 0"));
+    h.tap_text("Plus");
+    h.frame();
+    assert!(h.has_text("effet pour n = 2, autre = 1"), "n change : l'effet se relance (et lit autre)");
+    assert!(h.has_text("Nettoyages : 1"), "le nettoyage passe avant la relance");
+    assert!(h.has_text("Total : 5"));
+    h.tap_text("Plus");
+    h.frame();
+    assert!(h.has_text("Total : 8") && h.has_text("cher"), "memo suit n");
+    assert!(h.has_text("Nettoyages : 2"));
+}
