@@ -97,7 +97,7 @@ export default function Page() {
 **Propriétés communes** : `gap`, `padding` (et `paddingX`…), `margin`, `width`, `height`,
 `grow`, `fill`, `center`, `alignCenter`, `justifyBetween`… ; `bg`, `color` (`#RRGGBB`),
 `radius`, `opacity`, `elevation` ; `size`, `bold`, `semibold` ; `label` (pour les tests) ;
-`onClick`. Chacune accepte une valeur, une fonction ou un signal. Les types sont complets :
+`onClick` ; `disabled` (appuis ignorés, rendu estompé, comme en HTML). Chacune accepte une valeur, une fonction ou un signal. Les types sont complets :
 l'éditeur propose et vérifie tout.
 
 ## Plusieurs écrans

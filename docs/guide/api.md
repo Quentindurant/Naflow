@@ -123,6 +123,7 @@ Les valeurs sont en **points logiques** (dp sur Android, pt sur iOS).
 | `clip()` | Coupe les enfants qui débordent (avec coins arrondis) |
 | `translate`, `translate_x`, `translate_y`, `scale` | Transformations |
 | `pressed_scale(s)`, `pressed_opacity(o)` | Retour visuel à l'appui |
+| `disabled(v)` | Désactivé (valeur ou signal) : les appuis sur l'élément et ses descendants sont ignorés, il est peint à 40 % d'opacité |
 
 Couleurs : `Color::hex(0x6750A4)`, `Color::rgb(103, 80, 164)`, `Color::rgba(…)`,
 `.with_alpha(0.5)`, `.lerp(autre, t)`, `.darken(t)`. Thème : `theme::PRIMARY`,

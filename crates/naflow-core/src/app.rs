@@ -209,6 +209,8 @@ impl App {
                 .iter()
                 .copied()
                 .find(|a| t.nodes[*a].handlers.is_pressable() || t.nodes[*a].visual.pressed_bg.is_some());
+            // Un élément désactivé (lui ou un parent) ignore l'appui, sans le passer au-dessous.
+            let pressable = pressable.filter(|_| !chain.iter().any(|a| t.nodes[*a].visual.disabled));
             let scroll =
                 chain.iter().copied().find(|a| t.nodes[*a].scroll.as_ref().map(|s| s.max > 0.0).unwrap_or(false));
             if let Some(s) = scroll {
@@ -365,10 +367,12 @@ impl App {
         let Some(p) = press.pressable else { return };
         let (click, release) = with_tree(|t| {
             let inside = t.hit_test(pos).map(|h| t.ancestors(h).contains(&p)).unwrap_or(false);
+            // Désactivé pendant l'appui (lui ou un parent) : pas de clic.
+            let disabled = t.ancestors(p).iter().any(|a| t.nodes[*a].visual.disabled);
             let Some(n) = t.nodes.get_mut(p) else { return (None, None) };
             n.pressed = false;
             t.needs_paint = true;
-            let click = if inside { n.handlers.on_click.clone() } else { None };
+            let click = if inside && !disabled { n.handlers.on_click.clone() } else { None };
             (click, n.handlers.on_press_change.clone())
         });
         batch(|| {

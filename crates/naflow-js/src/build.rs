@@ -295,6 +295,7 @@ fn apply(mut el: Element, props: &Map<String, Value>) -> Element {
             "fill" | "fillWidth" | "center" | "alignStart" | "alignCenter" | "alignEnd" | "justifyCenter"
             | "justifyBetween" | "justifyEnd" | "wrap" | "clip" | "bold" | "semibold" | "medium" | "textCenter" => el,
             "hidden" => el.hidden(prop(v, |v| v.as_bool().unwrap_or(false))),
+            "disabled" => el.disabled(prop(v, |v| v.as_bool().unwrap_or(false))),
             "label" => el.label(as_string(v)),
             "placeholder" => el.placeholder(as_string(v)),
             // Événements.

@@ -76,3 +76,45 @@ fn une_zone_defilante_masquee_garde_sa_position() {
         position.get_untracked()
     );
 }
+
+/// `disabled` (B-105b) : un appui sur un élément désactivé, ou sur un descendant d'un
+/// conteneur désactivé, est ignoré ; réactivé, il refonctionne.
+#[test]
+fn un_element_desactive_ignore_les_appuis() {
+    /// Le compteur, le bouton désactivé, le bloc désactivé.
+    type Etat = (Signal<u32>, Signal<bool>, Signal<bool>);
+    thread_local! {
+        static ETAT: Cell<Option<Etat>> = const { Cell::new(None) };
+    }
+    let mut h = Headless::new(
+        || {
+            let n = signal(0u32);
+            let bouton_off = signal(true);
+            let bloc_off = signal(false);
+            ETAT.with(|e| e.set(Some((n, bouton_off, bloc_off))));
+            col((
+                text(move || format!("Envois : {}", n.get())),
+                button("Envoyer").on_click(move || n.update(|v| *v += 1)).disabled(move || bouton_off.get()),
+                col(button("Dedans").on_click(move || n.update(|v| *v += 10))).disabled(move || bloc_off.get()),
+            ))
+        },
+        390,
+        844,
+        2.0,
+    )
+    .unwrap();
+    let (n, bouton_off, bloc_off) = ETAT.with(|e| e.get()).unwrap();
+    h.tap_text("Envoyer");
+    assert_eq!(n.get_untracked(), 0, "désactivé : pas de clic");
+    assert!(h.has_text("Envois : 0"));
+    bouton_off.set(false);
+    h.frame();
+    h.tap_text("Envoyer");
+    assert_eq!(n.get_untracked(), 1, "réactivé : le clic passe");
+    h.tap_text("Dedans");
+    assert_eq!(n.get_untracked(), 11);
+    bloc_off.set(true);
+    h.frame();
+    h.tap_text("Dedans");
+    assert_eq!(n.get_untracked(), 11, "un conteneur désactivé bloque ses descendants");
+}

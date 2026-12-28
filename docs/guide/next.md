@@ -256,8 +256,13 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   | `<button>`, `<hr>` | `<Button>`, `<Divider>` |
   | `<strong>`, `<em>`, `<br>` dans un texte | retirés (un texte natif a un seul style), `{"\n"}` |
 
-  Les attributs sans équivalent (`className`, `style`, `id`…) sont retirés et listés en
-  tête de l'écran : les styles se refont avec `bg`, `padding`, `color`… de `@naflow/ui`.
+  Les attributs de style (`className`, `style`, `id`, `aria-*`…) sont retirés et listés en
+  tête de l'écran : ils se refont avec `bg`, `padding`, `color`… de `@naflow/ui`.
+  `disabled` est gardé (réactif s'il lit l'état). Un attribut de **comportement** sans
+  équivalent (`onSubmit`, `type="submit"`, `required`, `onChange`…) n'est jamais rangé
+  parmi les styles. Il est signalé à part, en tête de l'écran (« ⚠️ Comportements
+  perdus ») et dans le terminal (`⚠️  /contact : comportements perdus (onSubmit, type)`),
+  car l'écran ne fait plus ce que faisait la page.
 
   L'état de React devient un **signal** : un composant Naflow ne s'exécute qu'une fois, et
   ce qui lit le signal se met à jour seul.

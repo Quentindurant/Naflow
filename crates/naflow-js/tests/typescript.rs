@@ -576,7 +576,13 @@ fn page_next_avec_etat_convertie() {
     h.tap_text("+1");
     h.frame();
     assert!(h.has_text("Beaucoup"), "le texte imbriqué suit n");
+    h.tap_text("+1");
+    h.frame();
+    assert!(h.has_text("Compteur : 3"), "disabled={{n >= 3}} (B-105b) : le bouton ne répond plus");
     h.tap_text("Remettre à zéro");
     h.frame();
     assert!(h.has_text("Compteur : 0") && h.has_text("Peu"));
+    h.tap_text("+1");
+    h.frame();
+    assert!(h.has_text("Compteur : 1"), "réactivé quand n repasse sous 3");
 }

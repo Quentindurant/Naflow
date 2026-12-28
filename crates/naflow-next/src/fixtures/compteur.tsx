@@ -10,7 +10,7 @@ export default function Compteur() {
     <main className="page">
       <h1>Bonjour {nom}</h1>
       <p>Compteur : {n}</p>
-      <button onClick={() => setN((v) => v + 1)}>+1</button>
+      <button disabled={n >= 3} onClick={() => setN((v) => v + 1)}>+1</button>
       <button onClick={() => setN(n - 1)}>-1</button>
       <button onClick={remettre}>Remettre à zéro</button>
       <button onClick={() => setOuvert(!ouvert)}>Détails</button>

@@ -565,6 +565,8 @@ export interface BoxProps {
   wrap?: boolean;
   clip?: boolean;
   hidden?: Reactive<boolean>;
+  /** Désactive l'élément (comme `disabled` en HTML) : appuis ignorés, rendu estompé. */
+  disabled?: Reactive<boolean>;
   /** Couleur de fond : `#RRGGBB`, `#RRGGBBAA`, `white`… */
   bg?: Reactive<string>;
   radius?: Reactive<number>;

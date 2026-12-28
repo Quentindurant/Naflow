@@ -22,8 +22,8 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrowFunctionExpression, BindingIdentifier, BindingPattern, CallExpression, Expression, Function,
     IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier, JSXAttribute, JSXAttributeItem,
-    JSXAttributeName, JSXChild, JSXElement, JSXElementName, JSXExpression, JSXExpressionContainer, ObjectProperty,
-    VariableDeclarator,
+    JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, JSXElementName, JSXExpression, JSXExpressionContainer,
+    ObjectProperty, VariableDeclarator,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
@@ -35,8 +35,11 @@ use oxc_syntax::scope::ScopeFlags;
 pub struct Conversion {
     /// Le code de l'écran natif.
     pub source: String,
-    /// Les attributs retirés, avec leur nombre (`className` ×3).
+    /// Les attributs de style retirés, avec leur nombre (`className` ×3).
     pub dropped: BTreeMap<String, u32>,
+    /// Les attributs de **comportement** retirés (`onSubmit`, `required`, `type="submit"`…) :
+    /// l'écran converti ne fait plus ce que faisait la page (B-105a). À signaler.
+    pub lost: BTreeMap<String, u32>,
     /// Une mise en forme en ligne (`<strong>` dans un `<p>`) a été retirée : un texte natif
     /// n'a qu'un style.
     pub inline_removed: bool,
@@ -49,8 +52,10 @@ const CONTAINERS: [&str; 14] =
 const TEXTS: [&str; 6] = ["p", "label", "pre", "blockquote", "figcaption", "dd"];
 /// Mise en forme en ligne : retirée dans un texte, un texte à elle seule ailleurs.
 const INLINE: [&str; 9] = ["span", "strong", "em", "b", "i", "small", "code", "u", "mark"];
-/// Attributs gardés : le reste (styles, `id`, `aria-*`…) n'a pas d'équivalent direct.
-const KEPT: [&str; 2] = ["key", "onClick"];
+/// Attributs gardés : le reste n'a pas d'équivalent direct.
+const KEPT: [&str; 3] = ["key", "onClick", "disabled"];
+/// Attributs retirés sans changer le comportement : l'apparence et l'identification.
+const COSMETIC: [&str; 7] = ["className", "class", "style", "id", "title", "role", "tabIndex"];
 /// Ce que `@naflow/ui` fournit pour `next/navigation`.
 const NAVIGATION: [&str; 3] = ["useRouter", "useParams", "usePathname"];
 
@@ -109,7 +114,7 @@ pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
         at = end;
     }
     out.push_str(&source[at..]);
-    Ok(Conversion { source: out, dropped: c.dropped, inline_removed: c.inline_removed })
+    Ok(Conversion { source: out, dropped: c.dropped, lost: c.lost, inline_removed: c.inline_removed })
 }
 
 struct Converter<'s> {
@@ -117,6 +122,7 @@ struct Converter<'s> {
     edits: Vec<(u32, u32, String)>,
     needed: BTreeSet<&'static str>,
     dropped: BTreeMap<String, u32>,
+    lost: BTreeMap<String, u32>,
     inline_removed: bool,
     /// Profondeur dans un texte (`Text`, `Button`) : seuls des textes y sont permis.
     text_depth: u32,
@@ -162,6 +168,7 @@ impl<'s> Converter<'s> {
             edits: Vec::new(),
             needed: BTreeSet::new(),
             dropped: BTreeMap::new(),
+            lost: BTreeMap::new(),
             inline_removed: false,
             text_depth: 0,
             unwrap_ok: HashSet::new(),
@@ -197,7 +204,15 @@ impl<'s> Converter<'s> {
                         continue;
                     }
                     src_hint.push((a.span.start, a.span.end));
-                    *self.dropped.entry(name).or_default() += 1;
+                    // `type="button"` ne change rien (pas de formulaire en natif) ; `type="submit"`, si.
+                    let plain_button = name == "type"
+                        && matches!(&a.value, Some(JSXAttributeValue::StringLiteral(v)) if v.value == "button");
+                    let cosmetic = COSMETIC.contains(&name.as_str())
+                        || name.starts_with("data-")
+                        || name.starts_with("aria-")
+                        || plain_button;
+                    let list = if cosmetic { &mut self.dropped } else { &mut self.lost };
+                    *list.entry(name).or_default() += 1;
                 }
             }
         }

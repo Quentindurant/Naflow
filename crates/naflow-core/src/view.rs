@@ -470,6 +470,12 @@ impl Element {
     pub fn elevation(self, level: impl IntoProp<f32>) -> Self {
         self.visual_prop(level, |v, l| v.shadow = if l > 0.0 { Some(Shadow::elevation(l)) } else { None })
     }
+    /// Désactive l'élément quand la valeur vaut `true` : les appuis sur lui et ses
+    /// descendants sont ignorés (ni clic ni retour visuel), et il est peint estompé. Comme
+    /// `disabled` d'un `<button>` HTML.
+    pub fn disabled(self, v: impl IntoProp<bool>) -> Self {
+        self.visual_prop(v, |vis, d| vis.disabled = d)
+    }
     pub fn opacity(self, o: impl IntoProp<f32>) -> Self {
         self.visual_prop(o, |v, o| v.opacity = o)
     }
