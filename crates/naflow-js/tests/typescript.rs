@@ -586,3 +586,49 @@ fn page_next_avec_etat_convertie() {
     h.frame();
     assert!(h.has_text("Compteur : 1"), "réactivé quand n repasse sous 3");
 }
+
+/// `naflow init --natif` (B-101c3) sur un petit site Next.js dont la page importe un
+/// composant avec état et des données (alias `@/`) : l'app générée se compile, s'affiche et
+/// réagit aux appuis.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn app_native_avec_fichiers_importes() {
+    let _un_a_la_fois = NPX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let depot = std::env::temp_dir().join(format!("naflow-js-init-fichiers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&depot);
+    for (chemin, contenu) in [
+        ("package.json", r#"{"dependencies": {"next": "16"}}"#),
+        (
+            "app/page.tsx",
+            "import { Carte } from \"@/components/carte\";\nimport { articles } from \"@/lib/donnees\";\nexport default function B() {\n  return <main><h1>Boutique</h1>{articles.map((a) => <Carte key={a} nom={a} />)}</main>;\n}\n",
+        ),
+        (
+            "components/carte.tsx",
+            "\"use client\";\nimport { useState } from \"react\";\nimport { prix } from \"../lib/donnees\";\nexport function Carte({ nom }: { nom: string }) {\n  const [vu, setVu] = useState(false);\n  return <div><p>{nom} : {prix(nom)}</p><button onClick={() => setVu(true)}>{vu ? `${nom} vu` : `Voir ${nom}`}</button></div>;\n}\n",
+        ),
+        ("lib/donnees.ts", "export const articles = [\"pain\", \"brioche\"];\nexport function prix(n: string) { return `${n.length} €`; }\n"),
+    ] {
+        std::fs::create_dir_all(depot.join(chemin).parent().unwrap()).unwrap();
+        std::fs::write(depot.join(chemin), contenu).unwrap();
+    }
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let args = ["init", "--natif", "--nom-affiche", "Boutique"].map(String::from).to_vec();
+    let code = naflow_cli::run(args, &naflow_cli::host::RealHost, &depot, &mut out, &mut err);
+    assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+
+    let mobile = depot.join("mobile");
+    let c = naflow_cli::typescript::bundle_command(&mobile);
+    let status = Command::new(&c.program).args(&c.args).current_dir(c.cwd.as_deref().unwrap()).status().unwrap();
+    assert!(status.success(), "esbuild a échoué sur l'app générée");
+    let js: &'static str =
+        Box::leak(std::fs::read_to_string(mobile.join(".naflow/bundle.js")).unwrap().into_boxed_str());
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    assert!(h.has_text("Boutique"));
+    assert!(h.has_text("pain : 4 €"), "données de lib/, reprises dans site/");
+    assert!(h.has_text("brioche : 7 €"));
+    h.tap_text("Voir brioche");
+    h.frame();
+    assert!(h.has_text("brioche vu"), "composant importé, état converti en signal");
+    assert!(h.has_text("Voir pain"), "chaque carte a son propre état");
+    std::fs::remove_dir_all(&depot).unwrap();
+}

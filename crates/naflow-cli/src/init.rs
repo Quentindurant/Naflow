@@ -163,12 +163,27 @@ fn attribute_list(list: &std::collections::BTreeMap<String, u32>) -> String {
 /// L'écran d'une page convertie (B-101c1) : un en-tête qui dit d'où il vient et ce qui a
 /// été retiré, puis le code converti.
 fn converted_screen(path: &str, source: &str, c: &naflow_next::Conversion) -> String {
-    let mut head = format!(
+    let head = format!(
         "{CONVERTED} « {} », converti par `naflow init --natif` depuis {}.\n\
          // Balises HTML remplacées par les composants de @naflow/ui : vérifie le rendu.\n",
         comment_safe(path),
         comment_safe(source)
     );
+    head + &conversion_notes(c) + "\n" + &c.source
+}
+
+/// Un fichier du site importé par un écran (B-101c3), converti.
+fn converted_module(origin: &str, c: &naflow_next::Conversion) -> String {
+    let head = format!(
+        "// Repris du site ({}) par `naflow init --natif`, importé par un écran converti.\n",
+        comment_safe(origin)
+    );
+    head + &conversion_notes(c) + "\n" + &c.source
+}
+
+/// Ce que la conversion a retiré : styles, comportements, mise en forme en ligne.
+fn conversion_notes(c: &naflow_next::Conversion) -> String {
+    let mut head = String::new();
     if !c.dropped.is_empty() {
         head.push_str(&format!(
             "// Attributs de style retirés (ils se refont avec bg, padding, color… de @naflow/ui) : {}.\n",
@@ -184,23 +199,18 @@ fn converted_screen(path: &str, source: &str, c: &naflow_next::Conversion) -> St
     if c.inline_removed {
         head.push_str("// Mise en forme en ligne (<strong>, <em>…) retirée : un texte natif a un seul style.\n");
     }
-    head.push('\n');
-    head + &c.source
+    head
 }
 
 /// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du
 /// site Next.js (`app/<route>/page.tsx`, comme le site), et le layout qui les relie.
 /// Une page simple (balises HTML et texte, B-101c1) est convertie
-/// ([`naflow_next::convert_page`]) ; les autres écrans sont des ébauches : ils nomment le
-/// fichier d'origine, la raison, et listent en commentaire ce qu'il faut y réécrire
-/// (`naflow analyser --natif`). `read` lit un fichier de l'app Next.js (chemin relatif). Les routes connectées et les routes
-/// API restent sur le site. `next_dir` : l'app Next.js, relative au dépôt (`apps/web`).
-pub fn native_screens(
-    report: &naflow_next::Report,
-    next_dir: &str,
-    display: &str,
-    read: &dyn Fn(&Path) -> Option<String>,
-) -> NativeScreens {
+/// ([`naflow_next::convert_route`]), avec les fichiers du dépôt qu'elle importe, repris
+/// dans `site/` (B-101c3). Les autres écrans sont des ébauches : ils nomment le fichier
+/// d'origine, la raison, et listent en commentaire ce qu'il faut y réécrire
+/// (`naflow analyser --natif`). `site` : le dossier de l'app Next.js. Les routes connectées
+/// et les routes API restent sur le site. `next_dir` : l'app Next.js, relative au dépôt (`apps/web`).
+pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &str, site: &Path) -> NativeScreens {
     use naflow_next::Verdict;
     let prefix = if next_dir.is_empty() { String::new() } else { format!("{next_dir}/") };
     let embedded: Vec<&naflow_next::Route> = report.routes.iter().filter(|r| r.verdict == Verdict::Embarquee).collect();
@@ -232,21 +242,28 @@ pub fn native_screens(
         let dir = route.path.trim_start_matches('/');
         let file =
             if dir.is_empty() { PathBuf::from("app/page.tsx") } else { Path::new("app").join(dir).join("page.tsx") };
-        let converted = match read(&route.file) {
-            Some(code) => naflow_next::convert_page(&code, &route.file),
-            None => Err("fichier illisible".into()),
-        };
-        let reason = match converted {
-            Ok(c) => {
-                if !c.lost.is_empty() {
-                    let names: Vec<&str> = c.lost.keys().map(String::as_str).collect();
-                    warnings.push(format!(
-                        "{} : comportements perdus ({})",
-                        naflow_next::display_safe(&route.path),
-                        naflow_next::display_safe(&names.join(", "))
-                    ));
+        let reason = match naflow_next::convert_route(site, &route.file, &file) {
+            Ok(r) => {
+                let mut lost = |c: &naflow_next::Conversion, place: &str| {
+                    if !c.lost.is_empty() {
+                        let names: Vec<&str> = c.lost.keys().map(String::as_str).collect();
+                        warnings.push(format!(
+                            "{place} : comportements perdus ({})",
+                            naflow_next::display_safe(&names.join(", "))
+                        ));
+                    }
+                };
+                lost(&r.page, &naflow_next::display_safe(&route.path));
+                for (target, origin, c) in &r.modules {
+                    // Un fichier partagé par plusieurs écrans n'est écrit qu'une fois.
+                    if files.iter().any(|(f, _)| f == target) {
+                        continue;
+                    }
+                    let origin = origin.display().to_string().replace('\\', "/");
+                    lost(c, &naflow_next::display_safe(&origin));
+                    files.push((target.clone(), converted_module(&origin, c)));
                 }
-                files.push((file, converted_screen(&route.path, &source, &c)));
+                files.push((file, converted_screen(&route.path, &source, &r.page)));
                 continue;
             }
             Err(reason) => reason,

@@ -16,7 +16,7 @@
 //! garde alors l'écran-ébauche. Le code converti garde la mise en page du site.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
@@ -59,8 +59,111 @@ const COSMETIC: [&str; 7] = ["className", "class", "style", "id", "title", "role
 /// Ce que `@naflow/ui` fournit pour `next/navigation`.
 const NAVIGATION: [&str; 3] = ["useRouter", "useParams", "usePathname"];
 
-/// Convertit le code d'une page (`page.tsx`). `Err` : pourquoi elle reste à réécrire.
+/// Convertit le code d'une page (`page.tsx`) seule : un import d'un autre fichier du site
+/// est refusé. `Err` : pourquoi elle reste à réécrire.
 pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
+    convert_with(source, path, &|_| LocalImport::NotLocal).map(|(c, _)| c)
+}
+
+/// Une route convertie avec les fichiers du dépôt qu'elle importe (B-101c3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteConversion {
+    /// La page.
+    pub page: Conversion,
+    /// Les fichiers importés, convertis : chemin dans l'app mobile (`site/lib/produits.ts`,
+    /// à l'image du dépôt), et ce chemin dans le dépôt (`lib/produits.ts`).
+    pub modules: Vec<(PathBuf, PathBuf, Conversion)>,
+}
+
+/// Dossier de l'app mobile où vont les fichiers du site importés par les écrans.
+pub const SITE_DIR: &str = "site";
+
+/// Convertit la page `page` (relative au projet Next.js `project`) qui ira en `screen`
+/// (relatif à l'app mobile, `app/produits/page.tsx`), avec les fichiers du dépôt qu'elle
+/// importe, de proche en proche (chemins relatifs, alias de `tsconfig.json`, paquets du
+/// monorepo). Chaque fichier repris va en `site/<chemin dans le dépôt>` ; ses imports sont
+/// réécrits en chemins relatifs. Rien n'est lu hors du dépôt. `Err` : la première raison,
+/// avec le fichier en cause s'il n'est pas la page.
+pub fn convert_route(project: &Path, page: &Path, screen: &Path) -> Result<RouteConversion, String> {
+    use crate::resolve::{read_capped, Resolved, Resolver, MAX_SOURCE};
+    let project = std::fs::canonicalize(project).map_err(|_| "projet illisible".to_string())?;
+    let resolver = Resolver::new(&project);
+    let root = resolver.root().to_path_buf();
+    let shown = |file: &Path| crate::slash_path(file.strip_prefix(&root).unwrap_or(file));
+    let mut queue: Vec<(PathBuf, PathBuf)> = vec![(project.join(page), screen.to_path_buf())];
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut result: Option<Conversion> = None;
+    let mut modules = Vec::new();
+    // Dans l'ordre des imports : la première raison donnée est la première rencontrée.
+    while !queue.is_empty() {
+        let (file, target) = queue.remove(0);
+        if seen.contains(&file) {
+            continue;
+        }
+        seen.push(file.clone());
+        let is_page = result.is_none() && modules.is_empty() && seen.len() == 1;
+        let context = |e: String| if is_page { e } else { format!("{} : {e}", shown(&file)) };
+        let source = read_capped(&file, MAX_SOURCE).ok_or_else(|| context("fichier illisible".into()))?;
+        let from = target.parent().map(Path::to_path_buf).unwrap_or_default();
+        let local = |spec: &str| match resolver.resolve(&file, spec) {
+            Resolved::Inside(real) => {
+                let inside = real.strip_prefix(&root).map(Path::to_path_buf).unwrap_or_default();
+                let new_place = Path::new(SITE_DIR).join(&inside).with_extension("");
+                let spec = import_path(&from, &new_place);
+                LocalImport::Inside { spec, file: real }
+            }
+            Resolved::Outside => LocalImport::Outside,
+            Resolved::NotFound => LocalImport::NotLocal,
+        };
+        let (conversion, deps) = convert_with(&source, &file, &local).map_err(context)?;
+        for dep in deps {
+            let inside = dep.strip_prefix(&root).map(Path::to_path_buf).unwrap_or_default();
+            queue.push((dep, Path::new(SITE_DIR).join(inside)));
+        }
+        if is_page {
+            result = Some(conversion);
+        } else {
+            let inside = file.strip_prefix(&root).map(Path::to_path_buf).unwrap_or_default();
+            modules.push((target, inside, conversion));
+        }
+    }
+    modules.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(RouteConversion { page: result.ok_or("page illisible")?, modules })
+}
+
+/// Chemin d'import de `to` depuis le dossier `from`, tous deux relatifs à l'app mobile :
+/// `../../site/lib/produits`, `./carte`.
+fn import_path(from: &Path, to: &Path) -> String {
+    let from: Vec<_> = from.components().collect();
+    let to: Vec<_> = to.components().collect();
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut parts: Vec<String> = vec!["..".into(); from.len() - common];
+    parts.extend(to[common..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()));
+    let path = parts.join("/");
+    if path.starts_with("..") {
+        path
+    } else {
+        format!("./{path}")
+    }
+}
+
+/// Ce que désigne un import pour la conversion.
+pub(crate) enum LocalImport {
+    /// Paquet npm, module de Next.js…
+    NotLocal,
+    /// Un fichier du dépôt, repris : son nouveau chemin d'import et son chemin réel.
+    Inside { spec: String, file: PathBuf },
+    /// Hors du dépôt : pas lu.
+    Outside,
+}
+
+/// Convertit un fichier ; `local` dit où mènent ses imports. Rend aussi les fichiers du
+/// dépôt importés, à convertir à leur tour.
+pub(crate) fn convert_with(
+    source: &str,
+    path: &Path,
+    local: &dyn Fn(&str) -> LocalImport,
+) -> Result<(Conversion, Vec<PathBuf>), String> {
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
     // Next.js accepte le JSX dans les fichiers `.js`.
     let source_type = if source_type.is_typescript() { source_type } else { source_type.with_jsx(true) };
@@ -70,7 +173,7 @@ pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
         return Err("le fichier ne se lit pas".into());
     }
     let program = parsed.program;
-    let mut c = Converter::new(source);
+    let mut c = Converter::new(source, local);
     let mut counts = Counts::default();
     counts.visit_program(&program);
     c.binding_counts = counts.0;
@@ -114,11 +217,15 @@ pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
         at = end;
     }
     out.push_str(&source[at..]);
-    Ok(Conversion { source: out, dropped: c.dropped, lost: c.lost, inline_removed: c.inline_removed })
+    Ok((Conversion { source: out, dropped: c.dropped, lost: c.lost, inline_removed: c.inline_removed }, c.deps))
 }
 
 struct Converter<'s> {
     src: &'s str,
+    /// Où mènent les imports (fichiers du dépôt repris ou non).
+    local: &'s dyn Fn(&str) -> LocalImport,
+    /// Fichiers du dépôt importés, à convertir aussi.
+    deps: Vec<PathBuf>,
     edits: Vec<(u32, u32, String)>,
     needed: BTreeSet<&'static str>,
     dropped: BTreeMap<String, u32>,
@@ -162,9 +269,11 @@ impl<'a> Visit<'a> for Counts {
 }
 
 impl<'s> Converter<'s> {
-    fn new(src: &'s str) -> Self {
+    fn new(src: &'s str, local: &'s dyn Fn(&str) -> LocalImport) -> Self {
         Converter {
             src,
+            local,
+            deps: Vec::new(),
             edits: Vec::new(),
             needed: BTreeSet::new(),
             dropped: BTreeMap::new(),
@@ -275,13 +384,25 @@ impl<'a> Visit<'a> for Converter<'_> {
                 let end = if self.src[end..].starts_with('\n') { end + 1 } else { end };
                 self.react_import = Some((it.span.start, end as u32));
             }
-            other => self.fail(format!("import de « {other} » (fichier non repris)")),
+            other => match (self.local)(other) {
+                LocalImport::Inside { spec, file } => {
+                    // Le fichier est repris : l'import suit sa nouvelle place.
+                    let literal = serde_json::to_string(&spec).unwrap_or_default();
+                    self.edits.push((it.source.span.start, it.source.span.end, literal));
+                    if !self.deps.contains(&file) {
+                        self.deps.push(file);
+                    }
+                }
+                LocalImport::Outside => self.fail(format!("import de « {other} », hors du dépôt")),
+                LocalImport::NotLocal => self.fail(format!("import de « {other} » (fichier non repris)")),
+            },
         }
         walk::walk_import_declaration(self, it);
     }
 
     fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
-        if it.r#async {
+        // Un composant `async` n'a pas d'équivalent ; un gestionnaire `async`, si.
+        if it.r#async && self.fn_depth == 0 {
             self.fail("fonction async (params est un objet en natif)".into());
         }
         self.fn_depth += 1;
@@ -290,7 +411,7 @@ impl<'a> Visit<'a> for Converter<'_> {
     }
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
-        if it.r#async {
+        if it.r#async && self.fn_depth == 0 {
             self.fail("fonction async".into());
         }
         self.fn_depth += 1;
@@ -371,6 +492,13 @@ impl<'a> Visit<'a> for Converter<'_> {
             _ => return self.fail(format!("lecture de {name} hors du JSX (à réécrire avec memo)")),
         }
         self.edits.push((it.span.start, it.span.end, format!("{name}.get()")));
+    }
+
+    fn visit_static_member_expression(&mut self, it: &oxc_ast::ast::StaticMemberExpression<'a>) {
+        if matches!(&it.object, Expression::Identifier(id) if id.name == "process") {
+            return self.fail("process.env (variables d'environnement : à venir)".into());
+        }
+        walk::walk_static_member_expression(self, it);
     }
 
     fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {

@@ -1036,3 +1036,113 @@ export default function Compteur() {
         assert_eq!(crate::convert_page(code, Path::new("page.tsx")).unwrap_err(), raison, "{code}");
     }
 }
+
+/// Projet de test de B-101c3 : une page qui importe un composant voisin (avec état) et des
+/// données par l'alias `@/`, le composant important les mêmes données en relatif.
+pub(crate) const BOUTIQUE: [(&str, &str); 3] = [
+    (
+        "app/boutique/page.tsx",
+        "import { Carte } from \"./carte\";\nimport { articles } from \"@/lib/donnees\";\nexport default function B() {\n  return <main>{articles.map((a) => <Carte key={a} nom={a} />)}</main>;\n}\n",
+    ),
+    (
+        "app/boutique/carte.tsx",
+        "\"use client\";\nimport { useState } from \"react\";\nimport { prix } from \"../../lib/donnees\";\nexport function Carte({ nom }: { nom: string }) {\n  const [vu, setVu] = useState(false);\n  return <div className=\"carte\"><p>{nom} : {prix(nom)}</p><button onClick={async () => setVu(true)}>{vu ? `${nom} vu` : `Voir ${nom}`}</button></div>;\n}\n",
+    ),
+    ("lib/donnees.ts", "export const articles = [\"pain\", \"brioche\"];\nexport function prix(n: string) { return `${n.length} €`; }\n"),
+];
+
+/// B-101c3 : les fichiers du dépôt importés par une page sont convertis et repris dans
+/// `site/`, à l'image du dépôt ; les imports suivent.
+#[test]
+fn une_route_reprend_ses_fichiers() {
+    let dir = projet("route-fichiers", &BOUTIQUE);
+    let r = crate::convert_route(&dir, Path::new("app/boutique/page.tsx"), Path::new("app/boutique/page.tsx")).unwrap();
+    assert_eq!(
+        r.page.source,
+        "import { Col } from \"@naflow/ui\";\nimport { Carte } from \"../../site/app/boutique/carte\";\nimport { articles } from \"../../site/lib/donnees\";\nexport default function B() {\n  return <Col>{articles.map((a) => <Carte key={a} nom={a} />)}</Col>;\n}\n"
+    );
+    let places: Vec<(String, String)> =
+        r.modules.iter().map(|(m, o, _)| (crate::slash_path(m), crate::slash_path(o))).collect();
+    assert_eq!(
+        places,
+        [
+            ("site/app/boutique/carte.tsx".to_string(), "app/boutique/carte.tsx".to_string()),
+            ("site/lib/donnees.ts".to_string(), "lib/donnees.ts".to_string()),
+        ]
+    );
+    let carte = &r.modules[0].2;
+    assert_eq!(
+        carte.source,
+        "\"use client\";\nimport { Button, Col, Text, signal } from \"@naflow/ui\";\nimport { prix } from \"../../lib/donnees\";\nexport function Carte({ nom }: { nom: string }) {\n  const vu = signal(false);\n  return <Col><Text>{nom} : {prix(nom)}</Text><Button onClick={async () => vu.set(true)}>{() => vu.get() ? `${nom} vu` : `Voir ${nom}`}</Button></Col>;\n}\n",
+        "un gestionnaire async est permis ; l'import relatif reste valable dans site/"
+    );
+    assert_eq!(carte.dropped.keys().collect::<Vec<_>>(), ["className"]);
+    assert_eq!(r.modules[1].2.source, BOUTIQUE[2].1, "des données passent telles quelles");
+
+    // Un écran plus profond (`app/a/b/page.tsx`) : le chemin vers site/ suit.
+    let r = crate::convert_route(&dir, Path::new("app/boutique/page.tsx"), Path::new("app/a/b/page.tsx")).unwrap();
+    assert!(r.page.source.contains("from \"../../../site/lib/donnees\""), "{}", r.page.source);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// B-101c3 : un fichier importé qui ne se convertit pas garde la page en ébauche, avec le
+/// fichier en cause ; rien n'est lu hors du dépôt ; un cycle d'imports se termine.
+#[test]
+fn une_route_refuse_un_fichier_importe_inconvertible() {
+    let cas: [(&str, &str, &str); 4] = [
+        (
+            "import { useEffect } from \"react\";\nexport function W() { useEffect(() => {}); return <p>w</p>; }\n",
+            "export function V() { return null; }\n",
+            "app/x/w.tsx : useEffect de react (conversion à venir)",
+        ),
+        (
+            "export const URL = process.env.NEXT_PUBLIC_API ?? \"http://localhost\";\nexport function W() { return <p>{URL}</p>; }\n",
+            "export function V() { return null; }\n",
+            "app/x/w.tsx : process.env (variables d'environnement : à venir)",
+        ),
+        (
+            "import clsx from \"clsx\";\nexport function W() { return <p>{clsx(\"a\")}</p>; }\n",
+            "export function V() { return null; }\n",
+            "app/x/w.tsx : import de « clsx » (fichier non repris)",
+        ),
+        (
+            // w importe v qui importe w : chaque fichier n'est converti qu'une fois.
+            "import { V } from \"./v\";\nexport function W() { return <div><V /></div>; }\n",
+            "import { W } from \"./w\";\nexport function V() { return <p>v</p>; }\nexport const autre = W;\n",
+            "",
+        ),
+    ];
+    for (w, v, raison) in cas {
+        let dir = projet(
+            "route-refus",
+            &[
+                (
+                    "app/x/page.tsx",
+                    "import { W } from \"./w\";\nexport default function P() { return <main><W /></main>; }\n",
+                ),
+                ("app/x/w.tsx", w),
+                ("app/x/v.tsx", v),
+            ],
+        );
+        let r = crate::convert_route(&dir, Path::new("app/x/page.tsx"), Path::new("app/x/page.tsx"));
+        match raison {
+            "" => assert_eq!(r.unwrap().modules.len(), 2, "cycle : w et v, une fois chacun"),
+            raison => assert_eq!(r.unwrap_err(), raison),
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // Hors du dépôt : pas lu.
+    let dir = projet("route-dehors", &[("app/x/page.tsx", "")]);
+    let dehors = dir.parent().unwrap().join(format!("naflow-dehors-{}.ts", std::process::id()));
+    std::fs::write(&dehors, "export const secret = 1;\n").unwrap();
+    let page = format!(
+        "import {{ secret }} from \"../../../{}\";\nexport default function P() {{ return <p>{{secret}}</p>; }}\n",
+        dehors.file_stem().unwrap().to_string_lossy()
+    );
+    std::fs::write(dir.join("app/x/page.tsx"), page).unwrap();
+    let r = crate::convert_route(&dir, Path::new("app/x/page.tsx"), Path::new("app/x/page.tsx"));
+    assert!(r.unwrap_err().ends_with(", hors du dépôt"));
+    std::fs::remove_file(&dehors).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}

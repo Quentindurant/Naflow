@@ -737,7 +737,7 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
     assert!(accueil.contains("<Text size={28} bold>Boulangerie de la Gare</Text>"), "{accueil}");
     let liste = std::fs::read_to_string(mobile.join("app/produits/page.tsx")).unwrap();
     assert!(
-        liste.contains("// Conversion automatique impossible : import de « @/lib/produits » (fichier non repris)."),
+        liste.contains("// Conversion automatique impossible : apps/web/lib/produits.ts : process.env (variables d'environnement : à venir)."),
         "{liste}"
     );
     let cadre = std::fs::read_to_string(mobile.join("app/layout.tsx")).unwrap();
@@ -834,6 +834,39 @@ fn naflow_init_natif_signale_les_comportements_perdus() {
     );
     assert!(!contact.contains("Attributs de style retirés"), "{contact}");
     assert!(contact.contains("<Button disabled>Envoyer</Button>"), "{contact}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// B-101c3 : les fichiers du site importés par un écran converti sont repris dans
+/// `mobile/site/`, convertis, avec un en-tête qui dit d'où ils viennent.
+#[test]
+fn naflow_init_natif_reprend_les_fichiers_importes() {
+    let dir = temp("init-natif-fichiers");
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    for (chemin, contenu) in [
+        ("app/page.tsx", "import { Titre } from \"@/components/titre\";\nexport default function P() { return <main><Titre /></main>; }\n"),
+        ("app/a-propos/page.tsx", "import { Titre } from \"../../components/titre\";\nexport default function A() { return <main><Titre /><p>Nous</p></main>; }\n"),
+        ("components/titre.tsx", "export function Titre() { return <h1 className=\"t\">Boulangerie</h1>; }\n"),
+    ] {
+        std::fs::create_dir_all(dir.join(chemin).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(chemin), contenu).unwrap();
+    }
+    let (code, out, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("2 écran(s) converti(s) automatiquement"), "{out}");
+    let mobile = dir.join("mobile");
+    let titre = std::fs::read_to_string(mobile.join("site/components/titre.tsx")).unwrap();
+    assert!(
+        titre.starts_with(
+            "// Repris du site (components/titre.tsx) par `naflow init --natif`, importé par un écran converti.\n"
+        ),
+        "{titre}"
+    );
+    assert!(titre.contains("export function Titre() { return <Text size={28} bold>Boulangerie</Text>; }"), "{titre}");
+    let accueil = std::fs::read_to_string(mobile.join("app/page.tsx")).unwrap();
+    assert!(accueil.contains("import { Titre } from \"../site/components/titre\";"), "{accueil}");
+    let a_propos = std::fs::read_to_string(mobile.join("app/a-propos/page.tsx")).unwrap();
+    assert!(a_propos.contains("import { Titre } from \"../../site/components/titre\";"), "{a_propos}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

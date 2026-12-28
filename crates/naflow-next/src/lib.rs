@@ -31,7 +31,7 @@ use oxc_span::{SourceType, Span};
 use resolve::Resolver;
 
 mod convert;
-pub use convert::{convert_page, Conversion};
+pub use convert::{convert_page, convert_route, Conversion, RouteConversion, SITE_DIR};
 mod native;
 pub use native::{Rewrite, RewriteAt};
 

@@ -242,10 +242,11 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 ✅ .github/workflows/naflow-android.yml : un APK à chaque push (onglet Actions)
 ```
 
-- Une page **simple** est **convertie** : faite de balises HTML, de texte et d'état
-  `useState`, sans autre hook de React, sans `async` et sans import d'un autre fichier (`next/link` et `useRouter`,
-  `useParams`, `usePathname` de `next/navigation` passent). Ses balises deviennent les
-  composants de `@naflow/ui` :
+- Une page **simple** est **convertie**. Elle est faite de balises HTML, de texte et
+  d'état `useState`, sans autre hook de React ni composant `async` (un gestionnaire
+  `onClick={async () => …}` passe). `next/link` et `useRouter`, `useParams`,
+  `usePathname` de `next/navigation` passent aussi. Ses balises deviennent les composants
+  de `@naflow/ui` :
 
   | Site | Écran natif |
   |---|---|
@@ -289,8 +290,17 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
 - L'adresse du site est facultative (`naflow init --natif https://monsite.fr`) : elle ne
   donne que le nom de l'app. Sans elle, c'est le nom du dossier du dépôt.
 
-La reprise des composants importés et la conversion de `useEffect` viendront ensuite
-(B-101c3, B-101c4).
+- Les **fichiers du dépôt importés** par une page convertie sont convertis avec les mêmes
+  règles, de proche en proche : composants voisins (`./carte`), alias de `tsconfig.json`
+  (`@/lib/donnees`) et paquets du monorepo. Ils sont repris dans `mobile/site/`, à
+  l'image du dépôt (`mobile/site/lib/donnees.ts`), avec un en-tête qui dit d'où ils
+  viennent. Les imports sont réécrits en chemins relatifs. Si un seul de ces fichiers ne
+  se convertit pas, la page reste une ébauche, et la raison nomme le fichier en cause
+  (`apps/web/lib/produits.ts : process.env (variables d'environnement : à venir)`). Rien
+  n'est lu hors du dépôt.
+
+La conversion de `useEffect`, des variables `process.env.NEXT_PUBLIC_*` et de
+`@naflow/bridge` viendra ensuite (B-101c4 à c6).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
