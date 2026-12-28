@@ -10,6 +10,17 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` reprend les fichiers importés par une page convertie**
+  (B-101c3).
+  - Les composants voisins (`./carte`), les alias de `tsconfig.json` (`@/lib/donnees`) et
+    les paquets du monorepo sont suivis de proche en proche, et convertis avec les mêmes
+    règles.
+  - Ils sont repris dans `mobile/site/`, à l'image du dépôt, avec les imports réécrits en
+    chemins relatifs.
+  - Si un fichier importé ne se convertit pas, la page reste une ébauche et la raison nomme
+    le fichier.
+  - Un gestionnaire `async` (`onClick={async () => …}`) n'empêche plus la conversion.
+  - Nouvelle fonction `naflow_next::convert_route`.
 - **`disabled` sur tout élément** (noyau `Element::disabled`, `@naflow/ui`) (B-105b,
   signalé par la session parente).
   - L'élément désactivé et ses descendants ignorent les appuis (ni clic ni retour visuel),

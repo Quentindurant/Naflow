@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-28 (2) — Fichiers importés repris par la conversion (B-101c3)
+- Élément : B-101c3 (priorité n° 1 : web → mobile).
+- Fait :
+  - `naflow_next::convert_route` suit les imports d'une page vers les fichiers du dépôt
+    (relatifs, alias, monorepo), avec le résolveur de l'analyse. Rien n'est lu hors du
+    dépôt.
+  - Chaque fichier est converti avec les mêmes règles et va en `site/<chemin>`, avec les
+    imports réécrits.
+  - Un fichier inconvertible garde la page en ébauche, et la raison le nomme.
+  - Un gestionnaire `async` est maintenant permis.
+  - `process.env` est refusé clairement : sans ce refus, il planterait dans QuickJS.
+  - Sur le projet de référence, `/produits` reste une ébauche (`process.env` dans
+    `lib/produits.ts`, `useEffect` dans `prix.tsx`, `@naflow/bridge`) : noté B-101c4 à c6.
+- Vérifié : tests unitaires (sorties exactes, refus, cycle, hors du dépôt), test CLI, et
+  de bout en bout (Node) un petit site converti, compilé et touché. Tests, fmt, clippy,
+  MSRV 1.97.
+- PR : [#89](https://github.com/Quentindurant/Naflow/pull/89).
+- Prochain passage : B-101c4 (`useEffect`) ou B-101c5 (`process.env`).
+
 ## 2026-12-28 — `disabled` et comportements perdus par la conversion (B-105)
 - Élément : B-105, signalé par la session parente après #87 et vérifié avant d'être noté
   au backlog : un bouton `disabled` converti restait cliquable, et `disabled`/`type`

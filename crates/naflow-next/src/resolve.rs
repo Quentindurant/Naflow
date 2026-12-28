@@ -76,6 +76,11 @@ impl Resolver {
         Resolver { root, aliases, packages }
     }
 
+    /// La racine canonique (celle du monorepo, sinon le projet).
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// `true` si `path` (canonicalisé) est sous la racine.
     pub(crate) fn contains(&self, path: &Path) -> bool {
         std::fs::canonicalize(path).is_ok_and(|p| p.starts_with(&self.root))

@@ -731,9 +731,7 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
     let _ = std::fs::remove_dir_all(project.join("components"));
     let _ = std::fs::remove_dir_all(project.join("app"));
     let display = options.display_name.clone().unwrap_or_else(|| new::display_name_from(&options.name));
-    let site = dir.join(&next);
-    let read = |file: &Path| std::fs::read_to_string(site.join(file)).ok();
-    let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display, &read);
+    let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display, &dir.join(&next));
     let converted = screens.files.iter().filter(|(_, code)| code.starts_with(init::CONVERTED)).count();
     for (path, content) in &screens.files {
         let path = project.join(path);
