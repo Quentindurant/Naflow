@@ -30,7 +30,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : relecture des faits cités (module `fetch` du catalogue, permission
   `INTERNET`, `uses_cleartext_traffic`, `host.rs`). Pas de code ; tests de l'espace de
   travail lancés.
-- PR : [#91](https://github.com/Quentindurant/Naflow/pull/91).
+- PR : [#91](https://github.com/Quentindurant/Naflow/pull/91), fusionnée (14 jobs verts).
 - Prochain passage : B-106b (F1 : politique, module Rust, desktop, `fetch` en TypeScript),
   après acceptation de la RFC, ou B-101c5 en attendant.
 
