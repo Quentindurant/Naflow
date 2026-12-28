@@ -12,6 +12,28 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-28 (4) — RFC 0007 : `fetch` natif, sûr par défaut (B-106a)
+- Élément : B-106a, remonté à la demande de la session parente. J'avais vérifié avant :
+  QuickJS n'a ni `fetch` ni minuteries, et c'est le verrou du cas Next.js + NestJS.
+- Fait : [RFC 0007](../rfc/0007-fetch-natif-sur-par-defaut.md), statut Proposée.
+  - Liste blanche d'hôtes dans le module existant (`fetch = { hotes = [...] }`).
+  - HTTPS seulement, sauf `localhost` et `10.0.2.2` en développement.
+  - Politique en Rust, vérifiée à chaque redirection.
+  - Bornes de taille, de délai et de concurrence ; pas de cookies ; en-têtes interdits.
+  - `ureq` + `rustls`/`ring`, avec les certificats du système (question ouverte pour
+    Android).
+  - Promesse tenue par la file de l'ADR 0014. `naflow check` vérifie les URL en dur, et
+    `init --natif` déclare les hôtes.
+  - Phases F1 à F4.
+  - Une affirmation du message de la session parente, vérifiée et corrigée : « cf. #40 ».
+    #40 ne refuse pas les redirections https→http (`curl --proto-redir =http,https`).
+- Vérifié : relecture des faits cités (module `fetch` du catalogue, permission
+  `INTERNET`, `uses_cleartext_traffic`, `host.rs`). Pas de code ; tests de l'espace de
+  travail lancés.
+- PR : [#91](https://github.com/Quentindurant/Naflow/pull/91).
+- Prochain passage : B-106b (F1 : politique, module Rust, desktop, `fetch` en TypeScript),
+  après acceptation de la RFC, ou B-101c5 en attendant.
+
 ## 2026-12-28 (3) — `useEffect`, `useMemo`, `useCallback` dans la conversion (B-101c4)
 - Élément : B-101c4 (priorité n° 1 : web → mobile).
 - Fait :
