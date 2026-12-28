@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-28 — `disabled` et comportements perdus par la conversion (B-105)
+- Élément : B-105, signalé par la session parente après #87 et vérifié avant d'être noté
+  au backlog : un bouton `disabled` converti restait cliquable, et `disabled`/`type`
+  étaient rangés parmi les « styles ».
+- Fait :
+  - Noyau : `Element::disabled` (valeur ou signal). Les appuis sur l'élément et ses
+    descendants sont ignorés, et il est peint à 40 %. Disponible aussi dans `@naflow/ui`
+    et le pont.
+  - Conversion : `disabled` est gardé (réactif s'il lit l'état). Les attributs de
+    comportement (`onSubmit`, `type="submit"`…) sont séparés des styles et signalés dans
+    l'écran et dans le terminal.
+  - `native_screens` rend maintenant `NativeScreens { files, warnings }`.
+- Vérifié :
+  - test headless du noyau, vu échouer sans le correctif ;
+  - capture regardée ;
+  - tests unitaire, CLI, et de bout en bout (bouton converti bloqué puis réactivé) ;
+  - tests, fmt, clippy, MSRV 1.97.
+- PR : [#88](https://github.com/Quentindurant/Naflow/pull/88).
+- Prochain passage : B-101c3 (composants importés) ou B-076c (transitions).
+
 ## 2026-12-27 (4) — `useState` → `signal` dans la conversion (B-101c2)
 - Élément : B-101c2 (priorité n° 1 : web → mobile).
 - Fait : dans `convert_page`, `const [n, setN] = useState(v)` devient `const n = signal(v)`.

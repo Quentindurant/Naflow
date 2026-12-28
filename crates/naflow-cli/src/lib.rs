@@ -734,8 +734,8 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
     let site = dir.join(&next);
     let read = |file: &Path| std::fs::read_to_string(site.join(file)).ok();
     let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display, &read);
-    let converted = screens.iter().filter(|(_, code)| code.starts_with(init::CONVERTED)).count();
-    for (path, content) in &screens {
+    let converted = screens.files.iter().filter(|(_, code)| code.starts_with(init::CONVERTED)).count();
+    for (path, content) in &screens.files {
         let path = project.join(path);
         std::fs::create_dir_all(path.parent().expect("dossier de l'écran"))
             .and_then(|_| std::fs::write(&path, content))
@@ -762,6 +762,9 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
             "   {converted} écran(s) converti(s) automatiquement (balises HTML → @naflow/ui) : vérifie le rendu."
         )
         .map_err(io)?;
+    }
+    for warning in &screens.warnings {
+        writeln!(out, "   ⚠️  {warning} : à réécrire, voir l'en-tête de l'écran").map_err(io)?;
     }
     writeln!(
         out,

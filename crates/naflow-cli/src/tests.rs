@@ -804,6 +804,39 @@ fn naflow_init_natif_ne_laisse_pas_injecter_de_code() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// B-105a : un attribut de comportement perdu par la conversion est signalé, dans l'écran
+/// et dans le terminal ; `disabled` est gardé.
+#[test]
+fn naflow_init_natif_signale_les_comportements_perdus() {
+    let dir = temp("init-natif-comportements");
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    std::fs::create_dir_all(dir.join("app/contact")).unwrap();
+    std::fs::write(dir.join("app/page.tsx"), "export default function P() { return <p>Accueil</p>; }\n").unwrap();
+    std::fs::write(
+        dir.join("app/contact/page.tsx"),
+        "export default function C() {\n  return <form onSubmit={envoyer}><button type=\"submit\" disabled>Envoyer</button></form>;\n}\nfunction envoyer() {}\n",
+    )
+    .unwrap();
+    let (code, out, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("2 écran(s) converti(s) automatiquement"), "{out}");
+    assert!(
+        out.contains("⚠️  /contact : comportements perdus (onSubmit, type) : à réécrire, voir l'en-tête de l'écran"),
+        "{out}"
+    );
+    assert!(!out.contains("⚠️  / :"), "l'accueil ne perd rien : {out}");
+    let contact = std::fs::read_to_string(dir.join("mobile/app/contact/page.tsx")).unwrap();
+    assert!(
+        contact.contains(
+            "// ⚠️ Comportements perdus, à réécrire (l'écran ne fait plus ce que faisait la page) : onSubmit, type.\n"
+        ),
+        "{contact}"
+    );
+    assert!(!contact.contains("Attributs de style retirés"), "{contact}");
+    assert!(contact.contains("<Button disabled>Envoyer</Button>"), "{contact}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// B-103 : un dépôt dont le dossier porte un mot réservé de Java (`class`) ; avant, `naflow
 /// init --natif` s'arrêtait sur « com.example.class contient un mot réservé de Java ».
 #[test]

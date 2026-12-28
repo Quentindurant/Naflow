@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`disabled` sur tout élément** (noyau `Element::disabled`, `@naflow/ui`) (B-105b,
+  signalé par la session parente).
+  - L'élément désactivé et ses descendants ignorent les appuis (ni clic ni retour visuel),
+    et il est peint à 40 % d'opacité.
+  - La valeur peut être un signal ou une fonction (`disabled={() => n.get() >= 3}`).
+  - La conversion de `naflow init --natif` garde `disabled` des pages Next.js. Avant, il
+    était retiré et un bouton désactivé restait cliquable.
 - **`naflow init --natif` convertit `useState` en signal** (B-101c2).
   - `const [n, setN] = useState(0)` devient `const n = signal(0)`.
   - `setN(v)` devient `n.set(v)`, et `setN((v) => …)` devient `n.update((v) => …)`.
@@ -443,6 +450,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **`naflow init --natif` ne tait plus un comportement perdu** (B-105a). Un attribut de
+  comportement sans équivalent (`onSubmit`, `type="submit"`, `required`, `onChange`…)
+  était rangé parmi les « attributs retirés (styles) ». Il est maintenant signalé à part :
+  « ⚠️ Comportements perdus » en tête de l'écran, et une ligne par écran dans le terminal.
 - **Identifiant provisoire toujours valide** (B-103, signalé par la session parente).
   Dans un dossier nommé d'après un mot réservé de Java (`class`, `new`, `int`…), `naflow
   init` s'arrêtait sur « com.example.class contient un mot réservé de Java ». L'identifiant

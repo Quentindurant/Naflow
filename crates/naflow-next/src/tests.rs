@@ -896,6 +896,22 @@ export default function Contact() {
     let retires: Vec<(&str, u32)> = c.dropped.iter().map(|(k, v)| (k.as_str(), *v)).collect();
     assert_eq!(retires, [("className", 4), ("id", 1), ("style", 1), ("type", 1)]);
     assert!(c.inline_removed);
+    assert!(c.lost.is_empty(), "type=\"button\" ne change rien");
+
+    // B-105a : un attribut de comportement n'est jamais rangé parmi les styles.
+    let c = crate::convert_page(
+        "export default function P() {\n  return <form className=\"f\" onSubmit={envoyer}><button type=\"submit\" disabled data-x=\"1\">Envoyer</button></form>;\n}\nfunction envoyer() {}\n",
+        Path::new("page.tsx"),
+    )
+    .unwrap();
+    assert_eq!(
+        c.source,
+        "import { Button, Col } from \"@naflow/ui\";\nexport default function P() {\n  return <Col><Button disabled>Envoyer</Button></Col>;\n}\nfunction envoyer() {}\n"
+    );
+    let perdus: Vec<(&str, u32)> = c.lost.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    assert_eq!(perdus, [("onSubmit", 1), ("type", 1)]);
+    let styles: Vec<&str> = c.dropped.keys().map(String::as_str).collect();
+    assert_eq!(styles, ["className", "data-x"]);
 
     // Sans next/link, `<a>` devient le Link de @naflow/ui ; un fichier .jsx se lit aussi.
     let c = crate::convert_page(
@@ -972,7 +988,7 @@ export default function Compteur() {
     <Col>
       <Text size={28} bold>Bonjour {nom}</Text>
       <Text>Compteur : {n}</Text>
-      <Button onClick={() => n.update((v) => v + 1)}>+1</Button>
+      <Button disabled={() => n.get() >= 3} onClick={() => n.update((v) => v + 1)}>+1</Button>
       <Button onClick={() => n.set(n.get() - 1)}>-1</Button>
       <Button onClick={remettre}>Remettre à zéro</Button>
       <Button onClick={() => ouvert.set(!ouvert.get())}>Détails</Button>
@@ -982,6 +998,7 @@ export default function Compteur() {
 }
 "#;
     assert_eq!(c.source, attendu);
+    assert!(c.lost.is_empty(), "disabled est gardé : {:?}", c.lost);
 
     // Sans valeur initiale, un objet littéral, une liste.
     let c = crate::convert_page(

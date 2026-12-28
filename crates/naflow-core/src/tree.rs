@@ -68,7 +68,13 @@ pub struct Visual {
     pub scale: f32,
     pub pressed_scale: Option<f32>,
     pub pressed_opacity: Option<f32>,
+    /// Désactivé : les appuis sont ignorés (l'élément et ses descendants), et il est peint
+    /// à [`DISABLED_OPACITY`].
+    pub disabled: bool,
 }
+
+/// Opacité d'un élément désactivé.
+pub const DISABLED_OPACITY: f32 = 0.4;
 
 impl Default for Visual {
     fn default() -> Self {
@@ -86,6 +92,7 @@ impl Default for Visual {
             scale: 1.0,
             pressed_scale: None,
             pressed_opacity: None,
+            disabled: false,
         }
     }
 }
@@ -585,6 +592,7 @@ impl Tree {
         };
         let r = xf.rect(local);
         let opacity = opacity * v.opacity * if node.pressed { v.pressed_opacity.unwrap_or(1.0) } else { 1.0 };
+        let opacity = if v.disabled { opacity * DISABLED_OPACITY } else { opacity };
         if opacity <= 0.002 {
             return;
         }

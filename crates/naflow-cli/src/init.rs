@@ -142,6 +142,24 @@ fn comment_safe(text: &str) -> String {
 /// Début d'un écran converti (B-101c1).
 pub const CONVERTED: &str = "// Écran natif de";
 
+/// Les fichiers de `naflow init --natif`, et les avertissements à afficher.
+pub struct NativeScreens {
+    /// Chemin relatif à l'app mobile, contenu.
+    pub files: Vec<(PathBuf, String)>,
+    /// Une ligne par écran converti qui a perdu un comportement (B-105a), sûre pour le
+    /// terminal.
+    pub warnings: Vec<String>,
+}
+
+/// `className ×3, id`, sûr pour un commentaire.
+fn attribute_list(list: &std::collections::BTreeMap<String, u32>) -> String {
+    let names: Vec<String> = list
+        .iter()
+        .map(|(name, n)| if *n > 1 { format!("{} ×{n}", comment_safe(name)) } else { comment_safe(name) })
+        .collect();
+    names.join(", ")
+}
+
 /// L'écran d'une page convertie (B-101c1) : un en-tête qui dit d'où il vient et ce qui a
 /// été retiré, puis le code converti.
 fn converted_screen(path: &str, source: &str, c: &naflow_next::Conversion) -> String {
@@ -152,14 +170,15 @@ fn converted_screen(path: &str, source: &str, c: &naflow_next::Conversion) -> St
         comment_safe(source)
     );
     if !c.dropped.is_empty() {
-        let list: Vec<String> = c
-            .dropped
-            .iter()
-            .map(|(name, n)| if *n > 1 { format!("{} ×{n}", comment_safe(name)) } else { comment_safe(name) })
-            .collect();
         head.push_str(&format!(
-            "// Attributs retirés (les styles se refont avec bg, padding, color… de @naflow/ui) : {}.\n",
-            list.join(", ")
+            "// Attributs de style retirés (ils se refont avec bg, padding, color… de @naflow/ui) : {}.\n",
+            attribute_list(&c.dropped)
+        ));
+    }
+    if !c.lost.is_empty() {
+        head.push_str(&format!(
+            "// ⚠️ Comportements perdus, à réécrire (l'écran ne fait plus ce que faisait la page) : {}.\n",
+            attribute_list(&c.lost)
         ));
     }
     if c.inline_removed {
@@ -181,11 +200,12 @@ pub fn native_screens(
     next_dir: &str,
     display: &str,
     read: &dyn Fn(&Path) -> Option<String>,
-) -> Vec<(PathBuf, String)> {
+) -> NativeScreens {
     use naflow_next::Verdict;
     let prefix = if next_dir.is_empty() { String::new() } else { format!("{next_dir}/") };
     let embedded: Vec<&naflow_next::Route> = report.routes.iter().filter(|r| r.verdict == Verdict::Embarquee).collect();
     let mut files = Vec::new();
+    let mut warnings = Vec::new();
     // Les layouts du site servent à toutes leurs pages : leurs réécritures vont dans le layout
     // natif, une seule fois.
     let is_layout = |r: &naflow_next::RewriteAt| r.file.file_stem().is_some_and(|s| s == "layout");
@@ -218,6 +238,14 @@ pub fn native_screens(
         };
         let reason = match converted {
             Ok(c) => {
+                if !c.lost.is_empty() {
+                    let names: Vec<&str> = c.lost.keys().map(String::as_str).collect();
+                    warnings.push(format!(
+                        "{} : comportements perdus ({})",
+                        naflow_next::display_safe(&route.path),
+                        naflow_next::display_safe(&names.join(", "))
+                    ));
+                }
                 files.push((file, converted_screen(&route.path, &source, &c)));
                 continue;
             }
@@ -297,7 +325,7 @@ pub fn native_screens(
             },
         ),
     ));
-    files
+    NativeScreens { files, warnings }
 }
 
 #[cfg(test)]
