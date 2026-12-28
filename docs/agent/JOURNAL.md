@@ -28,7 +28,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : tests unitaires (sorties exactes, refus, cycle, hors du dépôt), test CLI, et
   de bout en bout (Node) un petit site converti, compilé et touché. Tests, fmt, clippy,
   MSRV 1.97.
-- PR : [#89](https://github.com/Quentindurant/Naflow/pull/89).
+- PR : [#89](https://github.com/Quentindurant/Naflow/pull/89), fusionnée (14 jobs verts).
 - Prochain passage : B-101c4 (`useEffect`) ou B-101c5 (`process.env`).
 
 ## 2026-12-28 — `disabled` et comportements perdus par la conversion (B-105)
