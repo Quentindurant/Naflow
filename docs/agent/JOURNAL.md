@@ -25,7 +25,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - Nouvelle dépendance `url` pour `naflow-modules`, déjà dans l'arbre ; `cargo deny` OK.
 - Vérifié : 9 nouveaux tests, dont un qui lie la configuration à la politique ; tests,
   fmt, clippy, MSRV 1.97, compilation Android de `naflow-modules`.
-- PR : [#92](https://github.com/Quentindurant/Naflow/pull/92).
+- PR : [#92](https://github.com/Quentindurant/Naflow/pull/92), fusionnée (14 jobs verts).
 - Prochain passage : B-106b2 (client `ureq` + `rustls`, serveur local de test, `fetch`
   TypeScript).
 
