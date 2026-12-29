@@ -178,5 +178,9 @@ mod tests {
         assert!(call("permissions.request", &json!("camera")).unwrap_err().contains("inconnu"), "asynchrone");
         assert_eq!(call("device.info", &Value::Null).unwrap()["platform"], "android");
         assert!(call("haptics.impact", &json!("fort")).unwrap_err().contains("light, medium, heavy"));
+        // `fetch` est réservé au moteur natif (naflow-js) : la coque web, qui s'appuie sur
+        // METHODS et ASYNC_METHODS, ne doit pas offrir de mandataire réseau à un site.
+        assert!(!METHODS.contains(&"fetch") && !ASYNC_METHODS.contains(&"fetch"));
+        assert!(call("fetch", &json!({"url": "https://exemple.fr"})).unwrap_err().contains("inconnu"));
     }
 }

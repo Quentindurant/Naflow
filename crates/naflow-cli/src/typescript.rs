@@ -144,11 +144,26 @@ fn js_string(text: &str) -> String {
     serde_json::to_string(text).expect("chaîne JSON")
 }
 
-/// `src/lib.rs` du moteur natif : exécute le bundle avec le noyau Rust.
-pub fn native_lib(display_name: &str) -> String {
+/// `src/lib.rs` du moteur natif : exécute le bundle avec le noyau Rust. `fetch` : les
+/// réglages du module `fetch` de `naflow.toml` (RFC 0007), installés au démarrage ; le mode
+/// développement est celui du build (`cfg!(debug_assertions)` : `naflow run`, débogage).
+pub fn native_lib(display_name: &str, fetch: Option<&naflow_config::ModuleConfig>) -> String {
+    let policy = match fetch {
+        None => String::new(),
+        Some(m) => {
+            let hosts: Vec<String> = m.hosts.iter().map(|h| format!("{h:?}.to_string()")).collect();
+            let max = m.max_response.map(|n| format!(".with_max_response({n})")).unwrap_or_default();
+            format!(
+                "    // [modules] fetch de naflow.toml : seuls ces hôtes sont joints (RFC 0007).\n    \
+                 naflow::modules::fetch::configure(\n        \
+                 naflow::modules::fetch::Policy::new(&[{}], cfg!(debug_assertions)){max},\n    );\n",
+                hosts.join(", ")
+            )
+        }
+    };
     format!(
         "// Généré par naflow (ne pas modifier) : le moteur natif de l'app TypeScript de app/.\n\
-         fn app() -> naflow::core::view::AnyView {{\n    naflow_js::app(include_str!(\"bundle.js\"))\n}}\n\n\
+         fn app() -> naflow::core::view::AnyView {{\n{policy}    naflow_js::app(include_str!(\"bundle.js\"))\n}}\n\n\
          naflow::main!(app, {display_name:?});\n"
     )
 }
@@ -184,7 +199,14 @@ pub fn prepare(project_dir: &Path, package: &str, display_name: &str) -> Result<
     }
     let _ = page; // l'écran d'accueil est obligatoire ; les routes viennent de tout `app/`.
     write(dir.join("entry.tsx"), &entry(&routes(project_dir)))?;
-    write(dir.join("lib.rs"), &native_lib(display_name))?;
+    // Les hôtes de `fetch` : lus dans naflow.toml (déjà validé par `naflow check` et le build).
+    let config = std::fs::read_to_string(project_dir.join("naflow.toml"))
+        .ok()
+        .map(|text| naflow_config::AppConfig::from_toml(&text))
+        .transpose()
+        .map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
+    let fetch = config.as_ref().and_then(|c| c.modules().get(&naflow_config::Module::Fetch));
+    write(dir.join("lib.rs"), &native_lib(display_name, fetch))?;
     write(dir.join("main.rs"), &native_main(&package.replace('-', "_")))?;
     Ok(())
 }
@@ -271,10 +293,42 @@ mod tests {
 
     #[test]
     fn moteur_natif_genere() {
-        let lib = native_lib("Mon \"App\"");
+        let lib = native_lib("Mon \"App\"", None);
         assert!(lib.contains("naflow_js::app(include_str!(\"bundle.js\"))"));
         assert!(lib.contains(r#"naflow::main!(app, "Mon \"App\"");"#));
         assert!(native_main("mon_app").contains("mon_app::start();"));
+    }
+
+    /// RFC 0007 : la politique de `fetch` de `naflow.toml` est installée au démarrage.
+    #[test]
+    fn moteur_natif_installe_la_politique_de_fetch() {
+        let config = naflow_config::AppConfig::from_toml(
+            "[app]\nnom = \"A\"\nidentifiant = \"fr.a.app\"\nversion = \"1.0.0\"\n\
+             [modules]\nfetch = { hotes = [\"api.boulangerie.fr\", \"*.cdn.boulangerie.fr\"], taille_max = \"1 Mio\" }\n",
+        )
+        .unwrap();
+        let lib = native_lib("A", config.modules().get(&naflow_config::Module::Fetch));
+        assert!(
+            lib.contains(
+                "naflow::modules::fetch::Policy::new(&[\"api.boulangerie.fr\".to_string(), \"*.cdn.boulangerie.fr\".to_string()], cfg!(debug_assertions)).with_max_response(1048576),"
+            ),
+            "{lib}"
+        );
+        assert!(!native_lib("A", None).contains("fetch"), "sans le module, rien n'est installé : fetch refuse tout");
+        // prepare lit naflow.toml du projet.
+        let dir = std::env::temp_dir().join(format!("naflow-ts-fetch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        std::fs::write(dir.join("app/page.tsx"), "export default function P() { return null; }\n").unwrap();
+        std::fs::write(
+            dir.join("naflow.toml"),
+            "[app]\nnom = \"A\"\nidentifiant = \"fr.a.app\"\nversion = \"1.0.0\"\n[modules]\nfetch = { hotes = [\"api.a.fr\"] }\n",
+        )
+        .unwrap();
+        prepare(&dir, "a", "A").unwrap();
+        let lib = std::fs::read_to_string(dir.join(".naflow/lib.rs")).unwrap();
+        assert!(lib.contains("Policy::new(&[\"api.a.fr\".to_string()], cfg!(debug_assertions)),"), "{lib}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

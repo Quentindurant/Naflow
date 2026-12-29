@@ -669,6 +669,138 @@ function nativeAsync<T>(name: string, arg: unknown = null): Promise<T> {
   });
 }
 
+// ---------------------------------------------------------------------------------------
+// Réseau : fetch (RFC 0007)
+// ---------------------------------------------------------------------------------------
+
+/** En-têtes d'une requête ou d'une réponse (noms sans casse), comme `Headers` du web. */
+export class Headers {
+  private readonly list: [string, string][] = [];
+
+  constructor(init?: Headers | Record<string, string> | [string, string][]) {
+    if (init instanceof Headers) init.forEach((v, n) => this.append(n, v));
+    else if (Array.isArray(init)) for (const [n, v] of init) this.append(n, v);
+    else if (init) for (const n of Object.keys(init)) this.append(n, init[n]);
+  }
+
+  append(name: string, value: string): void {
+    this.list.push([String(name).toLowerCase(), String(value)]);
+  }
+
+  set(name: string, value: string): void {
+    this.delete(name);
+    this.append(name, value);
+  }
+
+  delete(name: string): void {
+    const n = name.toLowerCase();
+    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i][0] === n) this.list.splice(i, 1);
+  }
+
+  get(name: string): string | null {
+    const n = name.toLowerCase();
+    const found = this.list.filter(([k]) => k === n).map(([, v]) => v);
+    return found.length > 0 ? found.join(", ") : null;
+  }
+
+  has(name: string): boolean {
+    return this.get(name) !== null;
+  }
+
+  forEach(fn: (value: string, name: string) => void): void {
+    for (const [n, v] of this.list) fn(v, n);
+  }
+
+  /** Les paires `[nom, valeur]`, noms en minuscules. */
+  entries(): [string, string][] {
+    return this.list.map(([n, v]) => [n, v]);
+  }
+}
+
+/** Réponse de `fetch` : `ok`, `status`, `headers`, `text()`, `json()`. */
+export class Response {
+  readonly status: number;
+  readonly ok: boolean;
+  readonly statusText = "";
+  readonly url: string;
+  readonly headers: Headers;
+  private readonly body: string;
+  private used = false;
+
+  constructor(body: string, init: { status: number; url?: string; headers?: [string, string][] }) {
+    this.body = body;
+    this.status = init.status;
+    this.ok = init.status >= 200 && init.status < 300;
+    this.url = init.url ?? "";
+    this.headers = new Headers(init.headers ?? []);
+  }
+
+  get bodyUsed(): boolean {
+    return this.used;
+  }
+
+  private read(): string {
+    if (this.used) throw new TypeError("fetch : le corps de la réponse a déjà été lu");
+    this.used = true;
+    return this.body;
+  }
+
+  text(): Promise<string> {
+    try {
+      return Promise.resolve(this.read());
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
+  json<T = unknown>(): Promise<T> {
+    return this.text().then((t) => JSON.parse(t) as T);
+  }
+}
+
+/** Options de `fetch` (sous-ensemble du standard : le corps est du texte). */
+export interface RequestInit {
+  method?: string;
+  headers?: Headers | Record<string, string> | [string, string][];
+  body?: string | null;
+}
+
+/**
+ * `fetch` du web, fait en Rust (RFC 0007) : HTTPS vers les hôtes déclarés dans
+ * `naflow.toml` (`[modules] fetch = { hotes = [...] }`), `localhost` en développement.
+ * Une requête refusée, un délai écoulé ou une erreur réseau rejettent la promesse
+ * (`TypeError`, comme le standard) ; un 404 ou un 500 est une réponse (`ok === false`).
+ *
+ * ```ts
+ * const r = await fetch("https://api.monsite.fr/produits");
+ * const produits = await r.json();
+ * ```
+ */
+export function fetch(input: string | { url: string } | { href: string }, init: RequestInit = {}): Promise<Response> {
+  const url = typeof input === "string" ? input : "url" in input ? input.url : input.href;
+  if (init.body !== undefined && init.body !== null && typeof init.body !== "string") {
+    return Promise.reject(new TypeError("fetch : corps attendu en texte (JSON.stringify)"));
+  }
+  const request = {
+    method: (init.method ?? "GET").toUpperCase(),
+    url,
+    headers: new Headers(init.headers).entries(),
+    body: init.body ?? null,
+  };
+  return nativeAsync<{ status: number; url: string; headers: [string, string][]; body: string }>("fetch", request).then(
+    (r) => new Response(r.body, { status: r.status, url: r.url, headers: r.headers }),
+    (e: Error) => {
+      throw new TypeError(e.message);
+    },
+  );
+}
+
+// Le `fetch` global, comme dans un navigateur ou Node : le code existant passe tel quel.
+const g = globalThis as Record<string, unknown>;
+if (typeof g.fetch !== "function") g.fetch = fetch;
+if (typeof g.Headers !== "function") g.Headers = Headers;
+if (typeof g.Response !== "function") g.Response = Response;
+
 /** Système d'exploitation de l'appareil. */
 export type Platform = "android" | "ios" | "linux" | "macos" | "windows" | "other";
 

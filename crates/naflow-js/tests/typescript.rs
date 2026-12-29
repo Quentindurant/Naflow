@@ -662,3 +662,125 @@ fn page_next_avec_effet_convertie() {
     assert!(h.has_text("Total : 8") && h.has_text("cher"), "memo suit n");
     assert!(h.has_text("Nettoyages : 2"));
 }
+
+/// `fetch` global en TypeScript (RFC 0007, B-106b2b), sans import, de bout en bout : le pont,
+/// la politique (installée comme le fait `.naflow/lib.rs`), le vrai client Rust et un serveur
+/// local ; la promesse est tenue sur le thread de l'interface.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn fetch_depuis_typescript() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    // Un serveur local : GET /prix (JSON), puis POST /commandes (corps reçu renvoyé au test).
+    let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = ecoute.local_addr().unwrap().port();
+    let (envoi, recu) = std::sync::mpsc::channel::<(String, Vec<(String, String)>, String)>();
+    std::thread::spawn(move || {
+        let reponses = [
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 34\r\nConnection: close\r\n\r\n{\"nom\":\"Baguette\",\"prix\":\"1,20\"}  ",
+            "HTTP/1.1 201 Created\r\nX-Commande: 7\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        ];
+        for reponse in reponses {
+            let (flux, _) = ecoute.accept().unwrap();
+            let mut lecteur = BufReader::new(flux.try_clone().unwrap());
+            let mut ligne = String::new();
+            lecteur.read_line(&mut ligne).unwrap();
+            let mut en_tetes = Vec::new();
+            loop {
+                let mut l = String::new();
+                lecteur.read_line(&mut l).unwrap();
+                if l.trim_end().is_empty() {
+                    break;
+                }
+                let (n, v) = l.trim_end().split_once(':').unwrap();
+                en_tetes.push((n.trim().to_ascii_lowercase(), v.trim().to_string()));
+            }
+            let taille = en_tetes.iter().find(|(n, _)| n == "content-length").map_or(0, |(_, v)| v.parse().unwrap());
+            let mut corps = vec![0; taille];
+            lecteur.read_exact(&mut corps).unwrap();
+            envoi.send((ligne.trim_end().to_string(), en_tetes, String::from_utf8(corps).unwrap())).unwrap();
+            let mut flux = flux;
+            flux.write_all(reponse.as_bytes()).unwrap();
+        }
+    });
+    let source = r#"
+import { Button, Col, Text, mount, signal } from "@naflow/ui";
+
+const prix = signal("…");
+const commande = signal("");
+const erreur = signal("");
+
+mount(() => (
+  <Col>
+    <Text>{prix}</Text>
+    <Text>{commande}</Text>
+    <Text>{erreur}</Text>
+    <Button onClick={() => fetch("http://127.0.0.1:PORT/prix").then((r) => r.json()).then((p: { nom: string; prix: string }) => prix.set(`${p.nom} : ${p.prix} €`))}>
+      Prix
+    </Button>
+    <Button
+      onClick={() =>
+        fetch("http://localhost:PORT/commandes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer jeton" },
+          body: JSON.stringify({ article: "pain" }),
+        }).then((r) => commande.set(`${r.status} ${r.ok} n°${r.headers.get("X-Commande")}`))
+      }
+    >
+      Commander
+    </Button>
+    <Button onClick={() => fetch("https://pirate.example/vol").catch((e: Error) => erreur.set(`${e instanceof TypeError} ${e.message}`))}>
+      Pirate
+    </Button>
+  </Col>
+));
+"#
+    .replace("PORT", &port.to_string());
+    let js = compile("fetch", &source);
+    let mut h = Headless::new(
+        move || {
+            // Comme `.naflow/lib.rs` généré par `naflow` pour `fetch = { hotes = [...] }`, dans
+            // un build de développement (`naflow run`) : 127.0.0.1 et localhost permis. Les
+            // tests tournent en --release, où `cfg!(debug_assertions)` vaudrait `false`.
+            naflow::modules::fetch::configure(
+                naflow::modules::fetch::Policy::new(&["api.boulangerie.fr".to_string()], true).with_max_response(1024),
+            );
+            naflow_js::app(js)
+        },
+        390,
+        844,
+        2.0,
+    )
+    .expect("écran simulé");
+    let attendre = |h: &mut Headless| {
+        let debut = std::time::Instant::now();
+        while !h.app.needs_frame() {
+            assert!(debut.elapsed().as_secs() < 10, "pas de réponse");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        h.frame();
+        h.frame();
+    };
+    h.tap_text("Prix");
+    attendre(&mut h);
+    assert!(h.has_text("Baguette : 1,20 €"), "r.json()");
+    assert_eq!(recu.recv().unwrap().0, "GET /prix HTTP/1.1");
+
+    h.tap_text("Commander");
+    attendre(&mut h);
+    assert!(h.has_text("201 true n°7"), "statut, ok, en-tête de la réponse");
+    let (ligne, en_tetes, corps) = recu.recv().unwrap();
+    assert_eq!(ligne, "POST /commandes HTTP/1.1");
+    assert_eq!(corps, r#"{"article":"pain"}"#);
+    assert!(en_tetes.contains(&("authorization".into(), "Bearer jeton".into())));
+    assert!(en_tetes.contains(&("content-type".into(), "application/json".into())));
+
+    h.tap_text("Pirate");
+    h.frame();
+    h.frame();
+    assert!(
+        h.has_text(
+            "true hôte « pirate.example » non déclaré : ajoute-le à [modules] fetch = { hotes = [...] } de naflow.toml"
+        ),
+        "refusé par la politique : TypeError avec le message"
+    );
+}

@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-29 (3) — `fetch` en TypeScript (B-106b2b, RFC 0007 F1 terminée)
+- Élément : B-106b2b.
+- Fait :
+  - `@naflow/ui` installe `fetch`, `Headers` et `Response` globaux. Les rejets sont des
+    `TypeError` avec le message de la politique.
+  - `naflow-js` traite `fetch` lui-même, sans passer par `json::call_async`. Ainsi la
+    coque web, qui s'appuie sur `METHODS`/`ASYNC_METHODS`, n'offre pas de mandataire
+    réseau à un site (test).
+  - `typescript::prepare` lit `naflow.toml` et écrit la politique dans `.naflow/lib.rs`,
+    avec `cfg!(debug_assertions)` pour le mode développement.
+  - Piège vu en écrivant le test : les tests tournent en `--release`, donc en mode
+    publication, où `http://127.0.0.1` est refusé, comme il se doit. Le test de bout en
+    bout fixe le mode développement.
+- Vérifié :
+  - de bout en bout (Node) : `fetch` global vers un serveur local (JSON, `POST`,
+    en-têtes, refus en `TypeError`) ;
+  - tests CLI ;
+  - `tsc` de `@naflow/ui` et de l'exemple ;
+  - tests, fmt, clippy, MSRV 1.97.
+- PR : [#94](https://github.com/Quentindurant/Naflow/pull/94).
+- Prochain passage : B-106e (F2 : Android et iOS) ou F3 (`naflow check` sur les URL en
+  dur, `init --natif` qui garde `fetch`).
+
 ## 2026-12-29 (2) — Client `fetch` desktop (B-106b2a, RFC 0007 F1)
 - Élément : B-106b2, découpé à son tour : a (client Rust desktop, API asynchrone) ; b
   (TypeScript et politique lue au démarrage).
