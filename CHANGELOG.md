@@ -10,6 +10,19 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`fetch` en TypeScript** (B-106b2b, RFC 0007 F1).
+  - `fetch`, `Headers` et `Response` globaux, installés par `@naflow/ui` : le code
+    existant passe tel quel.
+  - `r.ok`, `r.status`, `r.headers.get`, `await r.json()`, `await r.text()` ; corps envoyé
+    en texte.
+  - Une requête refusée par la politique, un délai ou une erreur réseau rejettent avec une
+    `TypeError` qui dit quoi faire. Un 404 est une réponse.
+  - `naflow` installe au démarrage les hôtes de `[modules] fetch` de `naflow.toml`
+    (`.naflow/lib.rs`), en mode développement pour un build de débogage. Sans le module,
+    `fetch` refuse tout.
+  - Réservé au moteur natif : la coque web n'offre pas de mandataire réseau à un site
+    (vérifié par un test).
+  - Desktop pour l'instant, Android et iOS en phase F2.
 - **Client réseau de `fetch` sur desktop, en Rust** (B-106b2a, RFC 0007 F1).
   - `naflow::modules::fetch::fetch(Request, rappel)` envoie la requête sur un thread de
     travail (6 au plus en même temps). La réponse revient sur le thread de l'interface par

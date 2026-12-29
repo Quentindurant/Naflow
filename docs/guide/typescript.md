@@ -229,6 +229,36 @@ plateforme ou une permission inconnue, lève une exception avec un message en fr
 Dans les tests, le téléphone simulé (`naflow::modules::mock::MockBackend`) répond aussi au
 TypeScript.
 
+## Réseau : `fetch`
+
+`fetch` est global, comme dans un navigateur ou Node : le code existant passe tel quel.
+La requête est faite en Rust ([RFC 0007](../rfc/0007-fetch-natif-sur-par-defaut.md)), et
+la promesse est tenue sur le thread de l'interface.
+
+```toml
+# naflow.toml : rien n'est autorisé par défaut
+[modules]
+fetch = { hotes = ["api.monsite.fr"] }
+```
+
+```tsx
+const r = await fetch("https://api.monsite.fr/produits", { headers: { Authorization: `Bearer ${jeton}` } });
+if (r.ok) produits.set(await r.json());
+```
+
+- HTTPS vers les hôtes déclarés seulement. `localhost`, `127.0.0.1` et `10.0.2.2`
+  (l'hôte vu de l'émulateur Android) sont permis dans un build de développement
+  (`naflow run`), même en `http://`.
+- Une requête refusée (hôte non déclaré, en-tête interdit comme `Cookie`), un délai écoulé
+  ou une erreur réseau rejettent la promesse avec une `TypeError` qui dit quoi faire. Un 404
+  ou un 500 est une réponse (`r.ok === false`), comme dans le navigateur.
+- Sous-ensemble du standard :
+  - `Response` : `ok`, `status`, `url`, `headers.get`, `text()`, `json()` ;
+  - corps envoyé : du texte (`JSON.stringify`) ;
+  - pas encore d'`AbortController` ni de corps binaire.
+- **Desktop seulement pour l'instant** : Android et iOS arrivent avec la phase F2 de la
+  RFC. Jusque-là, la promesse y est rejetée (« pas encore disponible sur cette plateforme »).
+
 ## Journaux et erreurs
 
 - `console.log(…)` arrive dans les journaux de l'app : le terminal sur l'ordinateur,
