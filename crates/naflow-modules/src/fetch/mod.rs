@@ -1,6 +1,6 @@
 //! `fetch` (RFC 0007) : la **politique** de sécurité, vérifiée avant tout envoi et à chaque
-//! redirection (B-106b1). Le client réseau vient ensuite (B-106b2) ; la politique est pure,
-//! sans réseau, testable seule.
+//! redirection (B-106b1), et le **client** qui l'applique (B-106b2a, desktop ; Android et iOS
+//! en phase F2). La politique est pure, sans réseau, testable seule.
 //!
 //! Rien n'est autorisé par défaut :
 //! - HTTPS seulement, vers un hôte **déclaré** (`[modules] fetch = { hotes = [...] }`) ;
@@ -13,7 +13,128 @@
 //!   Au changement d'origine, `Authorization` est retiré ; une 303 (ou une 301/302 à un
 //!   `POST`) se suit en `GET` sans corps, comme le standard fetch.
 
+use std::time::Duration;
+
 use url::Url;
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub(crate) mod client;
+
+/// Délai pour établir la connexion.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Délai pour la réponse complète (redirections comprises).
+pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
+/// Taille maximale des en-têtes d'une réponse (64 Kio).
+pub const MAX_RESPONSE_HEADERS: usize = 64 * 1024;
+
+/// Une requête.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Request {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Vec<u8>>,
+}
+
+impl Request {
+    /// `GET url`, sans en-tête.
+    pub fn get(url: impl Into<String>) -> Self {
+        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: None }
+    }
+}
+
+/// Une réponse (un statut 404 ou 500 n'est pas une erreur, comme dans le navigateur).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Response {
+    pub status: u16,
+    /// Noms en minuscules.
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    /// L'adresse finale, après les redirections.
+    pub url: String,
+}
+
+impl Response {
+    /// Valeur d'un en-tête (nom sans casse).
+    pub fn header(&self, name: &str) -> Option<&str> {
+        let name = name.to_ascii_lowercase();
+        self.headers.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str())
+    }
+}
+
+/// Pourquoi une requête n'a pas abouti.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FetchError {
+    /// Refusée par la politique, avant tout envoi (ou à une redirection).
+    Policy(PolicyError),
+    /// Le délai est écoulé.
+    Timeout,
+    /// La réponse dépasse la taille maximale.
+    TooLarge(u64),
+    /// Réseau, TLS, réponse illisible…
+    Network(String),
+    /// Pas de client sur cette plateforme (encore).
+    Unsupported,
+    /// Le module n'est pas déclaré dans `naflow.toml` (aucune politique installée).
+    NotDeclared,
+}
+
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FetchError::Policy(e) => e.fmt(f),
+            FetchError::Timeout => write!(f, "délai écoulé"),
+            FetchError::TooLarge(max) => {
+                write!(f, "réponse trop grosse ({max} octets au maximum : taille_max de naflow.toml)")
+            }
+            FetchError::Network(e) => write!(f, "réseau : {e}"),
+            FetchError::Unsupported => write!(f, "fetch n'est pas encore disponible sur cette plateforme"),
+            FetchError::NotDeclared => {
+                write!(f, "fetch n'est pas déclaré : ajoute [modules] fetch = {{ hotes = [...] }} à naflow.toml")
+            }
+        }
+    }
+}
+
+impl std::error::Error for FetchError {}
+
+impl From<PolicyError> for FetchError {
+    fn from(e: PolicyError) -> Self {
+        FetchError::Policy(e)
+    }
+}
+
+/// Ce qui reçoit la réponse, **sur le thread de l'interface**.
+pub type Callback = Box<dyn FnOnce(Result<Response, FetchError>) + Send>;
+
+thread_local! {
+    /// La politique de l'app (lue dans `naflow.toml`), pour le thread de l'interface.
+    static POLICY: std::cell::RefCell<Option<Policy>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Installe la politique de l'app pour le thread courant (celui de l'interface). Sans elle,
+/// `fetch` refuse tout : le module n'est pas déclaré dans `naflow.toml`.
+pub fn configure(policy: Policy) {
+    POLICY.with(|p| *p.borrow_mut() = Some(policy));
+}
+
+/// La politique installée sur ce thread, s'il y en a une.
+pub fn policy() -> Option<Policy> {
+    POLICY.with(|p| p.borrow().clone())
+}
+
+/// Envoie `request` ; `done` reçoit la réponse **sur le thread de l'interface** (par la file
+/// de l'ADR 0014), à la frame suivante. Une requête refusée par la politique ne part pas :
+/// `done` est appelé tout de suite.
+pub fn fetch(request: Request, done: impl FnOnce(Result<Response, FetchError>) + Send + 'static) {
+    let Some(policy) = policy() else {
+        return done(Err(FetchError::NotDeclared));
+    };
+    if let Err(e) = policy.check_request(&request.method, &request.url, &request.headers, request.body.as_deref()) {
+        return done(Err(e.into()));
+    }
+    crate::backend().fetch(&policy, request, Box::new(done));
+}
 
 /// Taille maximale d'un corps de réponse, par défaut (10 Mio).
 pub const DEFAULT_MAX_RESPONSE: u64 = 10 * 1024 * 1024;
@@ -58,6 +179,7 @@ pub struct Policy {
     rules: Vec<HostRule>,
     dev: bool,
     max_response: u64,
+    timeout: Duration,
 }
 
 /// Pourquoi une requête est refusée : le message dit quoi faire.
@@ -132,7 +254,7 @@ impl Policy {
                 }
             })
             .collect();
-        Policy { rules, dev, max_response: DEFAULT_MAX_RESPONSE }
+        Policy { rules, dev, max_response: DEFAULT_MAX_RESPONSE, timeout: TOTAL_TIMEOUT }
     }
 
     /// Change la taille maximale d'une réponse (`taille_max` de `naflow.toml`).
@@ -144,6 +266,17 @@ impl Policy {
     /// Taille maximale d'un corps de réponse.
     pub fn max_response(&self) -> u64 {
         self.max_response
+    }
+
+    /// Change le délai total (tests).
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Délai total d'une requête, redirections comprises.
+    pub fn timeout(&self) -> Duration {
+        self.timeout
     }
 
     /// L'adresse est-elle permise ? Rend l'adresse lue.
@@ -374,5 +507,37 @@ mod tests {
         assert!(politique.check_url("https://api.x.fr/a").is_ok());
         assert!(politique.check_url("https://img.cdn.x.fr/a").is_ok());
         assert!(politique.check_url("https://x.fr/a").is_err());
+    }
+
+    /// L'API asynchrone, avec le téléphone simulé : sans déclaration, rien ne part ; une
+    /// requête refusée par la politique n'atteint pas le backend.
+    #[test]
+    fn fetch_passe_par_la_politique_puis_le_backend() {
+        use std::sync::mpsc;
+        let telephone = crate::mock::MockBackend::new();
+        let _garde = telephone.install();
+        let appel = |request: Request| {
+            let (envoi, recu) = mpsc::channel();
+            super::fetch(request, move |r| envoi.send(r).unwrap());
+            recu.recv().unwrap()
+        };
+        assert_eq!(appel(Request::get("https://api.x.fr/a")), Err(FetchError::NotDeclared));
+        assert!(FetchError::NotDeclared.to_string().contains("[modules] fetch = { hotes = [...] }"));
+
+        configure(Policy::new(&["api.x.fr".into()], false));
+        let reponse = Response { status: 200, headers: vec![], body: b"[]".to_vec(), url: "https://api.x.fr/a".into() };
+        telephone.answer_fetch("https://api.x.fr/a", reponse.clone());
+        assert_eq!(appel(Request::get("https://api.x.fr/a")), Ok(reponse));
+        assert_eq!(
+            appel(Request::get("https://evil.fr/")),
+            Err(FetchError::Policy(PolicyError::Host("evil.fr".into())))
+        );
+        assert!(matches!(appel(Request::get("https://api.x.fr/autre")), Err(FetchError::Network(_))));
+        let vues: Vec<String> = telephone.fetched().into_iter().map(|r| r.url).collect();
+        assert_eq!(
+            vues,
+            ["https://api.x.fr/a", "https://api.x.fr/autre"],
+            "la requête refusée n'a pas atteint le backend"
+        );
     }
 }

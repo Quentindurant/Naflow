@@ -185,6 +185,13 @@ pub trait Backend: Send + Sync {
         done(Err(Error::unsupported("permissions")));
     }
 
+    /// Envoie une requête déjà vérifiée par `policy` ([`fetch::fetch`]) ; `done` est appelé
+    /// sur le thread de l'interface.
+    fn fetch(&self, policy: &fetch::Policy, request: fetch::Request, done: fetch::Callback) {
+        let _ = (policy, request);
+        done(Err(fetch::FetchError::Unsupported));
+    }
+
     /// Texte du presse-papiers (`None` s'il est vide ou sans texte).
     fn clipboard_get(&self) -> Result<Option<String>> {
         Err(Error::unsupported("presse-papiers"))

@@ -12,6 +12,31 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-29 (2) — Client `fetch` desktop (B-106b2a, RFC 0007 F1)
+- Élément : B-106b2, découpé à son tour : a (client Rust desktop, API asynchrone) ; b
+  (TypeScript et politique lue au démarrage).
+- Fait :
+  - `fetch::client::perform` avec `ureq` sans ses fonctionnalités par défaut, `rustls`
+    (`ring`) et `rustls-native-certs`.
+  - `rustls-platform-verifier` est écarté : il tire `webpki-root-certs`, sous
+    CDLA-Permissive-2.0, absente de `deny.toml`. Je n'ai pas élargi la liste des licences.
+  - Redirections suivies à la main, chacune passée par la politique. Bornes, pas de
+    proxy implicite.
+  - `fetch::fetch` lance la requête sur un thread (6 au plus) et la réponse revient par
+    `ui::poster()`. `MockBackend::answer_fetch`.
+  - `ring` est marqué obsolète par rustls 0.23.48 (pas de post-quantique) :
+    `#[allow(deprecated)]` justifié, à revoir en F2 (noté au backlog).
+  - Doublons de versions de plus, en avertissement seulement : `getrandom` 0.2 (via
+    `ring`) et `core-foundation` (macOS).
+- Vérifié :
+  - 7 tests contre un serveur local ; le test de redirection a été vu échouer sans le
+    retrait d'`Authorization` ;
+  - 1 test avec le téléphone simulé, 1 test headless (thread de l'interface) ;
+  - tests, fmt, clippy, MSRV 1.97, `cargo deny`, compilation Android et iOS ;
+  - Windows : `ring` demande MSVC, absent ici ; le job CI tourne sur `windows-latest`.
+- PR : [#93](https://github.com/Quentindurant/Naflow/pull/93).
+- Prochain passage : B-106b2b (`fetch` en TypeScript, politique lue au démarrage).
+
 ## 2026-12-29 — Hôtes de `fetch` et politique réseau (B-106b1, RFC 0007 F1)
 - Élément : B-106b, trop gros pour un passage, découpé en b1 (déclaration et politique,
   sans réseau) et b2 (client et TypeScript). La RFC 0007 passe à Acceptée.

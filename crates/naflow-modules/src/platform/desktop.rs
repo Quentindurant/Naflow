@@ -45,6 +45,10 @@ impl Backend for DesktopBackend {
         done(Ok(PermissionStatus::Granted));
     }
 
+    fn fetch(&self, policy: &crate::fetch::Policy, request: crate::fetch::Request, done: crate::fetch::Callback) {
+        crate::fetch::client::spawn(policy, request, done);
+    }
+
     fn clipboard_get(&self) -> crate::Result<Option<String>> {
         Ok(CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner).clone())
     }

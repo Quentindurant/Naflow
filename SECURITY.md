@@ -35,6 +35,19 @@ rétroportage sur les anciennes séries.
   - WebView Android (`naflow-web-android`) : accès aux fichiers et aux content providers
     coupé, contenu mixte http/https interdit, chaque navigation décidée en Rust ; si la
     décision échoue ou panique, la navigation est **refusée** (code 0 = refus).
+- **Réseau de l'app** (`fetch`, [RFC 0007](docs/rfc/0007-fetch-natif-sur-par-defaut.md)) :
+  - rien n'est autorisé par défaut : seuls les hôtes déclarés dans `naflow.toml`
+    (`[modules] fetch = { hotes = [...] }`) sont joints, en HTTPS. `localhost`,
+    `127.0.0.1` et `10.0.2.2` sont permis en développement seulement ;
+  - la politique, en Rust, est vérifiée avant tout envoi et à **chaque redirection** :
+    5 au plus, jamais de https→http ni vers un hôte non déclaré. `Authorization` est
+    retiré quand l'origine change ;
+  - en-têtes posés par le client ou dangereux interdits (`Host`, `Cookie`, `Proxy-*`,
+    `Sec-*`, fins de ligne) ; corps envoyé (1 Mio), en-têtes (64 Kio) et réponse
+    (10 Mio par défaut) bornés ; délais de 10 s pour la connexion et de 30 s en tout ;
+    6 requêtes simultanées ;
+  - ni cookies, ni proxy implicite. Certificats racine du système (`rustls`, `ring`).
+    Client sur desktop pour l'instant, Android et iOS en phase F2.
 - **Analyse d'un dépôt tiers** (`naflow analyser`, `naflow init`, B-066) :
   - rien n'est lu hors de la racine du dépôt (celle du monorepo, sinon le projet). Les
     chemins sont canonicalisés, liens symboliques sortants compris ;
