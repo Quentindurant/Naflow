@@ -29,6 +29,7 @@ camera = { raison = "Scanner les tickets de caisse" }   # reason : texte montré
 notifications = true
 secure_store = true
 contacts = false                     # désactivé (équivaut à l'absence)
+fetch = { hotes = ["api.monsite.fr", "*.cdn.monsite.fr"], taille_max = "20 Mio" }   # hosts, max_size
 
 [liens]                              # links
 schema = "monapp"                    # scheme : monapp://…
@@ -89,7 +90,8 @@ Une permission n'est déclarée **que** si le module qui en a besoin est actif.
 | `network` | `ACCESS_NETWORK_STATE` | — | non |
 | `status_bar`, `splash_screen`, `screen_orientation`, `system_ui`, `brightness` | — | — | non |
 | `storage`, `secure_store`, `file_system`, `sqlite` | — | — | non |
-| `fetch`, `websocket`, `auth_session` | `INTERNET` | — | non |
+| `fetch` | `INTERNET` | — | non, mais **`hotes` obligatoire** (voir ci-dessous) |
+| `websocket`, `auth_session` | `INTERNET` | — | non |
 | `web_browser`, `crypto` | — | — | non |
 | `local_authentication` | `USE_BIOMETRIC` | `NSFaceIDUsageDescription` | **oui** |
 | `location` | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | `NSLocationWhenInUseUsageDescription` | **oui** |
@@ -108,6 +110,22 @@ Une permission n'est déclarée **que** si le module qui en a besoin est actif.
 La configuration et les permissions sont prêtes pour les 44 modules. Leur implémentation
 arrive module par module ([backlog](../agent/BACKLOG.md), B-072 et suivants).
 
+
+### `fetch` : les hôtes autorisés ([RFC 0007](../rfc/0007-fetch-natif-sur-par-defaut.md))
+
+Rien n'est autorisé par défaut : `fetch = true` est refusé. Déclarez les hôtes que l'app
+joint.
+- `hotes` (`hosts`) : noms de domaine en minuscules (`api.monsite.fr`). `*.monsite.fr`
+  autorise les sous-domaines, pas `monsite.fr` lui-même.
+- Ni schéma (https est imposé), ni port, ni chemin, ni adresse IP.
+- `localhost`, `127.0.0.1` et `10.0.2.2` (l'hôte vu de l'émulateur Android) sont permis
+  en développement seulement, sans les déclarer.
+- `taille_max` (`max_size`) : taille maximale d'une réponse (`"20 Mio"`, `"512 Kio"`),
+  10 Mio par défaut, 100 Mio au plus.
+
+La politique qui s'appliquera à chaque requête est en place
+(`naflow_modules::fetch::Policy`). Le client réseau et `fetch` en TypeScript arrivent avec
+B-106b2.
 ## Depuis Rust
 
 ```rust

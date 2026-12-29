@@ -10,6 +10,20 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Hôtes de `fetch` dans `naflow.toml`, et politique de sécurité du réseau** (B-106b1,
+  RFC 0007 F1). La requête réseau elle-même arrive avec B-106b2.
+  - `[modules] fetch = { hotes = ["api.monsite.fr", "*.cdn.monsite.fr"], taille_max = "20 Mio" }`.
+    `naflow check` refuse `fetch = true` (rien n'est autorisé par défaut), un schéma, un
+    port, un chemin, une adresse IP, une majuscule ou un doublon, avec ce qu'il faut écrire.
+  - `naflow_modules::fetch::Policy` vérifie chaque requête :
+    - HTTPS vers un hôte déclaré, `localhost` en développement seulement ;
+    - en-têtes interdits (`Host`, `Cookie`, `Proxy-*`, `Sec-*`, injection de fin de
+      ligne), corps borné.
+  - Elle vérifie aussi chaque redirection :
+    - 5 au plus, jamais de https→http ni vers un hôte non déclaré ;
+    - `Authorization` retiré au changement d'origine ;
+    - 303 (ou 301/302 à un `POST`) suivie en `GET`.
+  - `naflow add fetch` dit quoi écrire au lieu d'écrire un `fetch = true` refusé.
 - **`naflow init --natif` convertit `useEffect`, `useMemo` et `useCallback`** (B-101c4).
   - `useEffect(f, [n])` devient un `effect` relancé par ses seules dépendances d'état, comme
     dans React (`untrack` pour le reste).

@@ -178,6 +178,12 @@ enum RawModule {
 struct RawModuleDetails {
     #[serde(default, alias = "reason")]
     raison: Option<String>,
+    /// `fetch` (RFC 0007) : hôtes autorisés.
+    #[serde(default, alias = "hosts")]
+    hotes: Option<Vec<String>>,
+    /// `fetch` : taille maximale d'une réponse (`"20 Mio"`).
+    #[serde(default, alias = "max_size")]
+    taille_max: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -309,6 +315,11 @@ pub struct ModuleConfig {
     /// Pourquoi l'app demande cet accès (affiché à l'utilisateur ; obligatoire pour les
     /// modules sensibles).
     pub reason: Option<String>,
+    /// `fetch` (RFC 0007) : hôtes que l'app peut joindre (`api.x.fr`, `*.x.fr`). Rien
+    /// n'est autorisé par défaut.
+    pub hosts: Vec<String>,
+    /// `fetch` : taille maximale d'une réponse, en octets (10 Mio par défaut).
+    pub max_response: Option<u64>,
 }
 
 /// Liens profonds.
@@ -796,11 +807,26 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
             errors.push(field, format!("module inconnu « {key} »{hint}"));
             continue;
         };
-        let reason = match value {
+        let (reason, hosts, max_size) = match value {
             RawModule::Enabled(false) => continue,
-            RawModule::Enabled(true) => None,
-            RawModule::Details(d) => d.raison.map(|r| r.trim().to_string()),
+            RawModule::Enabled(true) => (None, None, None),
+            RawModule::Details(d) => (d.raison.map(|r| r.trim().to_string()), d.hotes, d.taille_max),
         };
+        let mut settings = ModuleConfig::default();
+        if module == Module::Fetch {
+            match hosts {
+                None => errors.push(
+                    field.clone(),
+                    "rien n'est autorisé par défaut : déclarez les hôtes que l'app joint, ex. fetch = { hotes = [\"api.monsite.fr\"] }",
+                ),
+                Some(hosts) => settings.hosts = check_fetch_hosts(&field, hosts, errors),
+            }
+            if let Some(size) = max_size {
+                settings.max_response = parse_size(&format!("{field}.taille_max"), &size, errors);
+            }
+        } else if hosts.is_some() || max_size.is_some() {
+            errors.push(field.clone(), "`hotes` et `taille_max` ne concernent que le module fetch");
+        }
         match &reason {
             Some(r) if r.is_empty() => errors.push(field, "la raison est vide"),
             Some(r) if r.chars().count() > 200 => {
@@ -814,7 +840,8 @@ fn validate(raw: RawConfig, errors: &mut Collector) -> AppConfig {
             ),
             _ => {}
         }
-        modules.insert(module, ModuleConfig { reason });
+        settings.reason = reason;
+        modules.insert(module, settings);
     }
 
     let links = raw
@@ -1082,6 +1109,94 @@ const RESERVED_SCHEMES: &[&str] = &[
     "ws",
     "wss",
 ];
+
+/// Les hôtes de `fetch` (RFC 0007) : noms DNS en minuscules, ou `*.domaine` pour ses
+/// sous-domaines. Ni schéma, ni port, ni chemin, ni adresse IP ; `localhost` est permis en
+/// développement sans être déclaré.
+fn check_fetch_hosts(field: &str, hosts: Vec<String>, errors: &mut Collector) -> Vec<String> {
+    let field = format!("{field}.hotes");
+    if hosts.is_empty() {
+        errors.push(field.clone(), "liste vide : déclarez au moins un hôte, ex. [\"api.monsite.fr\"]");
+    }
+    let mut seen: Vec<String> = Vec::new();
+    for host in hosts {
+        let shown = host.escape_debug().to_string();
+        let problem = fetch_host_problem(&host);
+        if let Some(problem) = problem {
+            errors.push(field.clone(), format!("« {shown} » : {problem}"));
+        } else if seen.contains(&host) {
+            errors.push(field.clone(), format!("« {shown} » déclaré deux fois"));
+        } else {
+            seen.push(host);
+        }
+    }
+    seen
+}
+
+/// Ce qui ne va pas dans un hôte de `fetch`, s'il y a lieu.
+fn fetch_host_problem(host: &str) -> Option<String> {
+    if let Some((scheme, _)) = host.split_once("://") {
+        return Some(format!(
+            "sans schéma (`{}` est imposé en https) : écrivez seulement le nom",
+            scheme.escape_debug()
+        ));
+    }
+    if host.contains(['/', ':', '?', '#', '@']) {
+        return Some("le nom seul, sans port ni chemin".into());
+    }
+    if host != host.to_lowercase() {
+        return Some(format!("en minuscules : « {} »", host.to_lowercase().escape_debug()));
+    }
+    let name = host.strip_prefix("*.").unwrap_or(host);
+    if ["localhost", "127.0.0.1", "10.0.2.2"].contains(&name) {
+        return Some("permis en développement sans être déclaré (et refusé en publication)".into());
+    }
+    if name.split('.').all(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_digit())) {
+        return Some("une adresse IP n'est pas permise : déclarez un nom de domaine".into());
+    }
+    let labels: Vec<&str> = name.split('.').collect();
+    let valid = name.len() <= 253
+        && labels.len() >= 2
+        && labels.iter().all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        });
+    if !valid {
+        return Some("nom de domaine invalide (ex. « api.monsite.fr » ou « *.monsite.fr »)".into());
+    }
+    None
+}
+
+/// `"20 Mio"`, `"512 Kio"`, `"1000000"` (octets) : au plus 100 Mio.
+fn parse_size(field: &str, text: &str, errors: &mut Collector) -> Option<u64> {
+    let text = text.trim();
+    let split = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
+    let (number, unit) = text.split_at(split);
+    let factor: u64 = match unit.trim() {
+        "" | "o" | "B" => 1,
+        "Kio" | "KiB" => 1024,
+        "Mio" | "MiB" => 1024 * 1024,
+        _ => {
+            errors
+                .push(field, format!("taille « {} » : écrivez par ex. « 20 Mio » ou « 512 Kio »", text.escape_debug()));
+            return None;
+        }
+    };
+    match number.parse::<u64>().ok().and_then(|n| n.checked_mul(factor)) {
+        Some(0) | None => {
+            errors.push(field, format!("taille « {} » invalide", text.escape_debug()));
+            None
+        }
+        Some(n) if n > 100 * 1024 * 1024 => {
+            errors.push(field, "100 Mio au maximum");
+            None
+        }
+        Some(n) => Some(n),
+    }
+}
 
 fn check_scheme(scheme: &str, errors: &mut Collector) {
     let mut chars = scheme.chars();
