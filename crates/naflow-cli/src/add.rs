@@ -45,6 +45,13 @@ pub fn add_module(text: &str, module: Module, reason: Option<&str>) -> Result<St
             module.name()
         )));
     }
+    if module == Module::Fetch {
+        // RFC 0007 : rien n'est autorisé par défaut, les hôtes s'écrivent à la main.
+        return Err(CliError::new(
+            "« fetch » demande la liste des hôtes que l'app joint (rien n'est autorisé par défaut) : \
+             ajoute dans naflow.toml, section [modules] :\n  fetch = { hotes = [\"api.monsite.fr\"] }",
+        ));
+    }
     let line = format!("{} = {}", module.name(), module_value(reason));
     let lines: Vec<&str> = text.lines().collect();
     let section = lines.iter().position(|l| header_name(l).as_deref() == Some("modules"));
@@ -124,6 +131,12 @@ mod tests {
         let t = add_module(&base, Module::Camera, Some("Photos de profil")).unwrap();
         assert!(t.contains("[modules]\ncamera = { raison = \"Photos de profil\" }\nhaptics = true\n"), "{t}");
         assert_eq!(t.matches("camera =").count(), 1 + 1, "une ligne active + l'exemple commenté");
+    }
+
+    #[test]
+    fn fetch_demande_ses_hotes() {
+        let e = add_module(BASE, Module::Fetch, None).unwrap_err().to_string();
+        assert!(e.contains("fetch = { hotes = [\"api.monsite.fr\"] }"), "{e}");
     }
 
     #[test]

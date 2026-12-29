@@ -10,6 +10,8 @@ rust-version.workspace = true
 [dependencies]
 # Fonctionnalité `json` : les modules appelés par leur nom, pour les couches JavaScript.
 serde_json = { version = "1", optional = true }
+# `fetch` (RFC 0007) : adresses lues par la politique (déjà dans l'arbre, via la CLI et la coque web).
+url = "2.5"
 
 [features]
 json = ["dep:serde_json"]

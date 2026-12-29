@@ -12,6 +12,23 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-29 — Hôtes de `fetch` et politique réseau (B-106b1, RFC 0007 F1)
+- Élément : B-106b, trop gros pour un passage, découpé en b1 (déclaration et politique,
+  sans réseau) et b2 (client et TypeScript). La RFC 0007 passe à Acceptée.
+- Fait :
+  - `[modules] fetch = { hotes = [...], taille_max = "…" }` est validé : `fetch = true`
+    refusé, et chaque forme fautive refusée avec ce qu'il faut écrire.
+  - `naflow_modules::fetch::Policy`, pure, vérifie URL, méthode, en-têtes et corps.
+  - Elle vérifie aussi chaque redirection : nombre, https→http, hôte, `Authorization`
+    retiré au changement d'origine (ajout de la session parente), 303 en `GET`.
+  - `naflow add fetch` explique au lieu d'écrire une configuration refusée.
+  - Nouvelle dépendance `url` pour `naflow-modules`, déjà dans l'arbre ; `cargo deny` OK.
+- Vérifié : 9 nouveaux tests, dont un qui lie la configuration à la politique ; tests,
+  fmt, clippy, MSRV 1.97, compilation Android de `naflow-modules`.
+- PR : [#92](https://github.com/Quentindurant/Naflow/pull/92).
+- Prochain passage : B-106b2 (client `ureq` + `rustls`, serveur local de test, `fetch`
+  TypeScript).
+
 ## 2026-12-28 (4) — RFC 0007 : `fetch` natif, sûr par défaut (B-106a)
 - Élément : B-106a, remonté à la demande de la session parente. J'avais vérifié avant :
   QuickJS n'a ni `fetch` ni minuteries, et c'est le verrou du cas Next.js + NestJS.

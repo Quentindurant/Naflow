@@ -468,3 +468,54 @@ fn methodes_du_pont_window_naflow() {
     let e = erreurs(&sans_module);
     assert!(e.concerns("web.pont") && e.to_string().contains("haptics = true"), "{e}");
 }
+
+/// `fetch` (RFC 0007, B-106b1) : les hôtes autorisés sont obligatoires et validés.
+#[test]
+fn hotes_de_fetch_declares_et_valides() {
+    let c = AppConfig::from_toml(&app(
+        "[modules]\nfetch = { hotes = [\"api.boulangerie.fr\", \"*.cdn.boulangerie.fr\"], taille_max = \"20 Mio\" }\n",
+    ))
+    .unwrap();
+    let fetch = &c.modules()[&Module::Fetch];
+    assert_eq!(fetch.hosts, ["api.boulangerie.fr", "*.cdn.boulangerie.fr"]);
+    assert_eq!(fetch.max_response, Some(20 * 1024 * 1024));
+    assert!(c.android_permissions().contains("android.permission.INTERNET"));
+    // Noms anglais.
+    let c =
+        AppConfig::from_toml(&app("[modules]\nfetch = { hosts = [\"api.x.fr\"], max_size = \"512 KiB\" }\n")).unwrap();
+    assert_eq!(c.modules()[&Module::Fetch].max_response, Some(512 * 1024));
+
+    // Rien n'est autorisé par défaut : `fetch = true` est refusé, avec l'exemple.
+    let e = erreurs(&app("[modules]\nfetch = true\n"));
+    assert!(e.concerns("modules.fetch"));
+    assert!(e.to_string().contains("fetch = { hotes = [\"api.monsite.fr\"] }"), "{e}");
+
+    let refus = [
+        ("[]", "liste vide"),
+        ("[\"https://api.x.fr\"]", "sans schéma"),
+        ("[\"api.x.fr:8443\"]", "sans port ni chemin"),
+        ("[\"api.x.fr/v1\"]", "sans port ni chemin"),
+        ("[\"API.x.fr\"]", "en minuscules : « api.x.fr »"),
+        ("[\"localhost\"]", "permis en développement sans être déclaré"),
+        ("[\"192.168.1.20\"]", "une adresse IP n'est pas permise"),
+        ("[\"intranet\"]", "nom de domaine invalide"),
+        ("[\"-x.fr\"]", "nom de domaine invalide"),
+        ("[\"*\"]", "nom de domaine invalide"),
+        ("[\"a.fr\", \"a.fr\"]", "déclaré deux fois"),
+        ("[\"a\\nfoo.fr\"]", "nom de domaine invalide"),
+    ];
+    for (hotes, message) in refus {
+        let e = erreurs(&app(&format!("[modules]\nfetch = {{ hotes = {hotes} }}\n")));
+        assert!(e.concerns("modules.fetch.hotes"), "{hotes} : {e}");
+        assert!(e.to_string().contains(message), "{hotes} : {e}");
+    }
+    for (taille, message) in
+        [("\"20 Go\"", "écrivez par ex. « 20 Mio »"), ("\"0\"", "invalide"), ("\"200 Mio\"", "100 Mio au maximum")]
+    {
+        let e = erreurs(&app(&format!("[modules]\nfetch = {{ hotes = [\"a.fr\"], taille_max = {taille} }}\n")));
+        assert!(e.concerns("modules.fetch.taille_max"), "{taille} : {e}");
+        assert!(e.to_string().contains(message), "{taille} : {e}");
+    }
+    // `hotes` ne concerne que fetch.
+    assert!(erreurs(&app("[modules]\nclipboard = { hotes = [\"a.fr\"] }\n")).concerns("modules.clipboard"));
+}

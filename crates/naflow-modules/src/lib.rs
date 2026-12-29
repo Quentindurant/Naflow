@@ -35,6 +35,7 @@
 pub mod application;
 pub mod clipboard;
 pub mod device;
+pub mod fetch;
 pub mod haptics;
 #[cfg(feature = "json")]
 pub mod json;
