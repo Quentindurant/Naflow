@@ -34,7 +34,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - 1 test avec le téléphone simulé, 1 test headless (thread de l'interface) ;
   - tests, fmt, clippy, MSRV 1.97, `cargo deny`, compilation Android et iOS ;
   - Windows : `ring` demande MSVC, absent ici ; le job CI tourne sur `windows-latest`.
-- PR : [#93](https://github.com/Quentindurant/Naflow/pull/93).
+- PR : [#93](https://github.com/Quentindurant/Naflow/pull/93), fusionnée (14 jobs verts, Windows compris).
 - Prochain passage : B-106b2b (`fetch` en TypeScript, politique lue au démarrage).
 
 ## 2026-12-29 — Hôtes de `fetch` et politique réseau (B-106b1, RFC 0007 F1)
