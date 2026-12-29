@@ -196,6 +196,20 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
+      # `fetch` (RFC 0007) : `ring` compile du C. Pour Android, le compilateur du NDK du runner
+      # (`naflow build android` le fournit déjà par cargo-apk).
+      - name: Compilateur C du NDK (cibles Android)
+        if: contains(matrix.target, 'android')
+        shell: bash
+        env:
+          CIBLE: ${{ matrix.target }}
+        run: |
+          bin="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          prefixe="${CIBLE/armv7-linux-androideabi/armv7a-linux-androideabi}"
+          var="${CIBLE//-/_}"
+          test -x "$bin/${prefixe}26-clang"
+          echo "CC_${var}=$bin/${prefixe}26-clang" >> "$GITHUB_ENV"
+          echo "AR_${var}=$bin/llvm-ar" >> "$GITHUB_ENV"
       - run: cargo check -p naflow-demo --target ${{ matrix.target }}
 
   apk:
@@ -379,6 +393,10 @@ jobs:
           grep -F "essai modules : vibreur présent :" "$journal"
           grep -F "essai modules : haptique ok" "$journal"
           grep -F "essai modules : liens ok" "$journal"
+          # fetch (RFC 0007) : le vrai client Rust joint le site de test servi sur l'hôte (10.0.2.2),
+          # et les certificats racine du système sont lus.
+          grep -F "essai modules : réseau ok" "$journal"
+          grep -E "essai modules : [1-9][0-9]* certificats racine du système" "$journal"
           grep -F "essai modules : lien de lancement : naflow-essai://ecran/42?x=1" "$journal"
           grep -F "essai modules : écran allumé ok" "$journal"
           grep -F "essai modules : permission position : Granted" "$journal"

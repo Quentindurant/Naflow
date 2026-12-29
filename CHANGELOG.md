@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`fetch` sur Android** (B-106e1, RFC 0007 F2, ADR 0016).
+  - Même client que sur desktop, avec les certificats racine du magasin du système
+    (`/apex/com.android.conscrypt/cacerts`, sinon `/system/etc/security/cacerts`). Les
+    autorités ajoutées par l'utilisateur ne sont pas lues.
+  - Une app qui ne déclare pas `fetch` ne l'embarque pas : le client n'est lié que par
+    `fetch::configure`. Mesuré sur l'APK de la démo : +24 Ko, au lieu des +0,92 Mo d'un
+    lien direct.
+  - Essai sur l'émulateur de la CI : l'app `essai-modules` joint le site de test servi sur
+    l'hôte, et lit les certificats du système.
 - **`fetch` en TypeScript** (B-106b2b, RFC 0007 F1).
   - `fetch`, `Headers` et `Response` globaux, installés par `@naflow/ui` : le code
     existant passe tel quel.

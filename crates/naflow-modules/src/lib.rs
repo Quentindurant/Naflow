@@ -186,10 +186,10 @@ pub trait Backend: Send + Sync {
     }
 
     /// Envoie une requête déjà vérifiée par `policy` ([`fetch::fetch`]) ; `done` est appelé
-    /// sur le thread de l'interface.
+    /// sur le thread de l'interface. Par défaut : le client réseau installé par
+    /// [`fetch::configure`] (le téléphone simulé, lui, répond sans réseau).
     fn fetch(&self, policy: &fetch::Policy, request: fetch::Request, done: fetch::Callback) {
-        let _ = (policy, request);
-        done(Err(fetch::FetchError::Unsupported));
+        fetch::send(policy, request, done);
     }
 
     /// Texte du presse-papiers (`None` s'il est vide ou sans texte).

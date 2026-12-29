@@ -16,15 +16,19 @@ url = "2.5"
 [features]
 json = ["dep:serde_json"]
 
-# `fetch` (RFC 0007, B-106b2) : client HTTP sur desktop. Sans les fonctionnalités par défaut
-# (`webpki-roots`, `aws-lc-rs`) : certificats du système (`rustls-native-certs`) et
-# cryptographie `ring` (ni cmake ni NASM). Android et iOS viennent en F2.
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# `fetch` (RFC 0007) : client HTTP sur desktop et Android (iOS : à venir). Sans les
+# fonctionnalités par défaut (`webpki-roots`, `aws-lc-rs`) : certificats du système et
+# cryptographie `ring` (ni cmake ni NASM).
+[target.'cfg(not(target_os = "ios"))'.dependencies]
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider"] }
-# Certificats racine du système (`rustls-platform-verifier` tirerait `webpki-root-certs`,
-# sous une licence absente de deny.toml).
-rustls-native-certs = "0.8"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Android : les certificats du magasin du système, lus en PEM (ADR 0016).
+rustls-pki-types = { version = "1", features = ["std"] }
+
+# Desktop : certificats racine du système (`rustls-platform-verifier` tirerait
+# `webpki-root-certs`, sous une licence absente de deny.toml).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+rustls-native-certs = "0.8"
 
 # Android : propriétés système (déjà présentes via wgpu), sans JNI ni code `unsafe` ici.
 [target.'cfg(target_os = "android")'.dependencies]

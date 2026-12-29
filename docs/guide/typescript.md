@@ -256,8 +256,12 @@ if (r.ok) produits.set(await r.json());
   - `Response` : `ok`, `status`, `url`, `headers.get`, `text()`, `json()` ;
   - corps envoyé : du texte (`JSON.stringify`) ;
   - pas encore d'`AbortController` ni de corps binaire.
-- **Desktop seulement pour l'instant** : Android et iOS arrivent avec la phase F2 de la
-  RFC. Jusque-là, la promesse y est rejetée (« pas encore disponible sur cette plateforme »).
+- **Desktop et Android** (certificats racine du système,
+  [ADR 0016](../adr/0016-fetch-android-certificats-et-liaison.md)). iOS arrive avec la suite
+  de la phase F2 ; jusque-là, la promesse y est rejetée (« pas encore disponible sur cette
+  plateforme »).
+- Une app qui ne déclare pas `fetch` ne l'embarque pas : le client réseau (`rustls`, `ring`)
+  n'est lié que si l'app l'installe (+24 Ko au lieu de +0,9 Mo sur l'APK de la démo).
 
 ## Journaux et erreurs
 

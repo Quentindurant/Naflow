@@ -12,6 +12,39 @@ use naflow::modules::haptics::{self, Impact, Notification};
 use naflow::modules::{clipboard, keep_awake, linking, permissions, Error, Permission};
 use naflow::prelude::*;
 
+/// Le site de test que la CI sert sur la machine hôte (`10.0.2.2` vu de l'émulateur).
+pub const SITE_ESSAI: &str = "http://10.0.2.2:8765/index.html";
+
+/// `fetch` (RFC 0007) : une requête vers le site de test de la CI. Elle passe par le vrai
+/// client Rust (thread de travail, sockets du téléphone) ; les certificats racine du système
+/// doivent aussi être lus (sans eux, aucune connexion HTTPS n'aboutirait).
+fn reseau(site: &str) -> Result<(), String> {
+    use naflow::modules::fetch::{self, Policy, Request};
+    // App d'essai : mode développement explicite, pour joindre 10.0.2.2 en http (un build de
+    // publication le refuse, comme il se doit).
+    fetch::configure(Policy::new(&["example.com".into()], true));
+    let (envoi, recu) = std::sync::mpsc::channel();
+    fetch::fetch(Request::get(site), move |r| {
+        let _ = envoi.send(r);
+    });
+    let reponse = recu
+        .recv_timeout(std::time::Duration::from_secs(15))
+        .map_err(|_| "pas de réponse en 15 s".to_string())?
+        .map_err(|e| e.to_string())?;
+    if reponse.status != 200 || !String::from_utf8_lossy(&reponse.body).contains("Accueil Naflow essai") {
+        return Err(format!("réponse inattendue : statut {}", reponse.status));
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let racines = fetch::root_certificate_count();
+        log::info!("essai modules : {racines} certificats racine du système");
+        if cfg!(target_os = "android") && racines == 0 {
+            return Err("aucun certificat racine du système lu".into());
+        }
+    }
+    Ok(())
+}
+
 /// Résultat d'un essai : nom et erreur éventuelle.
 pub struct Essai {
     /// Nom de l'essai, par exemple `presse-papiers`.
@@ -109,12 +142,18 @@ fn etat_des_permissions() -> Result<(), String> {
 
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
+    essais_vers(SITE_ESSAI)
+}
+
+/// Les essais, le réseau joignant `site` (une page qui contient « Accueil Naflow essai »).
+pub fn essais_vers(site: &str) -> Vec<Essai> {
     let essais = vec![
         Essai { nom: "presse-papiers", erreur: presse_papiers().err() },
         Essai { nom: "haptique", erreur: retour_haptique().err() },
         Essai { nom: "liens", erreur: liens().err() },
         Essai { nom: "écran allumé", erreur: ecran_allume().err() },
         Essai { nom: "permissions", erreur: etat_des_permissions().err() },
+        Essai { nom: "réseau", erreur: reseau(site).err() },
     ];
     for essai in &essais {
         match essai.erreur {
@@ -230,6 +269,15 @@ mod tests {
     fn essais_reussis_avec_le_telephone_simule() {
         let telephone = MockBackend::new();
         let _garde = telephone.install();
+        telephone.answer_fetch(
+            SITE_ESSAI,
+            naflow::modules::fetch::Response {
+                status: 200,
+                headers: Vec::new(),
+                body: b"<h1>Accueil Naflow essai</h1>".to_vec(),
+                url: SITE_ESSAI.into(),
+            },
+        );
         for essai in essais() {
             assert_eq!(essai.erreur, None, "{}", essai.ligne());
         }
@@ -240,7 +288,24 @@ mod tests {
 
     #[test]
     fn essais_reussis_sur_le_bureau() {
-        for essai in essais() {
+        // Le site de test, servi ici par un serveur local d'une requête (sur l'émulateur, la
+        // CI le sert sur la machine hôte).
+        let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let site = format!("http://127.0.0.1:{}/index.html", ecoute.local_addr().unwrap().port());
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Write};
+            let (flux, _) = ecoute.accept().unwrap();
+            let mut lecteur = BufReader::new(flux.try_clone().unwrap());
+            let mut ligne = String::new();
+            while lecteur.read_line(&mut ligne).unwrap() > 2 {
+                ligne.clear();
+            }
+            let corps = "<h1>Accueil Naflow essai</h1>";
+            let mut flux = flux;
+            write!(flux, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corps}", corps.len())
+                .unwrap();
+        });
+        for essai in essais_vers(&site) {
             assert_eq!(essai.erreur, None, "{}", essai.ligne());
         }
     }

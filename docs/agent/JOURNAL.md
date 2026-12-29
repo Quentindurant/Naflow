@@ -12,6 +12,32 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-29 (4) — `fetch` sur Android (B-106e1, RFC 0007 F2, ADR 0016)
+- Élément : B-106e, découpé en e1 (Android) et e2 (iOS).
+- Fait :
+  - Le client est activé sur Android. Les certificats sont lus dans le magasin du système
+    (`/apex/com.android.conscrypt/cacerts`, sinon `/system/etc/security/cacerts`).
+  - **Mesuré**, un lien direct coûtait +0,92 Mo (+20 %) à l'APK de la démo, qui
+    n'utilise pas `fetch`. Le client n'est donc plus nommé que par `fetch::configure`
+    (dans un `OnceLock`). La démo revient à +24 Ko.
+  - L'ADR 0016 consigne les deux décisions.
+  - CI :
+    - les jobs `cargo check --target …-android` reçoivent le compilateur C du NDK
+      (`ring`) ;
+    - le job émulateur vérifie « essai modules : réseau ok » et le nombre de certificats
+      lus ;
+    - l'app `essai-modules` déclare `fetch` (permission `INTERNET`, Cargo.toml
+      resynchronisé).
+- Vérifié :
+  - APK de la démo et d'`essai-modules` construits ici, avec la permission `INTERNET` ;
+  - `cargo check` des 3 cibles Android avec la commande de la CI ; iOS ;
+  - tests (dont la lecture des certificats au format d'Android), fmt, clippy, MSRV 1.97,
+    `cargo deny`, `sync --verifier` ;
+  - pas d'émulateur ici (pas de KVM) : c'est le job CI qui le vérifie.
+- PR : [#95](https://github.com/Quentindurant/Naflow/pull/95).
+- Prochain passage : B-106e2 (iOS) ou F3 (`naflow check` sur les URL en dur, `init --natif`
+  qui garde `fetch`).
+
 ## 2026-12-29 (3) — `fetch` en TypeScript (B-106b2b, RFC 0007 F1 terminée)
 - Élément : B-106b2b.
 - Fait :
