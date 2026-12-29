@@ -37,6 +37,8 @@ struct State {
     url_handlers: bool,
     keep_awake: bool,
     initial_url: Option<String>,
+    fetch_answers: HashMap<String, crate::fetch::Response>,
+    fetched: Vec<crate::fetch::Request>,
 }
 
 impl Default for MockBackend {
@@ -70,6 +72,8 @@ impl MockBackend {
                 url_handlers: true,
                 keep_awake: false,
                 initial_url: None,
+                fetch_answers: HashMap::new(),
+                fetched: Vec::new(),
             })),
         }
     }
@@ -122,6 +126,17 @@ impl MockBackend {
         self.state().haptics.clone()
     }
 
+    /// `fetch` vers `url` (exacte) reçoit `response`, sans réseau. Une adresse sans réponse
+    /// simulée échoue (`FetchError::Network`).
+    pub fn answer_fetch(&self, url: &str, response: crate::fetch::Response) {
+        self.state().fetch_answers.insert(url.to_string(), response);
+    }
+
+    /// Les requêtes `fetch` reçues (déjà admises par la politique), dans l'ordre.
+    pub fn fetched(&self) -> Vec<crate::fetch::Request> {
+        self.state().fetched.clone()
+    }
+
     /// Les liens ouverts, dans l'ordre.
     pub fn opened_urls(&self) -> Vec<String> {
         self.state().opened_urls.clone()
@@ -164,6 +179,21 @@ impl Backend for MockBackend {
 
     fn permission_status(&self, permission: Permission) -> Result<PermissionStatus> {
         Ok(self.state().permissions.get(&permission).copied().unwrap_or(PermissionStatus::Undetermined))
+    }
+
+    fn fetch(&self, _policy: &crate::fetch::Policy, request: crate::fetch::Request, done: crate::fetch::Callback) {
+        let answer = {
+            let mut state = self.state();
+            let answer = state.fetch_answers.get(&request.url).cloned();
+            state.fetched.push(request.clone());
+            answer
+        };
+        // Verrou relâché : le rappel peut rappeler le backend.
+        done(
+            answer.ok_or_else(|| {
+                crate::fetch::FetchError::Network(format!("pas de réponse simulée pour {}", request.url))
+            }),
+        );
     }
 
     fn request_permission(&self, permission: Permission, done: Callback) {

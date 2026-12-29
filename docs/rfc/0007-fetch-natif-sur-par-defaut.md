@@ -1,6 +1,6 @@
 # RFC 0007 — `fetch` natif, sûr par défaut
 
-- **Statut** : Acceptée, F1 en cours (B-106b1 : déclaration des hôtes et politique, sans réseau)
+- **Statut** : Acceptée, F1 en cours (B-106b1 : déclaration des hôtes et politique ; B-106b2a : client desktop et API Rust ; reste `fetch` en TypeScript)
 - **Date** : 2026-12-28
 - **Version cible** : 0.4 → 0.6
 - **Backlog** : B-106 (remplace B-027), débloque la suite de B-101 (pages qui lisent une API)

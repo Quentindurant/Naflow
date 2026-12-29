@@ -123,9 +123,10 @@ joint.
 - `taille_max` (`max_size`) : taille maximale d'une réponse (`"20 Mio"`, `"512 Kio"`),
   10 Mio par défaut, 100 Mio au plus.
 
-La politique qui s'appliquera à chaque requête est en place
-(`naflow_modules::fetch::Policy`). Le client réseau et `fetch` en TypeScript arrivent avec
-B-106b2.
+En Rust, `naflow::modules::fetch::fetch(Request, rappel)` envoie la requête sur un thread
+de travail. Le rappel reçoit la réponse sur le thread de l'interface, à la frame suivante
+(desktop pour l'instant ; Android et iOS en phase F2). `fetch` en TypeScript et la lecture
+automatique des hôtes de `naflow.toml` par l'app arrivent avec B-106b2b.
 ## Depuis Rust
 
 ```rust

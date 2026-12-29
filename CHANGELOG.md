@@ -10,6 +10,18 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Client réseau de `fetch` sur desktop, en Rust** (B-106b2a, RFC 0007 F1).
+  - `naflow::modules::fetch::fetch(Request, rappel)` envoie la requête sur un thread de
+    travail (6 au plus en même temps). La réponse revient sur le thread de l'interface par
+    la file de l'ADR 0014.
+  - Client : `ureq` + `rustls`, cryptographie `ring`, certificats du système
+    (`rustls-native-certs`), sans `webpki-roots` ni proxy implicite.
+  - Chaque redirection repasse par la politique (`Authorization` retiré au changement
+    d'origine, 303 en `GET` sans corps).
+  - Délais (10 s pour la connexion, 30 s en tout), en-têtes (64 Kio) et réponse bornés.
+    Un statut 404 ou 500 est une réponse, pas une erreur.
+  - Téléphone simulé : `MockBackend::answer_fetch` et `fetched`.
+  - Android et iOS : `FetchError::Unsupported` jusqu'à la phase F2.
 - **Hôtes de `fetch` dans `naflow.toml`, et politique de sécurité du réseau** (B-106b1,
   RFC 0007 F1). La requête réseau elle-même arrive avec B-106b2.
   - `[modules] fetch = { hotes = ["api.monsite.fr", "*.cdn.monsite.fr"], taille_max = "20 Mio" }`.
