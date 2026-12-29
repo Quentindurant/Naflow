@@ -31,7 +31,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - tests CLI ;
   - `tsc` de `@naflow/ui` et de l'exemple ;
   - tests, fmt, clippy, MSRV 1.97.
-- PR : [#94](https://github.com/Quentindurant/Naflow/pull/94).
+- PR : [#94](https://github.com/Quentindurant/Naflow/pull/94), fusionnée (14 jobs verts).
 - Prochain passage : B-106e (F2 : Android et iOS) ou F3 (`naflow check` sur les URL en
   dur, `init --natif` qui garde `fetch`).
 
