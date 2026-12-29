@@ -34,7 +34,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - tests (dont la lecture des certificats au format d'Android), fmt, clippy, MSRV 1.97,
     `cargo deny`, `sync --verifier` ;
   - pas d'émulateur ici (pas de KVM) : c'est le job CI qui le vérifie.
-- PR : [#95](https://github.com/Quentindurant/Naflow/pull/95).
+- PR : [#95](https://github.com/Quentindurant/Naflow/pull/95), fusionnée (14 jobs verts). Sur l'émulateur Android 14 de la CI : « essai modules : réseau ok » et « 134 certificats racine du système ».
 - Prochain passage : B-106e2 (iOS) ou F3 (`naflow check` sur les URL en dur, `init --natif`
   qui garde `fetch`).
 
