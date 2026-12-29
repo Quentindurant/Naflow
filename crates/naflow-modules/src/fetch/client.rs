@@ -1,6 +1,6 @@
-//! Le client HTTP de `fetch` sur desktop (B-106b2a) : `ureq` + `rustls` (`ring`), avec les
-//! certificats racine du système. Bloquant : il tourne sur un thread de travail, jamais sur
-//! celui de l'interface.
+//! Le client HTTP de `fetch` sur desktop (B-106b2a) et Android (B-106e1) : `ureq` + `rustls`
+//! (`ring`), avec les certificats racine du système. Bloquant : il tourne sur un thread de
+//! travail, jamais sur celui de l'interface.
 //!
 //! Les redirections ne sont **pas** suivies par `ureq` : chacune repasse par
 //! [`Policy::check_redirect`] (hôte déclaré, pas de https→http, `Authorization` retiré au
@@ -12,17 +12,50 @@ use std::time::Instant;
 
 use super::{FetchError, Policy, Request, Response, CONNECT_TIMEOUT, MAX_RESPONSE_HEADERS};
 
-/// Les certificats racine du système, lus une fois.
-fn root_certs() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
+/// Les certificats racine du système, lus une fois. Un certificat illisible est ignoré ;
+/// sans aucun, la connexion TLS échoue avec une erreur claire (pas de repli sur une liste
+/// embarquée).
+pub(crate) fn root_certs() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
     static ROOTS: OnceLock<Arc<Vec<ureq::tls::Certificate<'static>>>> = OnceLock::new();
     ROOTS
         .get_or_init(|| {
-            // Un certificat illisible est ignoré ; sans aucun, la connexion TLS échoue
-            // avec une erreur claire (pas de repli sur une autre liste).
-            let found = rustls_native_certs::load_native_certs();
-            Arc::new(found.certs.iter().map(|c| ureq::tls::Certificate::from_der(c.as_ref()).to_owned()).collect())
+            Arc::new(system_roots().iter().map(|der| ureq::tls::Certificate::from_der(der).to_owned()).collect())
         })
         .clone()
+}
+
+/// Desktop : le magasin du système (`rustls-native-certs`).
+#[cfg(not(target_os = "android"))]
+fn system_roots() -> Vec<Vec<u8>> {
+    rustls_native_certs::load_native_certs().certs.iter().map(|c| c.as_ref().to_vec()).collect()
+}
+
+/// Android : le magasin du système, un fichier PEM par autorité (ADR 0016). Depuis Android 14,
+/// il est mis à jour par le module Conscrypt (`/apex/…`) ; avant, `/system/etc/security`. Les
+/// autorités ajoutées par l'utilisateur ne sont pas lues (comme une app qui ne les déclare pas
+/// dans sa configuration de sécurité réseau).
+#[cfg(target_os = "android")]
+fn system_roots() -> Vec<Vec<u8>> {
+    android_roots(&["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"])
+}
+
+/// Les certificats du premier dossier qui en contient (fichiers PEM, texte autour ignoré).
+#[cfg(any(target_os = "android", test))]
+fn android_roots(dirs: &[&str]) -> Vec<Vec<u8>> {
+    use rustls_pki_types::pem::PemObject;
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(dir) else { continue };
+        let mut certs = Vec::new();
+        for entry in entries.flatten() {
+            let Ok(data) = std::fs::read(entry.path()) else { continue };
+            certs
+                .extend(rustls_pki_types::CertificateDer::pem_slice_iter(&data).flatten().map(|c| c.as_ref().to_vec()));
+        }
+        if !certs.is_empty() {
+            return certs;
+        }
+    }
+    Vec::new()
 }
 
 /// `ring`, choisi par la RFC 0007 : ni cmake ni NASM pour compiler vers Android et iOS.
@@ -340,5 +373,24 @@ mod tests {
             Err(FetchError::Policy(_))
         ));
         assert!(recu.recv_timeout(Duration::from_millis(200)).is_err(), "aucune connexion");
+    }
+
+    /// Le magasin d'Android : un fichier par autorité, PEM suivi d'un texte descriptif ; le
+    /// premier dossier qui contient des certificats est pris.
+    #[test]
+    fn certificats_racine_au_format_d_android() {
+        let racine = std::env::temp_dir().join(format!("naflow-cacerts-{}", std::process::id()));
+        let (vide, plein) = (racine.join("apex"), racine.join("system"));
+        std::fs::create_dir_all(&vide).unwrap();
+        std::fs::create_dir_all(&plein).unwrap();
+        // Un certificat de test (DER quelconque : la lecture ne le valide pas).
+        let pem = "-----BEGIN CERTIFICATE-----\nAAECAwQF\n-----END CERTIFICATE-----\nCertificate:\n    Data: …\n";
+        std::fs::write(plein.join("5ed36f99.0"), pem).unwrap();
+        std::fs::write(plein.join("a1b2c3d4.0"), pem).unwrap();
+        std::fs::write(plein.join("illisible.0"), "pas un certificat").unwrap();
+        let certs = android_roots(&[vide.to_str().unwrap(), plein.to_str().unwrap()]);
+        assert_eq!(certs, [vec![0, 1, 2, 3, 4, 5], vec![0, 1, 2, 3, 4, 5]]);
+        assert!(android_roots(&["/nulle/part"]).is_empty());
+        std::fs::remove_dir_all(&racine).unwrap();
     }
 }

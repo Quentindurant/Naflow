@@ -22,6 +22,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0013](0013-parseur-oxc-analyse-next.md) | Analyse des projets Next.js avec le parseur `oxc` (crate `naflow-next`) | Acceptée | 2026-12-19 |
 | [0014](0014-file-du-thread-de-l-interface.md) | File du thread de l'interface : revenir sur l'interface depuis un autre thread (`naflow_core::ui`) | Acceptée | 2026-12-22 |
 | [0015](0015-demande-de-permission-android.md) | Demande de permission sur Android : `requestPermissions` et focus de la fenêtre (sans `Fragment`, sans `unsafe`) | Acceptée | 2026-12-23 |
+| [0016](0016-fetch-android-certificats-et-liaison.md) | `fetch` sur Android : certificats du système, et client lié seulement s'il sert | Acceptée | 2026-12-29 |
 
 ## Modèle
 

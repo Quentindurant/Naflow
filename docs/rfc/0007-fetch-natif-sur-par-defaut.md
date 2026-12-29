@@ -1,6 +1,6 @@
 # RFC 0007 — `fetch` natif, sûr par défaut
 
-- **Statut** : Acceptée, F1 réalisée (B-106b1 : déclaration des hôtes et politique ; B-106b2a : client desktop et API Rust ; B-106b2b : `fetch` en TypeScript, politique installée au démarrage)
+- **Statut** : Acceptée, F1 réalisée (B-106b1 : déclaration des hôtes et politique ; B-106b2a : client desktop et API Rust ; B-106b2b : `fetch` en TypeScript, politique installée au démarrage) ; F2 en cours (B-106e1 : Android, [ADR 0016](../adr/0016-fetch-android-certificats-et-liaison.md))
 - **Date** : 2026-12-28
 - **Version cible** : 0.4 → 0.6
 - **Backlog** : B-106 (remplace B-027), débloque la suite de B-101 (pages qui lisent une API)

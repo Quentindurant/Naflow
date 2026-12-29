@@ -17,8 +17,15 @@ use std::time::Duration;
 
 use url::Url;
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(target_os = "ios"))]
 pub(crate) mod client;
+
+/// Nombre de certificats racine du système chargés pour TLS (diagnostic ; 0 : aucune
+/// connexion HTTPS ne peut aboutir).
+#[cfg(not(target_os = "ios"))]
+pub fn root_certificate_count() -> usize {
+    client::root_certs().len()
+}
 
 /// Délai pour établir la connexion.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -112,10 +119,29 @@ thread_local! {
     static POLICY: std::cell::RefCell<Option<Policy>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Installe la politique de l'app pour le thread courant (celui de l'interface). Sans elle,
-/// `fetch` refuse tout : le module n'est pas déclaré dans `naflow.toml`.
+/// Envoie une requête par un client réseau.
+type Transport = fn(&Policy, Request, Callback);
+
+/// Le client réseau, installé par [`configure`]. Seule `configure` le nomme : une app qui ne
+/// déclare pas `fetch` ne l'appelle pas, et l'éditeur de liens retire `ureq`, `rustls` et
+/// `ring` de son binaire (mesuré : +0,9 Mo sur l'APK de la démo sinon).
+static TRANSPORT: std::sync::OnceLock<Transport> = std::sync::OnceLock::new();
+
+/// Installe la politique de l'app pour le thread courant (celui de l'interface), et le client
+/// réseau de la plateforme. Sans elle, `fetch` refuse tout : le module n'est pas déclaré dans
+/// `naflow.toml`.
 pub fn configure(policy: Policy) {
+    #[cfg(not(target_os = "ios"))]
+    let _ = TRANSPORT.set(client::spawn);
     POLICY.with(|p| *p.borrow_mut() = Some(policy));
+}
+
+/// Le client réseau installé par [`configure`], ou `Unsupported` (iOS : phase F2).
+pub(crate) fn send(policy: &Policy, request: Request, done: Callback) {
+    match TRANSPORT.get() {
+        Some(transport) => transport(policy, request, done),
+        None => done(Err(FetchError::Unsupported)),
+    }
 }
 
 /// La politique installée sur ce thread, s'il y en a une.
