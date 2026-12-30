@@ -833,6 +833,79 @@ fn url_host(text: &str, complete: bool) -> Option<Result<(String, String), (Stri
     }
 }
 
+/// Où va un `fetch`, d'après son adresse écrite en dur (RFC 0007).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FetchTarget {
+    /// `https://hôte/…` : l'hôte (minuscules, punycode) doit être déclaré dans `naflow.toml`.
+    Https(String),
+    /// `http://hôte/…` hors développement : refusé dans un build de publication.
+    Http(String),
+    /// `localhost`, `127.0.0.1`, `10.0.2.2` : permis en développement sans être déclaré.
+    Dev,
+    /// Un hôte qui ne peut pas se déclarer (une IP, une adresse mal formée) : tel qu'écrit, et
+    /// la raison.
+    Undeclarable { written: String, reason: String },
+    /// Une adresse construite à l'exécution ou relative : pas vérifiable avant.
+    Dynamic,
+}
+
+/// Un appel à `fetch` dans un fichier : sa ligne (à partir de 1) et où il va.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FetchCall {
+    pub line: usize,
+    pub target: FetchTarget,
+}
+
+fn fetch_target(it: &CallExpression) -> FetchTarget {
+    let found = match it.arguments.first() {
+        Some(Argument::StringLiteral(s)) => s.value.as_str().and_then(|u| url_host(u, true)),
+        Some(Argument::TemplateLiteral(t)) => {
+            t.quasis.first().and_then(|q| url_host(q.value.raw.as_str(), t.expressions.is_empty()))
+        }
+        _ => None,
+    };
+    match found {
+        Some(Ok((_, host))) if DEV_HOSTS.contains(&host.as_str()) => FetchTarget::Dev,
+        Some(Ok((scheme, host))) if scheme == "https" => FetchTarget::Https(host),
+        Some(Ok((_, host))) => FetchTarget::Http(host),
+        Some(Err((written, reason))) => FetchTarget::Undeclarable { written, reason },
+        None => FetchTarget::Dynamic,
+    }
+}
+
+/// Les appels à `fetch` (le `fetch` global : pas un nom déclaré dans le fichier) d'un fichier
+/// TypeScript ou JavaScript, pour `naflow check` (B-106d2). `Err` : le fichier ne se lit pas.
+pub fn fetch_calls(source: &str, path: &Path) -> Result<Vec<FetchCall>, String> {
+    let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
+    let source_type = if source_type.is_typescript() { source_type } else { source_type.with_jsx(true) };
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, source_type).parse();
+    if parsed.fatal_error || !parsed.diagnostics.is_empty() {
+        return Err("le fichier ne se lit pas".into());
+    }
+    let mut counts = Counts::default();
+    counts.visit_program(&parsed.program);
+    if counts.0.contains_key("fetch") {
+        return Ok(Vec::new());
+    }
+    struct Calls<'s>(&'s str, Vec<FetchCall>);
+    impl<'a> Visit<'a> for Calls<'_> {
+        fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+            if let Expression::Identifier(id) = &it.callee {
+                if id.name == "fetch" {
+                    let start = (it.span.start as usize).min(self.0.len());
+                    let line = self.0.as_bytes()[..start].iter().filter(|b| **b == b'\n').count() + 1;
+                    self.1.push(FetchCall { line, target: fetch_target(it) });
+                }
+            }
+            walk::walk_call_expression(self, it);
+        }
+    }
+    let mut calls = Calls(source, Vec::new());
+    calls.visit_program(&parsed.program);
+    Ok(calls.1)
+}
+
 /// Hôtes de développement : permis sans être déclarés (RFC 0007).
 const DEV_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "10.0.2.2"];
 
@@ -844,25 +917,18 @@ fn is_function(argument: &Argument) -> bool {
 impl Converter<'_> {
     /// `fetch(adresse, …)` : relève l'hôte d'une adresse écrite en dur.
     fn note_fetch(&mut self, it: &CallExpression) {
-        let found = match it.arguments.first() {
-            Some(Argument::StringLiteral(s)) => s.value.as_str().and_then(|u| url_host(u, true)),
-            Some(Argument::TemplateLiteral(t)) => {
-                t.quasis.first().and_then(|q| url_host(q.value.raw.as_str(), t.expressions.is_empty()))
-            }
-            _ => None,
-        };
-        match found {
-            Some(Ok((_, host))) if DEV_HOSTS.contains(&host.as_str()) => {}
-            Some(Ok((scheme, host))) if scheme == "https" => {
+        match fetch_target(it) {
+            FetchTarget::Dev => {}
+            FetchTarget::Https(host) => {
                 self.fetch_hosts.insert(host);
             }
-            Some(Ok((_, host))) => {
+            FetchTarget::Http(host) => {
                 self.insecure_hosts.insert(host);
             }
-            Some(Err((written, reason))) => {
+            FetchTarget::Undeclarable { written, reason } => {
                 self.rejected_fetch.insert(written, reason);
             }
-            None => self.dynamic_fetch = true,
+            FetchTarget::Dynamic => self.dynamic_fetch = true,
         }
     }
 

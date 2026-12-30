@@ -123,6 +123,10 @@ joint.
 - `taille_max` (`max_size`) : taille maximale d'une réponse (`"20 Mio"`, `"512 Kio"`),
   10 Mio par défaut, 100 Mio au plus.
 
+Dans une app TypeScript, `naflow check` lit aussi les adresses de `fetch` écrites en dur
+et échoue sur un hôte qui n'est pas déclaré ici (voir
+[typescript.md](typescript.md#réseau--fetch)).
+
 En Rust, `naflow::modules::fetch::fetch(Request, rappel)` envoie la requête sur un thread
 de travail. Le rappel reçoit la réponse sur le thread de l'interface, à la frame suivante
 (desktop et Android ; iOS à venir). Une app Rust appelle

@@ -519,3 +519,17 @@ fn hotes_de_fetch_declares_et_valides() {
     // `hotes` ne concerne que fetch.
     assert!(erreurs(&app("[modules]\nclipboard = { hotes = [\"a.fr\"] }\n")).concerns("modules.clipboard"));
 }
+
+/// B-106d2 : la règle de `naflow check` pour un hôte de `fetch`, celle de la politique.
+#[test]
+fn hote_de_fetch_couvert_par_la_declaration() {
+    let declares = ["api.boulangerie.fr".to_string(), "*.cdn.boulangerie.fr".to_string()];
+    assert!(fetch_host_declared("api.boulangerie.fr", &declares));
+    assert!(fetch_host_declared("img.cdn.boulangerie.fr", &declares));
+    assert!(fetch_host_declared("a.b.cdn.boulangerie.fr", &declares));
+    assert!(!fetch_host_declared("cdn.boulangerie.fr", &declares), "le joker ne couvre que les sous-domaines");
+    assert!(!fetch_host_declared("xcdn.boulangerie.fr", &declares));
+    assert!(!fetch_host_declared("boulangerie.fr", &declares));
+    assert!(!fetch_host_declared("api.boulangerie.fr.evil.fr", &declares));
+    assert!(!fetch_host_declared("api.boulangerie.fr", &[]));
+}

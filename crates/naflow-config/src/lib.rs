@@ -1171,6 +1171,16 @@ pub fn fetch_host_problem(host: &str) -> Option<String> {
     None
 }
 
+/// `host` est-il couvert par les hôtes déclarés de `fetch` ? Un nom exact, ou `*.domaine`
+/// pour ses sous-domaines (pas le domaine lui-même) : la règle de la politique de
+/// `naflow_modules::fetch`, reprise par `naflow check` (B-106d2).
+pub fn fetch_host_declared(host: &str, declared: &[String]) -> bool {
+    declared.iter().any(|d| match d.strip_prefix("*.") {
+        Some(domain) => host.strip_suffix(domain).is_some_and(|p| p.ends_with('.')),
+        None => host == d,
+    })
+}
+
 /// `"20 Mio"`, `"512 Kio"`, `"1000000"` (octets) : au plus 100 Mio.
 fn parse_size(field: &str, text: &str, errors: &mut Collector) -> Option<u64> {
     let text = text.trim();

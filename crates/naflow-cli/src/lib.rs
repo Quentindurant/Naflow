@@ -21,6 +21,7 @@ pub mod icon;
 pub mod init;
 pub mod new;
 pub mod project;
+pub mod reseau;
 pub mod site;
 pub mod sync;
 pub mod typescript;
@@ -1069,6 +1070,39 @@ fn cmd_check(dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
             .map_err(io)?;
     } else {
         writeln!(out, "✅ Cargo.toml à jour").map_err(io)?;
+    }
+    if typescript::page(&project.dir).is_some() {
+        check_fetch_addresses(&project, out)?;
+    }
+    Ok(())
+}
+
+/// `naflow check`, app TypeScript : les adresses de `fetch` écrites en dur (B-106d2).
+fn check_fetch_addresses(project: &project::Project, out: &mut dyn Write) -> Result<(), CliError> {
+    let declared =
+        project.config.modules().get(&naflow_config::Module::Fetch).map(|m| m.hosts.clone()).unwrap_or_default();
+    let report = reseau::check_fetch(&project.dir, &declared);
+    for file in &report.unreadable {
+        writeln!(out, "⚠️  {file} ne se lit pas : ses fetch ne sont pas vérifiés").map_err(io)?;
+    }
+    if report.dynamic > 0 {
+        writeln!(
+            out,
+            "ℹ️  fetch : {} adresse(s) construite(s) à l'exécution, vérifiée(s) par la politique à l'exécution",
+            report.dynamic
+        )
+        .map_err(io)?;
+    }
+    if !report.refused.is_empty() {
+        let lines: Vec<String> = report.refused.iter().map(|l| format!("  ✗ {l}")).collect();
+        return Err(CliError::new(format!(
+            "fetch : {} adresse(s) écrite(s) en dur refusée(s) à l'exécution :\n{}",
+            report.refused.len(),
+            lines.join("\n")
+        )));
+    }
+    if report.checked > 0 {
+        writeln!(out, "✅ fetch : {} adresse(s) écrite(s) en dur, hôtes déclarés", report.checked).map_err(io)?;
     }
     Ok(())
 }

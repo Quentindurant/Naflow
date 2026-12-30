@@ -249,6 +249,13 @@ if (r.ok) produits.set(await r.json());
 - HTTPS vers les hôtes déclarés seulement. `localhost`, `127.0.0.1` et `10.0.2.2`
   (l'hôte vu de l'émulateur Android) sont permis dans un build de développement
   (`naflow run`), même en `http://`.
+- **`naflow check` vérifie les adresses écrites en dur** (`fetch("https://…")`, ou le début
+  d'un gabarit `` `https://api.monsite.fr/produits/${id}` ``) dans tous les fichiers de
+  l'app, hors `node_modules` et dossiers cachés. Il échoue, en nommant le fichier et la
+  ligne, sur un hôte non déclaré (avec la ligne à ajouter à `naflow.toml`), sur du
+  `http://` hors développement et sur un hôte qui ne peut pas se déclarer (une adresse IP).
+  Une adresse construite à l'exécution (`` `${API}/produits` ``) n'est pas vérifiable :
+  `naflow check` la compte, et c'est la politique qui la juge à l'exécution.
 - Une requête refusée (hôte non déclaré, en-tête interdit comme `Cookie`), un délai écoulé
   ou une erreur réseau rejettent la promesse avec une `TypeError` qui dit quoi faire. Un 404
   ou un 500 est une réponse (`r.ok === false`), comme dans le navigateur.

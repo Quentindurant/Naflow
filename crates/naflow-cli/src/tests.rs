@@ -315,6 +315,69 @@ fn naflow_web_refuse_un_site_non_securise_et_guide_si_le_build_echoue() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// B-106d2 : `naflow check` lit les adresses de `fetch` écrites en dur dans le code
+/// TypeScript de l'app, et échoue sur un hôte non déclaré ou du `http://` hors développement.
+#[test]
+fn check_verifie_les_adresses_de_fetch() {
+    let dir = temp("check-fetch");
+    assert_eq!(naflow("new appli --typescript --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let (code, out, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 0, "{err}");
+    assert!(!out.contains("fetch"), "le modèle n'a pas de fetch : {out}");
+
+    let toml = std::fs::read_to_string(app.join("naflow.toml")).unwrap();
+    std::fs::write(
+        app.join("naflow.toml"),
+        format!("{toml}\n[modules]\nfetch = {{ hotes = [\"api.boulangerie.fr\", \"*.cdn.boulangerie.fr\"] }}\n"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(app.join("components")).unwrap();
+    std::fs::write(
+        app.join("components/prix.ts"),
+        "export const API = \"https://x\";\nexport function prix(id: string) {\n  fetch(\"https://API.boulangerie.fr/prix\");\n  fetch(`https://img.cdn.boulangerie.fr/${id}.png`);\n  fetch(\"http://localhost:4000/dev\");\n  fetch(`${API}/x`);\n  return fetch(\"https://boutique.fr/prix\");\n}\n",
+    )
+    .unwrap();
+    // Le code généré, les dépendances et un `fetch` local ne sont pas lus.
+    for (chemin, contenu) in [
+        ("node_modules/lib/index.js", "fetch(\"https://ailleurs.fr/\");\n"),
+        (".naflow/autre.ts", "fetch(\"https://ailleurs.fr/\");\n"),
+        ("components/local.ts", "function fetch(x: string) { return x; }\nfetch(\"https://ailleurs.fr/\");\n"),
+        ("components/types.d.ts", "declare function f(): void;\n"),
+    ] {
+        std::fs::create_dir_all(app.join(chemin).parent().unwrap()).unwrap();
+        std::fs::write(app.join(chemin), contenu).unwrap();
+    }
+    let (code, out, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("ℹ️  fetch : 1 adresse(s) construite(s) à l'exécution"), "{out}");
+    assert!(err.contains("fetch : 1 adresse(s) écrite(s) en dur refusée(s)"), "{err}");
+    assert!(
+        err.contains("components/prix.ts:7 : hôte « boutique.fr » non déclaré : ajoute-le à `[modules] fetch = { hotes = [\"boutique.fr\"] }`"),
+        "{err}"
+    );
+    assert!(!err.contains("ailleurs.fr"), "{err}");
+
+    // http:// hors développement : refusé, même si l'hôte est déclaré.
+    std::fs::write(app.join("components/prix.ts"), "fetch(\"http://api.boulangerie.fr/prix\");\n").unwrap();
+    let (code, _, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 1);
+    assert!(
+        err.contains("components/prix.ts:1 : « http://api.boulangerie.fr » est refusé dans un build de publication"),
+        "{err}"
+    );
+
+    std::fs::write(
+        app.join("components/prix.ts"),
+        "fetch(\"https://api.boulangerie.fr/prix\");\nfetch(\"https://a.cdn.boulangerie.fr/\");\n",
+    )
+    .unwrap();
+    let (code, out, err) = naflow("check", &FakeHost::new(), &app);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("✅ fetch : 2 adresse(s) écrite(s) en dur, hôtes déclarés"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn icone_de_l_app_jusqu_a_l_apk() {
     let dir = temp("icone");
@@ -903,7 +966,12 @@ fn naflow_init_natif_declare_les_hotes_de_fetch() {
     assert!(lib.contains("Policy::new(&[\"api.boulangerie.fr\".to_string()], cfg!(debug_assertions))"), "{lib}");
     let accueil = std::fs::read_to_string(dir.join("mobile/app/page.tsx")).unwrap();
     assert!(accueil.contains("fetch(\"https://api.boulangerie.fr/compteur\")"), "{accueil}");
-    assert_eq!(naflow("-C mobile check", &FakeHost::new(), &dir).0, 0, "naflow.toml valide");
+    // naflow.toml est valide ; le fetch en http:// gardé par la conversion est refusé (B-106d2).
+    let (code, out, err) = naflow("-C mobile check", &FakeHost::new(), &dir);
+    assert!(out.contains("✅ naflow.toml valide"), "{out}");
+    assert_eq!(code, 1, "{out}");
+    assert!(err.contains("app/stock/page.tsx:8 : « http://vieux.boulangerie.fr » est refusé"), "{err}");
+    assert!(!err.contains("api.boulangerie.fr"), "hôte déclaré : {err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -940,7 +1008,13 @@ fn naflow_init_natif_ecarte_les_hotes_non_declarables() {
     assert!(tete.lines().all(|l| l.starts_with("//")), "l'en-tête reste un commentaire : {tete}");
     assert!(dir.join(".github/workflows").is_dir());
     assert!(!dir.join(init::MOBILE_STAGING_DIR).exists());
-    assert_eq!(naflow("-C mobile check", &FakeHost::new(), &dir).0, 0, "naflow.toml valide");
+    // Les hôtes écartés restent dans le code : `naflow check` les refuse (B-106d2).
+    let (code, out, err) = naflow("-C mobile check", &FakeHost::new(), &dir);
+    assert!(out.contains("✅ naflow.toml valide"), "{out}");
+    assert_eq!(code, 1, "{out}");
+    assert!(err.contains("app/page.tsx:11 : hôte « 192.168.1.10 » non déclarable"), "{err}");
+    assert!(err.contains("app/page.tsx:13 : hôte « intranet » non déclarable (nom de domaine invalide"), "{err}");
+    assert!(!err.contains("malin = true\n"), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -1292,3 +1292,35 @@ fn fetch_hotes_non_declarables_ecartes() {
     assert!(c.rejected_fetch["192.168.1.10"].contains("adresse IP"));
     assert!(c.insecure_hosts.is_empty() && !c.dynamic_fetch, "127.0.0.1 : hôte de développement");
 }
+
+/// B-106d2 : les `fetch` d'un fichier, avec leur ligne, pour `naflow check`.
+#[test]
+fn fetch_calls_releves_avec_leur_ligne() {
+    use crate::FetchTarget;
+    let code = "const API = \"x\";\nfetch(\"https://api.x.fr/a\");\nfetch(\"http://vieux.x.fr/\");\n\nconst f = () => fetch(`${API}/b`).then(() => fetch(\"https://localhost/\"));\nfetch(\"https://10.1.2.3/\");\n";
+    let calls = crate::fetch_calls(code, Path::new("api.ts")).unwrap();
+    let vus: Vec<(usize, FetchTarget)> = calls.into_iter().map(|c| (c.line, c.target)).collect();
+    assert_eq!(
+        vus,
+        [
+            (2, FetchTarget::Https("api.x.fr".into())),
+            (3, FetchTarget::Http("vieux.x.fr".into())),
+            (5, FetchTarget::Dynamic),
+            (5, FetchTarget::Dev),
+            (
+                6,
+                FetchTarget::Undeclarable {
+                    written: "10.1.2.3".into(),
+                    reason: "une adresse IP ne se déclare pas : appelle l'API par un nom de domaine".into()
+                }
+            ),
+        ]
+    );
+    // Un `fetch` déclaré dans le fichier n'est pas celui du réseau ; un fichier illisible est signalé.
+    let local = "import { fetch } from \"./client\";\nfetch(\"https://a.fr/\");\n";
+    assert!(crate::fetch_calls(local, Path::new("a.ts")).unwrap().is_empty());
+    assert!(crate::fetch_calls("fetch(", Path::new("a.ts")).is_err());
+    // JSX dans un .js, comme Next.js.
+    let jsx = "export default () => <p onClick={() => fetch(\"https://b.fr/\")}>x</p>;\n";
+    assert_eq!(crate::fetch_calls(jsx, Path::new("p.js")).unwrap().len(), 1);
+}
