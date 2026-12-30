@@ -1093,9 +1093,9 @@ fn une_route_refuse_un_fichier_importe_inconvertible() {
             "app/x/w.tsx : useRef de react (conversion à venir)",
         ),
         (
-            "export const URL = process.env.NEXT_PUBLIC_API ?? \"http://localhost\";\nexport function W() { return <p>{URL}</p>; }\n",
+            "export const URL = process.env.API_SECRETE ?? \"http://localhost\";\nexport function W() { return <p>{URL}</p>; }\n",
             "export function V() { return null; }\n",
-            "app/x/w.tsx : process.env (variables d'environnement : à venir)",
+            "app/x/w.tsx : process.env.API_SECRETE : variable du serveur (seules les NEXT_PUBLIC_* vont dans l'app)",
         ),
         (
             "import clsx from \"clsx\";\nexport function W() { return <p>{clsx(\"a\")}</p>; }\n",
@@ -1323,4 +1323,115 @@ fn fetch_calls_releves_avec_leur_ligne() {
     // JSX dans un .js, comme Next.js.
     let jsx = "export default () => <p onClick={() => fetch(\"https://b.fr/\")}>x</p>;\n";
     assert_eq!(crate::fetch_calls(jsx, Path::new("p.js")).unwrap().len(), 1);
+}
+
+/// B-101c5 : le format des fichiers `.env`, comme dotenv (celui de Next.js).
+#[test]
+fn fichiers_env_lus_comme_dotenv() {
+    let texte = "# commentaire\nNEXT_PUBLIC_A=https://api.x.fr # fin\nexport NEXT_PUBLIC_B = 'tel # quel $X'\nNEXT_PUBLIC_C=\"deux\\nlignes \\\"ok\\\"\"\nNEXT_PUBLIC_D=\"sur\nplusieurs\"\nNEXT_PUBLIC_E=$AUTRE\nNEXT_PUBLIC_VIDE=\npas une ligne\n";
+    let lu: Vec<(String, Result<String, String>)> = crate::parse_env(texte);
+    let valeur = |nom: &str| lu.iter().find(|(n, _)| n == nom).map(|(_, v)| v.clone()).unwrap();
+    assert_eq!(valeur("NEXT_PUBLIC_A"), Ok("https://api.x.fr".into()));
+    assert_eq!(valeur("NEXT_PUBLIC_B"), Ok("tel # quel $X".into()), "entre apostrophes : tel quel");
+    assert_eq!(valeur("NEXT_PUBLIC_C"), Ok("deux\nlignes \"ok\"".into()));
+    assert_eq!(valeur("NEXT_PUBLIC_D"), Ok("sur\nplusieurs".into()));
+    assert!(valeur("NEXT_PUBLIC_E").is_err(), "expansion : refusée plutôt que mal reprise");
+    assert_eq!(valeur("NEXT_PUBLIC_VIDE"), Ok(String::new()));
+    assert_eq!(lu.len(), 6);
+}
+
+/// B-101c5 : `process.env.NEXT_PUBLIC_*` est remplacé par sa valeur du build de production
+/// (l'ordre des fichiers de Next.js), et l'hôte d'une adresse est déclaré pour `fetch`.
+#[test]
+fn variables_next_public_remplacees_par_leur_valeur() {
+    let dir = projet(
+        "env-public",
+        &[
+            (".env", "NEXT_PUBLIC_API_URL=https://dev.boulangerie.fr\nNEXT_PUBLIC_NOM=Boulangerie\nSECRET=jamais\n"),
+            (".env.production", "NEXT_PUBLIC_API_URL=https://api.boulangerie.fr\nNEXT_PUBLIC_VIEUX=http://vieux.boulangerie.fr\n"),
+            (".env.development", "NEXT_PUBLIC_NOM=Dev\n"),
+            (
+                "lib/api.ts",
+                "export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? \"http://localhost:4000\";\nexport const VIEUX = process.env.NEXT_PUBLIC_VIEUX;\n",
+            ),
+            (
+                "app/page.tsx",
+                "import { API_URL } from \"../lib/api\";\nexport default function P() {\n  const prod = process.env.NODE_ENV === \"production\";\n  return <p>{process.env.NEXT_PUBLIC_NOM} {process.env.NEXT_PUBLIC_ABSENTE} {API_URL} {String(prod)}</p>;\n}\n",
+            ),
+        ],
+    );
+    let r = crate::convert_route(&dir, Path::new("app/page.tsx"), Path::new("app/page.tsx")).unwrap();
+    // Lues dans public-env.ts, de type `string | undefined` comme `process.env.X` : le code
+    // garde son sens et ses types (`?? "défaut"` reste valide pour TypeScript).
+    assert!(r.page.source.contains("import { publicEnv } from \"../public-env\";\n"), "{}", r.page.source);
+    assert!(r.page.source.contains("{publicEnv.NEXT_PUBLIC_NOM} {publicEnv.NEXT_PUBLIC_ABSENTE}"), "{}", r.page.source);
+    assert!(r.page.source.contains("const prod = publicEnv.NODE_ENV === \"production\";"), "{}", r.page.source);
+    assert!(!r.page.source.contains("process"), "{}", r.page.source);
+    let noms: Vec<(&str, Option<&str>)> = r.page.env_used.iter().map(|(n, v)| (n.as_str(), v.as_deref())).collect();
+    assert_eq!(
+        noms,
+        [("NEXT_PUBLIC_ABSENTE", None), ("NEXT_PUBLIC_NOM", Some("Boulangerie")), ("NODE_ENV", Some("production"))]
+    );
+    let (_, _, lib) = &r.modules[0];
+    assert!(lib.source.contains("import { publicEnv } from \"../../public-env\";\n"), "{}", lib.source);
+    assert!(
+        lib.source.contains("export const API_URL = publicEnv.NEXT_PUBLIC_API_URL ?? \"http://localhost:4000\";"),
+        "{}",
+        lib.source
+    );
+    assert_eq!(lib.env_used["NEXT_PUBLIC_API_URL"].as_deref(), Some("https://api.boulangerie.fr"));
+    let hotes: Vec<&str> = lib.fetch_hosts.iter().map(String::as_str).collect();
+    assert_eq!(hotes, ["api.boulangerie.fr"], ".env.production passe avant .env");
+    let clair: Vec<&str> = lib.insecure_hosts.iter().map(String::as_str).collect();
+    assert_eq!(clair, ["vieux.boulangerie.fr"]);
+    assert!(!lib.dynamic_fetch);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// B-101c5 : une variable du serveur n'entre jamais dans l'app ; un accès calculé, une
+/// modification ou une expansion ne sont pas repris.
+#[test]
+fn variables_serveur_et_acces_calcules_refuses() {
+    for (code, raison) in [
+        ("export const S = process.env.SECRET;", "process.env.SECRET : variable du serveur"),
+        ("export const S = process.env[\"NEXT_PUBLIC_A\"];", "process (seules les variables process.env.NEXT_PUBLIC_*"),
+        ("export const S = process.env;", "process (seules"),
+        ("process.env.NEXT_PUBLIC_A = \"x\";", "process.env modifié"),
+        ("export const S = process.env.NEXT_PUBLIC_E;", "NEXT_PUBLIC_E (.env) : demande l'expansion"),
+    ] {
+        let dir = projet(
+            "env-refus",
+            &[
+                (".env", "SECRET=jamais\nNEXT_PUBLIC_E=${SECRET}\n"),
+                ("app/page.tsx", &format!("{code}\nexport default function P() {{ return <p>x</p>; }}\n")),
+            ],
+        );
+        let r = crate::convert_route(&dir, Path::new("app/page.tsx"), Path::new("app/page.tsx"));
+        let e = r.expect_err(code);
+        assert!(e.contains(raison), "{code} : {e}");
+        assert!(!e.contains("jamais"), "la valeur d'une variable du serveur n'est jamais montrée : {e}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    // Un `process` déclaré par la page n'est pas celui de Node.
+    let c = crate::convert_page(
+        "const process = { env: { A: 1 } };\nexport default function P() { return <p>{process.env.A}</p>; }",
+        Path::new("page.tsx"),
+    )
+    .unwrap();
+    assert!(c.source.contains("process.env.A") && c.env_used.is_empty(), "{}", c.source);
+}
+
+/// B-101c5 : le module des variables, une valeur JavaScript sûre par variable.
+#[test]
+fn module_des_variables_publiques() {
+    let vars = std::collections::BTreeMap::from([
+        ("NEXT_PUBLIC_A".to_string(), Some("https://api.x.fr".to_string())),
+        ("NEXT_PUBLIC_B".to_string(), None),
+        ("NEXT_PUBLIC_C".to_string(), Some("guillemet \" et\nligne \u{2028}".to_string())),
+    ]);
+    let m = crate::env_module(&vars);
+    assert!(m.contains("export const publicEnv: {\n  readonly NEXT_PUBLIC_A: string | undefined;\n"), "{m}");
+    assert!(m.contains("  NEXT_PUBLIC_A: \"https://api.x.fr\",\n  NEXT_PUBLIC_B: undefined,\n"), "{m}");
+    assert!(m.contains("  NEXT_PUBLIC_C: \"guillemet \\\" et\\nligne \u{2028}\",\n"), "{m}");
+    assert!(m.lines().filter(|l| !l.starts_with("//")).all(|l| !l.contains("process")), "{m}");
 }

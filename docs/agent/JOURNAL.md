@@ -12,6 +12,31 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-30 — Variables `process.env.NEXT_PUBLIC_*` dans `init --natif` (B-101c5)
+- Élément : B-101c5. La RFC 0007 (§ 3.4) y rattache aussi la déclaration des hôtes de l'API.
+- Fait :
+  - `naflow_next::read_public_env` lit les `NEXT_PUBLIC_*` des `.env*` de production du
+    site, dans l'ordre de Next.js, avec un format dotenv où l'expansion `$AUTRE` est
+    refusée.
+  - La conversion remplace `process.env.X` par `publicEnv.X` (module `public-env.ts`,
+    `string | undefined`). `NODE_ENV` vaut `"production"`. L'hôte d'une adresse va dans
+    `fetch_hosts`. Une variable du serveur, un accès calculé ou une modification sont
+    refusés.
+  - `init --natif` écrit `public-env.ts`, note les variables en tête de l'écran et
+    signale celles qui ne sont pas définies.
+- Choix : un module plutôt que la valeur en dur. Avec `"https://…" ?? "défaut"`, TypeScript
+  6 refuse le code converti (TS2869, opérande jamais nul), même avec `as string | undefined`.
+  Le module garde le type de `process.env.X` : vérifié avec `tsc`.
+- Vérifié : tests unitaires (dotenv, conversion, refus, module) et test CLI (aucun secret
+  dans `mobile/`). Nouvel e2e Node : l'URL de l'API vient de `.env.production`, la page
+  affiche la réponse. Également : tests de l'espace de travail sans avertissement, e2e
+  TypeScript (16), fmt, clippy, et un essai manuel avec `tsc`.
+- PR : à venir.
+- Découvert : B-106f. `fetch` n'est pas déclaré pour TypeScript dans `@naflow/ui`, donc
+  `tsc` le refuse dans une app (vu pendant l'essai manuel).
+- Prochain passage : B-106f (petit, utile à toute app qui appelle `fetch`), B-106e2 (iOS),
+  B-101c6 (`@naflow/bridge`) ou B-101c7.
+
 ## 2026-12-30 — `naflow check` sur les adresses de `fetch` en dur (B-106d2, RFC 0007 F3)
 - Réparé d'abord : deux PR Dependabot vertes fusionnées : #98 (`action-gh-release` 3.1.1,
   toujours épinglée par SHA) et #99 (NestJS 12.7.6 dans `examples/next-nest`).

@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` reprend les variables `process.env.NEXT_PUBLIC_*`** (B-101c5).
+  - Les valeurs du build de production sont lues dans les fichiers `.env` du site, dans
+    l'ordre de Next.js, et écrites dans `mobile/public-env.ts`.
+  - `process.env.X` devient `publicEnv.X`, de type `string | undefined` comme sur le site.
+    `NODE_ENV` vaut `"production"`.
+  - L'hôte d'une adresse (l'URL de l'API) est déclaré pour `fetch`.
+  - Une variable du serveur (sans `NEXT_PUBLIC_`) n'est jamais reprise.
 - **`naflow check` vérifie les adresses de `fetch` écrites en dur** (B-106d2, RFC 0007 F3,
   terminée).
   - Dans une app TypeScript, il lit chaque `fetch("https://…")` (ou le début d'un gabarit)

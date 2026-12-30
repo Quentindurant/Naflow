@@ -800,7 +800,9 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
     assert!(accueil.contains("<Text size={28} bold>Boulangerie de la Gare</Text>"), "{accueil}");
     let liste = std::fs::read_to_string(mobile.join("app/produits/page.tsx")).unwrap();
     assert!(
-        liste.contains("// Conversion automatique impossible : apps/web/lib/produits.ts : process.env (variables d'environnement : à venir)."),
+        // `lib/produits.ts` (process.env.NEXT_PUBLIC_API_URL) se convertit (B-101c5) : la
+        // raison suivante est l'import de @naflow/bridge (B-101c6).
+        liste.contains("// Conversion automatique impossible : apps/web/app/produits/ajouter.tsx : import de « @naflow/bridge » (fichier non repris)."),
         "{liste}"
     );
     let cadre = std::fs::read_to_string(mobile.join("app/layout.tsx")).unwrap();
@@ -972,6 +974,64 @@ fn naflow_init_natif_declare_les_hotes_de_fetch() {
     assert_eq!(code, 1, "{out}");
     assert!(err.contains("app/stock/page.tsx:8 : « http://vieux.boulangerie.fr » est refusé"), "{err}");
     assert!(!err.contains("api.boulangerie.fr"), "hôte déclaré : {err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// B-101c5 : `init --natif` remplace `process.env.NEXT_PUBLIC_*` par les valeurs du build de
+/// production du site, déclare l'hôte de l'API qu'elles donnent, et ne reprend jamais une
+/// variable du serveur.
+#[test]
+fn naflow_init_natif_reprend_les_variables_next_public() {
+    let dir = temp("init-natif-env");
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    for (chemin, contenu) in [
+        (".env.production", "NEXT_PUBLIC_API_URL=https://api.boulangerie.fr\n"),
+        (".env.local", "SECRET_STRIPE=sk_live_jamais\nNEXT_PUBLIC_NOM=Boulangerie de la Gare\n"),
+        ("lib/api.ts", "export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? \"http://localhost:4000\";\n"),
+        (
+            "app/page.tsx",
+            "\"use client\";\nimport { useEffect, useState } from \"react\";\nimport { API_URL } from \"../lib/api\";\nexport default function P() {\n  const [prix, setPrix] = useState(\"…\");\n  useEffect(() => {\n    fetch(`${API_URL}/prix`).then((r) => r.text()).then((t) => setPrix(t));\n  }, []);\n  return <p>{process.env.NEXT_PUBLIC_NOM} {process.env.NEXT_PUBLIC_PROMO} {prix}</p>;\n}\n",
+        ),
+    ] {
+        std::fs::create_dir_all(dir.join(chemin).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(chemin), contenu).unwrap();
+    }
+    let (code, out, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("🌐 fetch : hôtes déclarés dans mobile/naflow.toml (api.boulangerie.fr)"), "{out}");
+    assert!(out.contains("/ : NEXT_PUBLIC_PROMO n'est définie dans aucun fichier .env du site"), "{out}");
+    let accueil = std::fs::read_to_string(dir.join("mobile/app/page.tsx")).unwrap();
+    assert!(accueil.contains("{publicEnv.NEXT_PUBLIC_NOM} {publicEnv.NEXT_PUBLIC_PROMO}"), "{accueil}");
+    assert!(
+        accueil.contains("// Variables process.env lues dans public-env.ts (valeurs du build de production du site) : NEXT_PUBLIC_NOM, NEXT_PUBLIC_PROMO (définie dans aucun fichier : undefined)."),
+        "{accueil}"
+    );
+    let lib = std::fs::read_to_string(dir.join("mobile/site/lib/api.ts")).unwrap();
+    assert!(lib.contains("publicEnv.NEXT_PUBLIC_API_URL ?? \"http://localhost:4000\""), "{lib}");
+    let env = std::fs::read_to_string(dir.join("mobile/public-env.ts")).unwrap();
+    assert!(
+        env.contains("  NEXT_PUBLIC_API_URL: \"https://api.boulangerie.fr\",\n  NEXT_PUBLIC_NOM: \"Boulangerie de la Gare\",\n  NEXT_PUBLIC_PROMO: undefined,\n"),
+        "{env}"
+    );
+    // Aucune variable du serveur dans l'app générée.
+    fn fichiers(dir: &Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            if e.file_type().unwrap().is_dir() {
+                fichiers(&e.path(), out)
+            } else {
+                out.push(e.path())
+            }
+        }
+    }
+    let mut tous = Vec::new();
+    fichiers(&dir.join("mobile"), &mut tous);
+    for f in tous {
+        let texte = String::from_utf8_lossy(&std::fs::read(&f).unwrap()).into_owned();
+        assert!(!texte.contains("sk_live") && !texte.contains("SECRET_STRIPE"), "{}", f.display());
+    }
+    let (code, out, err) = naflow("-C mobile check", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("1 adresse(s) construite(s) à l'exécution"), "{out}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -333,11 +333,28 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   l'image du dépôt (`mobile/site/lib/donnees.ts`), avec un en-tête qui dit d'où ils
   viennent. Les imports sont réécrits en chemins relatifs. Si un seul de ces fichiers ne
   se convertit pas, la page reste une ébauche, et la raison nomme le fichier en cause
-  (`apps/web/lib/produits.ts : process.env (variables d'environnement : à venir)`). Rien
+  (`apps/web/app/produits/ajouter.tsx : import de « @naflow/bridge » (fichier non repris)`). Rien
   n'est lu hors du dépôt.
 
-La conversion des variables `process.env.NEXT_PUBLIC_*` et de `@naflow/bridge` viendra
-ensuite (B-101c5, B-101c6). Les minuteries (`setTimeout`) attendent leur arrivée dans l'app
+- **Les variables `process.env.NEXT_PUBLIC_*`** (B-101c5) sont reprises comme Next.js les
+  remplace au build du site : `naflow init --natif` lit leurs valeurs de production dans
+  les fichiers `.env` du site (`.env.production.local`, `.env.local`, `.env.production`,
+  `.env`, le premier qui définit la variable l'emporte). Il les écrit dans
+  `mobile/public-env.ts`, et `process.env.NEXT_PUBLIC_API_URL` devient
+  `publicEnv.NEXT_PUBLIC_API_URL`, de type `string | undefined` comme sur le site
+  (`?? "http://localhost:4000"` reste valide). `process.env.NODE_ENV` vaut `"production"`.
+  - L'hôte d'une adresse (`https://api.monsite.fr`) est déclaré pour `fetch` dans
+    `mobile/naflow.toml` : `` fetch(`${API_URL}/produits`) `` marche sans réglage.
+  - Une variable définie dans aucun fichier vaut `undefined`, comme sur le site, et le
+    terminal le signale.
+  - Une **variable du serveur** (`process.env.STRIPE_SECRET`, sans `NEXT_PUBLIC_`) n'est
+    jamais reprise : la page reste une ébauche, et sa valeur n'est ni lue dans l'app ni
+    affichée. Les valeurs des `NEXT_PUBLIC_*`, elles, sont publiques par définition : elles
+    sont déjà dans le JavaScript du site.
+  - Un accès calculé (`process.env[nom]`), une modification, ou une valeur qui demande
+    l'expansion d'une autre variable (`$AUTRE`) laissent la page en ébauche.
+
+La conversion de `@naflow/bridge` viendra ensuite (B-101c6). Les minuteries (`setTimeout`) attendent leur arrivée dans l'app
 native (RFC 0007, phase F4).
 
 ## Limites actuelles

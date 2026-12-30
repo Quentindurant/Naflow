@@ -29,6 +29,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use crate::env::{PublicEnv, PublicVar};
+
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, ArrowFunctionExpression, BindingIdentifier, BindingPattern, CallExpression, Expression, Function,
@@ -63,6 +65,10 @@ pub struct Conversion {
     /// `fetch` vers une adresse dont l'hôte ne peut pas se déclarer (une IP, une adresse mal
     /// formée) : l'hôte tel qu'écrit, et la raison. À signaler, pas à déclarer (B-106d1b).
     pub rejected_fetch: BTreeMap<String, String>,
+    /// Variables `process.env.*` lues par le fichier (B-101c5), à mettre dans [`ENV_MODULE`] :
+    /// nom → valeur, `None` si aucun fichier `.env` ne la définit (elle vaut alors
+    /// `undefined`, comme sur le site). `NODE_ENV` vaut `"production"`.
+    pub env_used: BTreeMap<String, Option<String>>,
 }
 
 /// Conteneurs : une colonne.
@@ -102,7 +108,32 @@ const NAVIGATION: [&str; 3] = ["useRouter", "useParams", "usePathname"];
 /// Convertit le code d'une page (`page.tsx`) seule : un import d'un autre fichier du site
 /// est refusé. `Err` : pourquoi elle reste à réécrire.
 pub fn convert_page(source: &str, path: &Path) -> Result<Conversion, String> {
-    convert_with(source, path, &|_| LocalImport::NotLocal).map(|(c, _)| c)
+    let spec = format!("./{ENV_MODULE}");
+    convert_with(source, path, &|_| LocalImport::NotLocal, &PublicEnv::new(), &spec).map(|(c, _)| c)
+}
+
+/// Le module des variables `NEXT_PUBLIC_*` de l'app native, à sa racine (B-101c5) :
+/// `public-env.ts`, qui exporte [`ENV_BINDING`].
+pub const ENV_MODULE: &str = "public-env";
+/// Le nom exporté par [`ENV_MODULE`] : `process.env.X` devient `publicEnv.X`.
+pub const ENV_BINDING: &str = "publicEnv";
+
+/// Le contenu de [`ENV_MODULE`] (`public-env.ts`) pour ces variables (B-101c5).
+pub fn env_module(vars: &BTreeMap<String, Option<String>>) -> String {
+    let mut out = String::from(
+        "// Variables publiques du site (process.env.NEXT_PUBLIC_*), avec les valeurs du build de\n\
+         // production lues par `naflow init --natif` (.env.production.local, .env.local,\n\
+         // .env.production, .env). Elles sont dans l'app comme dans le JavaScript du site :\n\
+         // jamais de secret ici.\n",
+    );
+    let fields: Vec<String> = vars.keys().map(|name| format!("  readonly {name}: string | undefined;\n")).collect();
+    out.push_str(&format!("export const {ENV_BINDING}: {{\n{}}} = {{\n", fields.concat()));
+    for (name, value) in vars {
+        let value = value.as_ref().map_or("undefined".to_string(), |v| serde_json::to_string(v).unwrap_or_default());
+        out.push_str(&format!("  {name}: {value},\n"));
+    }
+    out.push_str("};\n");
+    out
 }
 
 /// Une route convertie avec les fichiers du dépôt qu'elle importe (B-101c3).
@@ -129,6 +160,8 @@ pub fn convert_route(project: &Path, page: &Path, screen: &Path) -> Result<Route
     let project = std::fs::canonicalize(project).map_err(|_| "projet illisible".to_string())?;
     let resolver = Resolver::new(&project);
     let root = resolver.root().to_path_buf();
+    // Les valeurs du build de production du site (B-101c5).
+    let env = crate::env::read_public_env(&project);
     let shown = |file: &Path| crate::slash_path(file.strip_prefix(&root).unwrap_or(file));
     let mut queue: Vec<(PathBuf, PathBuf)> = vec![(project.join(page), screen.to_path_buf())];
     let mut seen: Vec<PathBuf> = Vec::new();
@@ -155,7 +188,8 @@ pub fn convert_route(project: &Path, page: &Path, screen: &Path) -> Result<Route
             Resolved::Outside => LocalImport::Outside,
             Resolved::NotFound => LocalImport::NotLocal,
         };
-        let (conversion, deps) = convert_with(&source, &file, &local).map_err(context)?;
+        let env_spec = import_path(&from, Path::new(ENV_MODULE));
+        let (conversion, deps) = convert_with(&source, &file, &local, &env, &env_spec).map_err(context)?;
         for dep in deps {
             let inside = dep.strip_prefix(&root).map(Path::to_path_buf).unwrap_or_default();
             queue.push((dep, Path::new(SITE_DIR).join(inside)));
@@ -203,6 +237,8 @@ pub(crate) fn convert_with(
     source: &str,
     path: &Path,
     local: &dyn Fn(&str) -> LocalImport,
+    env: &PublicEnv,
+    env_spec: &str,
 ) -> Result<(Conversion, Vec<PathBuf>), String> {
     let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::tsx());
     // Next.js accepte le JSX dans les fichiers `.js`.
@@ -213,7 +249,7 @@ pub(crate) fn convert_with(
         return Err("le fichier ne se lit pas".into());
     }
     let program = parsed.program;
-    let mut c = Converter::new(source, local);
+    let mut c = Converter::new(source, local, env, env_spec);
     let mut counts = Counts::default();
     counts.visit_program(&program);
     c.binding_counts = counts.0;
@@ -233,11 +269,24 @@ pub(crate) fn convert_with(
         }
         import.push(name);
     }
-    let line = format!("import {{ {} }} from \"@naflow/ui\";\n", import.join(", "));
+    let mut line = if import.is_empty() {
+        String::new()
+    } else {
+        format!("import {{ {} }} from \"@naflow/ui\";\n", import.join(", "))
+    };
+    if !c.env_used.is_empty() {
+        if c.bound.contains(ENV_BINDING) {
+            return Err(format!("le nom {ENV_BINDING} est déjà pris dans la page"));
+        }
+        line.push_str(&format!(
+            "import {{ {ENV_BINDING} }} from {};\n",
+            serde_json::to_string(c.env_spec).unwrap_or_default()
+        ));
+    }
     if let Some((start, end)) = c.react_import {
         // `@naflow/ui` remplace `react`, à sa place.
-        c.edits.push((start, end, if import.is_empty() { String::new() } else { line }));
-    } else if !import.is_empty() {
+        c.edits.push((start, end, line));
+    } else if !line.is_empty() {
         match program.directives.last() {
             // Après `"use client"` : une directive reste en tête.
             Some(d) => c.edits.push((d.span.end, d.span.end, format!("\n{line}"))),
@@ -267,6 +316,7 @@ pub(crate) fn convert_with(
             insecure_hosts: c.insecure_hosts,
             dynamic_fetch: c.dynamic_fetch,
             rejected_fetch: c.rejected_fetch,
+            env_used: c.env_used,
         },
         c.deps,
     ))
@@ -315,6 +365,11 @@ struct Converter<'s> {
     insecure_hosts: BTreeSet<String>,
     dynamic_fetch: bool,
     rejected_fetch: BTreeMap<String, String>,
+    /// Les variables `NEXT_PUBLIC_*` du site (B-101c5), et l'import de [`ENV_MODULE`] depuis
+    /// ce fichier.
+    env: &'s PublicEnv,
+    env_spec: &'s str,
+    env_used: BTreeMap<String, Option<String>>,
 }
 
 /// Compte les déclarations de chaque nom.
@@ -328,7 +383,7 @@ impl<'a> Visit<'a> for Counts {
 }
 
 impl<'s> Converter<'s> {
-    fn new(src: &'s str, local: &'s dyn Fn(&str) -> LocalImport) -> Self {
+    fn new(src: &'s str, local: &'s dyn Fn(&str) -> LocalImport, env: &'s PublicEnv, env_spec: &'s str) -> Self {
         Converter {
             src,
             local,
@@ -356,6 +411,9 @@ impl<'s> Converter<'s> {
             insecure_hosts: BTreeSet::new(),
             dynamic_fetch: false,
             rejected_fetch: BTreeMap::new(),
+            env,
+            env_spec,
+            env_used: BTreeMap::new(),
         }
     }
 
@@ -586,10 +644,31 @@ impl<'a> Visit<'a> for Converter<'_> {
     }
 
     fn visit_static_member_expression(&mut self, it: &oxc_ast::ast::StaticMemberExpression<'a>) {
-        if matches!(&it.object, Expression::Identifier(id) if id.name == "process") {
-            return self.fail("process.env (variables d'environnement : à venir)".into());
+        let global = |name: &str, e: &Expression| {
+            matches!(e, Expression::Identifier(id) if id.name == name) && !self.binding_counts.contains_key(name)
+        };
+        if let Expression::StaticMemberExpression(inner) = &it.object {
+            if global("process", &inner.object) && inner.property.name == "env" {
+                return self.inline_env(it.property.name.as_str(), it.span);
+            }
+        }
+        if global("process", &it.object) {
+            return self.fail(
+                "process (seules les variables process.env.NEXT_PUBLIC_* écrites en entier sont reprises)".into(),
+            );
         }
         walk::walk_static_member_expression(self, it);
+    }
+
+    fn visit_simple_assignment_target(&mut self, it: &oxc_ast::ast::SimpleAssignmentTarget<'a>) {
+        if let oxc_ast::ast::SimpleAssignmentTarget::StaticMemberExpression(m) = it {
+            if matches!(&m.object, Expression::StaticMemberExpression(inner)
+                if matches!(&inner.object, Expression::Identifier(id) if id.name == "process"))
+            {
+                return self.fail("process.env modifié".into());
+            }
+        }
+        walk::walk_simple_assignment_target(self, it);
     }
 
     fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
@@ -857,14 +936,19 @@ pub struct FetchCall {
 }
 
 fn fetch_target(it: &CallExpression) -> FetchTarget {
-    let found = match it.arguments.first() {
-        Some(Argument::StringLiteral(s)) => s.value.as_str().and_then(|u| url_host(u, true)),
-        Some(Argument::TemplateLiteral(t)) => {
-            t.quasis.first().and_then(|q| url_host(q.value.raw.as_str(), t.expressions.is_empty()))
-        }
-        _ => None,
-    };
-    match found {
+    match it.arguments.first() {
+        Some(Argument::StringLiteral(s)) => s.value.as_str().map_or(FetchTarget::Dynamic, |u| classify_url(u, true)),
+        Some(Argument::TemplateLiteral(t)) => t
+            .quasis
+            .first()
+            .map_or(FetchTarget::Dynamic, |q| classify_url(q.value.raw.as_str(), t.expressions.is_empty())),
+        _ => FetchTarget::Dynamic,
+    }
+}
+
+/// Où va une adresse (voir [`url_host`]) ; `Dynamic` si ce n'est pas une URL `http(s)`.
+fn classify_url(text: &str, complete: bool) -> FetchTarget {
+    match url_host(text, complete) {
         Some(Ok((_, host))) if DEV_HOSTS.contains(&host.as_str()) => FetchTarget::Dev,
         Some(Ok((scheme, host))) if scheme == "https" => FetchTarget::Https(host),
         Some(Ok((_, host))) => FetchTarget::Http(host),
@@ -917,7 +1001,41 @@ fn is_function(argument: &Argument) -> bool {
 impl Converter<'_> {
     /// `fetch(adresse, …)` : relève l'hôte d'une adresse écrite en dur.
     fn note_fetch(&mut self, it: &CallExpression) {
-        match fetch_target(it) {
+        self.note_target(fetch_target(it));
+    }
+
+    /// `process.env.NOM` (B-101c5) : lu dans [`ENV_MODULE`], qui porte les valeurs du build
+    /// de production du site, comme Next.js les remplace (`publicEnv.NOM`, de type
+    /// `string | undefined`, comme `process.env.NOM`). `NODE_ENV` vaut `"production"` ; une
+    /// variable du serveur (sans `NEXT_PUBLIC_`) est refusée : elle n'a rien à faire dans
+    /// l'app. L'hôte d'une adresse est déclaré pour `fetch` (RFC 0007 § 3.4).
+    fn inline_env(&mut self, name: &str, span: oxc_span::Span) {
+        let value = if name == "NODE_ENV" {
+            Some("production".to_string())
+        } else if !name.starts_with("NEXT_PUBLIC_") {
+            return self
+                .fail(format!("process.env.{name} : variable du serveur (seules les NEXT_PUBLIC_* vont dans l'app)"));
+        } else {
+            match self.env.get(name) {
+                Some(PublicVar { value: Ok(value), .. }) => {
+                    match classify_url(value, true) {
+                        FetchTarget::Dynamic => {}
+                        target => self.note_target(target),
+                    }
+                    Some(value.clone())
+                }
+                Some(PublicVar { value: Err(reason), file }) => {
+                    return self.fail(format!("{name} ({file}) : {reason}"));
+                }
+                None => None,
+            }
+        };
+        self.env_used.insert(name.to_string(), value);
+        self.edits.push((span.start, span.end, format!("{ENV_BINDING}.{name}")));
+    }
+
+    fn note_target(&mut self, target: FetchTarget) {
+        match target {
             FetchTarget::Dev => {}
             FetchTarget::Https(host) => {
                 self.fetch_hosts.insert(host);
