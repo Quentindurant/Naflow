@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : tests unitaires (relevé, règle d'hôte), test CLI sur une app `--typescript`,
   tests d'`init --natif` adaptés (`check` refuse les hôtes écartés). Également : tests de
   l'espace de travail sans avertissement, e2e TypeScript (15), fmt, clippy.
-- PR : à venir.
+- PR : [#100](https://github.com/Quentindurant/Naflow/pull/100), fusionnée (14 jobs verts).
 - Prochain passage : B-101c5 (`process.env.NEXT_PUBLIC_*`, qui alimente aussi les hôtes
   d'`init --natif` selon la RFC), B-106e2 (iOS) ou B-101c7.
 
