@@ -31,7 +31,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   dans `mobile/`). Nouvel e2e Node : l'URL de l'API vient de `.env.production`, la page
   affiche la réponse. Également : tests de l'espace de travail sans avertissement, e2e
   TypeScript (16), fmt, clippy, et un essai manuel avec `tsc`.
-- PR : à venir.
+- PR : [#101](https://github.com/Quentindurant/Naflow/pull/101), fusionnée (14 jobs verts).
 - Découvert : B-106f. `fetch` n'est pas déclaré pour TypeScript dans `@naflow/ui`, donc
   `tsc` le refuse dans une app (vu pendant l'essai manuel).
 - Prochain passage : B-106f (petit, utile à toute app qui appelle `fetch`), B-106e2 (iOS),
