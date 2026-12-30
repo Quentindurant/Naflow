@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-30 — `init --natif` : hôtes non déclarables écartés, écriture tout ou rien (B-106d1b)
+- Élément : B-106d1b, mis en tête du backlog après le contre-test de la PR #96 par la
+  session parente. Les trois défauts ont été vérifiés dans le code avant d'agir.
+- Fait :
+  - L'hôte est lu par `url::Url` (crate déjà dans l'arbre). Une IP, un joker ou une
+    adresse mal formée est écarté avec sa raison (`Conversion.rejected_fetch`).
+  - La CLI filtre aussi par la règle de `naflow check` (`naflow_config::fetch_host_problem`,
+    rendue publique). Les hôtes écartés sont signalés dans le terminal et en tête de
+    l'écran, et les autres sont déclarés.
+  - `init --natif` prépare l'app dans `.naflow-init-mobile/`, puis la renomme en `mobile/`.
+    En cas d'erreur, ce dossier est effacé.
+- Vérifié : tests unitaires (convertisseur, écriture tout ou rien avec échec forcé), test
+  CLI avec la page du contre-test (IP, nom sans point, adresse piégée), e2e Node des pages
+  converties. Également : tests de l'espace de travail sans avertissement, fmt, clippy,
+  `cargo deny`, et un essai manuel (aucune trace du dossier temporaire dans l'app).
+- PR : à venir.
+- Découvert : B-101c7 (`.then(setP)`).
+- Prochain passage : B-106d2 (`naflow check` sur les URL en dur), B-101c5
+  (`process.env.NEXT_PUBLIC_*`), B-106e2 (iOS) ou B-101c7.
+
 ## 2026-12-30 — `fetch` gardé par la conversion, hôtes déclarés (B-106d1, RFC 0007 F3)
 - Élément : F3, découpée en d1 (conversion et `init --natif`) et d2 (`naflow check` sur
   les URL en dur).

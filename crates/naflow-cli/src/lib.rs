@@ -725,30 +725,14 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
             std::fs::canonicalize(dir).ok().and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()));
         options.name = folder.as_deref().and_then(new::name_from_url).unwrap_or_else(|| "app".to_string());
     }
-    let project = new::create_in(&mobile, &options)?;
-    let _ = std::fs::remove_dir_all(project.join(".github"));
-    // L'exemple du modèle laisse la place aux écrans du site.
-    let _ = std::fs::remove_dir_all(project.join("components"));
-    let _ = std::fs::remove_dir_all(project.join("app"));
     let display = options.display_name.clone().unwrap_or_else(|| new::display_name_from(&options.name));
     let screens = init::native_screens(&report, if shown == "." { "" } else { &shown }, &display, &dir.join(&next));
     let converted = screens.files.iter().filter(|(_, code)| code.starts_with(init::CONVERTED)).count();
-    for (path, content) in &screens.files {
-        let path = project.join(path);
-        std::fs::create_dir_all(path.parent().expect("dossier de l'écran"))
-            .and_then(|_| std::fs::write(&path, content))
-            .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
-    }
-    // fetch (RFC 0007) : les hôtes trouvés dans le code converti sont déclarés, avant
-    // `prepare`, qui installe la politique de naflow.toml dans l'app.
-    if !screens.fetch_hosts.is_empty() {
-        let hosts: Vec<String> = screens.fetch_hosts.iter().cloned().collect();
-        let config = project.join("naflow.toml");
-        let text = std::fs::read_to_string(&config).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
-        let text = add::set_fetch_hosts(&text, &hosts)?;
-        std::fs::write(&config, text).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
-    }
-    typescript::prepare(&project, &options.name, &display)?;
+    // Tout s'écrit dans un dossier temporaire, renommé en `mobile/` à la fin : une erreur en
+    // cours de route ne laisse pas d'app à moitié créée (B-106d1b).
+    staged(&dir.join(init::MOBILE_STAGING_DIR), &mobile, |project| {
+        write_native_app(project, &options, &display, &screens)
+    })?;
     let routes: Vec<String> = report
         .routes
         .iter()
@@ -827,6 +811,55 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
         init::MOBILE_DIR
     )
     .map_err(io)
+}
+
+/// Écrit un dossier par `build` dans `staging`, puis le renomme en `target` : si `build`
+/// échoue en cours de route, `staging` est effacé et `target` n'existe pas (B-106d1b).
+fn staged(staging: &Path, target: &Path, build: impl FnOnce(&Path) -> Result<(), CliError>) -> Result<(), CliError> {
+    if staging.exists() {
+        // Reste d'une commande interrompue : il porte notre nom, il est à nous.
+        std::fs::remove_dir_all(staging)
+            .map_err(|e| CliError::new(format!("{} : suppression impossible : {e}", staging.display())))?;
+    }
+    let built = build(staging).and_then(|()| {
+        std::fs::rename(staging, target)
+            .map_err(|e| CliError::new(format!("{} : création impossible : {e}", target.display())))
+    });
+    if let Err(e) = built {
+        let _ = std::fs::remove_dir_all(staging);
+        return Err(CliError::new(format!("{e}\n(rien n'a été écrit : {} n'a pas été créé)", target.display())));
+    }
+    Ok(())
+}
+
+/// L'app de `naflow init --natif`, écrite dans `project` (un dossier temporaire) : le modèle
+/// TypeScript sans son exemple, les écrans du site, les hôtes de `fetch` (RFC 0007) déclarés
+/// dans `naflow.toml` avant `prepare`, qui installe la politique dans l'app.
+fn write_native_app(
+    project: &Path,
+    options: &new::NewOptions,
+    display: &str,
+    screens: &init::NativeScreens,
+) -> Result<(), CliError> {
+    let project = new::create_in(project, options)?;
+    let _ = std::fs::remove_dir_all(project.join(".github"));
+    // L'exemple du modèle laisse la place aux écrans du site.
+    let _ = std::fs::remove_dir_all(project.join("components"));
+    let _ = std::fs::remove_dir_all(project.join("app"));
+    for (path, content) in &screens.files {
+        let path = project.join(path);
+        std::fs::create_dir_all(path.parent().expect("dossier de l'écran"))
+            .and_then(|_| std::fs::write(&path, content))
+            .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
+    }
+    if !screens.fetch_hosts.is_empty() {
+        let hosts: Vec<String> = screens.fetch_hosts.iter().cloned().collect();
+        let config = project.join("naflow.toml");
+        let text = std::fs::read_to_string(&config).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
+        let text = add::set_fetch_hosts(&text, &hosts)?;
+        std::fs::write(&config, text).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
+    }
+    typescript::prepare(&project, &options.name, display)
 }
 
 fn cmd_web(

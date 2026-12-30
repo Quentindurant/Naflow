@@ -11,6 +11,9 @@ use crate::CliError;
 
 /// Dossier de l'app mobile, à la racine du dépôt.
 pub const MOBILE_DIR: &str = "mobile";
+/// Dossier où `naflow init --natif` prépare l'app avant de la renommer en [`MOBILE_DIR`] :
+/// une erreur ne laisse pas d'app à moitié créée (B-106d1b).
+pub const MOBILE_STAGING_DIR: &str = ".naflow-init-mobile";
 /// Workflow ajouté à la racine du dépôt.
 pub const WORKFLOW_PATH: &str = ".github/workflows/naflow-android.yml";
 
@@ -150,7 +153,7 @@ pub struct NativeScreens {
     /// terminal.
     pub warnings: Vec<String>,
     /// Hôtes des `fetch` écrits en dur dans le code converti (B-106d1), à déclarer dans
-    /// `naflow.toml`.
+    /// `naflow.toml` : seulement ceux que `naflow check` accepte (B-106d1b).
     pub fetch_hosts: std::collections::BTreeSet<String>,
 }
 
@@ -202,7 +205,34 @@ fn conversion_notes(c: &naflow_next::Conversion) -> String {
     if c.inline_removed {
         head.push_str("// Mise en forme en ligne (<strong>, <em>…) retirée : un texte natif a un seul style.\n");
     }
+    let rejected = undeclarable_hosts(c);
+    if !rejected.is_empty() {
+        let list: Vec<String> =
+            rejected.iter().map(|(host, why)| format!("{} ({})", comment_safe(host), comment_safe(why))).collect();
+        head.push_str(&format!(
+            "// ⚠️ fetch vers des hôtes non déclarables, donc refusés à l'exécution : {}.\n",
+            list.join(", ")
+        ));
+    }
     head
+}
+
+/// Les hôtes de `fetch` qui ne peuvent pas aller dans `naflow.toml` (B-106d1b) : ceux que la
+/// conversion a écartés (une IP, une adresse mal formée), et ceux que `naflow check`
+/// refuserait (un nom sans point, un caractère interdit). Hôte tel qu'écrit, raison.
+fn undeclarable_hosts(c: &naflow_next::Conversion) -> Vec<(String, String)> {
+    let mut list: Vec<(String, String)> = c.rejected_fetch.iter().map(|(h, r)| (h.clone(), r.clone())).collect();
+    for host in &c.fetch_hosts {
+        if let Some(problem) = naflow_config::fetch_host_problem(host) {
+            list.push((host.clone(), problem));
+        }
+    }
+    list
+}
+
+/// Les hôtes de `fetch` à déclarer : ceux que `naflow check` acceptera.
+fn declarable_hosts(c: &naflow_next::Conversion) -> impl Iterator<Item = &String> {
+    c.fetch_hosts.iter().filter(|h| naflow_config::fetch_host_problem(h).is_none())
 }
 
 /// `naflow init --natif` (B-101b) : les écrans natifs de l'app, un par route embarquée du
@@ -270,7 +300,14 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
                 // fetch (RFC 0007) : hôtes à déclarer, adresses en clair ou construites.
                 let shown_route = naflow_next::display_safe(&route.path);
                 for c in std::iter::once(&r.page).chain(r.modules.iter().map(|(_, _, c)| c)) {
-                    fetch_hosts.extend(c.fetch_hosts.iter().cloned());
+                    fetch_hosts.extend(declarable_hosts(c).cloned());
+                    for (host, why) in undeclarable_hosts(c) {
+                        warnings.push(format!(
+                            "{shown_route} : fetch vers « {} », hôte non déclarable, refusé à l'exécution ({})",
+                            naflow_next::display_safe(&host),
+                            naflow_next::display_safe(&why)
+                        ));
+                    }
                     for host in &c.insecure_hosts {
                         warnings.push(format!(
                             "{shown_route} : fetch en http:// vers {} (refusé en publication : passe en https)",

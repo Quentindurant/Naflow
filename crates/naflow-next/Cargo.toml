@@ -17,3 +17,6 @@ oxc_span = "0.158.0"
 oxc_syntax = "0.158.0"
 # tsconfig.json et package.json (déjà dans l'arbre de l'espace de travail).
 serde_json = "1"
+# Hôte des adresses de `fetch` (B-106d1b) : le parseur du WHATWG, comme `fetch` lui-même
+# (déjà dans l'arbre de l'espace de travail).
+url = "2"

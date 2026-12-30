@@ -303,7 +303,15 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   dans le terminal. Il signale aussi :
   - un `fetch` en `http://` hors `localhost` (refusé dans un build de publication) ;
   - une adresse construite à l'exécution (`` `${API}/produits` ``) ou relative au site
-    (`fetch("/api/…")`, qui visait une route du site) : son hôte se déclare à la main.
+    (`fetch("/api/…")`, qui visait une route du site) : son hôte se déclare à la main ;
+  - un hôte qui ne peut pas se déclarer : une adresse IP (`https://192.168.1.10/…`, à
+    remplacer par un nom de domaine), un nom sans point (`https://intranet/…`) ou une
+    adresse mal formée. Il est écarté (signalé dans le terminal et en tête de l'écran),
+    les autres hôtes sont déclarés, et ses `fetch` seront refusés à l'exécution.
+
+  L'hôte est lu par le même parseur d'URL que `fetch` : il est déclaré en minuscules, et
+  un nom accentué en punycode (`café.fr` → `xn--caf-dma.fr`). L'app est préparée dans un
+  dossier temporaire, renommé en `mobile/` à la fin : si une étape échoue, rien n'est écrit.
 - Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
   Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
   (conversion à venir)`, ici pour `useEffect`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec

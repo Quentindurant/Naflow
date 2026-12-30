@@ -527,6 +527,17 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **`naflow init --natif` ne s'arrête plus sur un `fetch` vers une IP** (B-106d1b,
+  signalé par une relecture).
+  - Un hôte qui ne peut pas se déclarer (une adresse IP, un nom sans point, une adresse mal
+    formée) faisait échouer toute la commande. Il est maintenant écarté et signalé, dans le
+    terminal et en tête de l'écran, et les autres hôtes sont déclarés.
+  - Après cet échec, `mobile/` restait à moitié créé (écrans écrits, sans `naflow.toml`
+    complet ni workflow), alors que le message disait « rien n'a été modifié ». L'app est
+    maintenant préparée dans un dossier temporaire, renommé à la fin : en cas d'erreur,
+    rien n'est écrit.
+  - L'hôte d'une adresse est lu par le parseur d'URL du WHATWG (crate `url`, celui de
+    `fetch`) au lieu d'un découpage à la main : minuscules, punycode, IP reconnues.
 - **`naflow init --natif` ne tait plus un comportement perdu** (B-105a). Un attribut de
   comportement sans équivalent (`onSubmit`, `type="submit"`, `required`, `onChange`…)
   était rangé parmi les « attributs retirés (styles) ». Il est maintenant signalé à part :

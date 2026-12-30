@@ -60,6 +60,9 @@ pub struct Conversion {
     pub insecure_hosts: BTreeSet<String>,
     /// Un `fetch` dont l'adresse est construite à l'exécution : son hôte se déclare à la main.
     pub dynamic_fetch: bool,
+    /// `fetch` vers une adresse dont l'hôte ne peut pas se déclarer (une IP, une adresse mal
+    /// formée) : l'hôte tel qu'écrit, et la raison. À signaler, pas à déclarer (B-106d1b).
+    pub rejected_fetch: BTreeMap<String, String>,
 }
 
 /// Conteneurs : une colonne.
@@ -263,6 +266,7 @@ pub(crate) fn convert_with(
             fetch_hosts: c.fetch_hosts,
             insecure_hosts: c.insecure_hosts,
             dynamic_fetch: c.dynamic_fetch,
+            rejected_fetch: c.rejected_fetch,
         },
         c.deps,
     ))
@@ -310,6 +314,7 @@ struct Converter<'s> {
     fetch_hosts: BTreeSet<String>,
     insecure_hosts: BTreeSet<String>,
     dynamic_fetch: bool,
+    rejected_fetch: BTreeMap<String, String>,
 }
 
 /// Compte les déclarations de chaque nom.
@@ -350,6 +355,7 @@ impl<'s> Converter<'s> {
             fetch_hosts: BTreeSet::new(),
             insecure_hosts: BTreeSet::new(),
             dynamic_fetch: false,
+            rejected_fetch: BTreeMap::new(),
         }
     }
 
@@ -790,27 +796,41 @@ impl<'a> Visit<'a> for Converter<'_> {
     }
 }
 
-/// L'hôte d'une adresse écrite en dur : schéma et hôte (`https`, `api.x.fr`). `complete` :
-/// le texte est l'adresse entière (sinon, c'est le début d'un gabarit et l'hôte doit être
-/// suivi de `/`, `?` ou `#` pour être sûr).
-fn url_host(text: &str, complete: bool) -> Option<(String, String)> {
+/// L'hôte d'une adresse écrite en dur, lu par le parseur d'URL du WHATWG (celui de `fetch`) :
+/// `Some(Ok((schéma, hôte)))`, l'hôte en minuscules et en punycode ; `Some(Err((écrit,
+/// raison)))` si l'hôte ne peut pas se déclarer (une IP, une adresse mal formée) ; `None` si
+/// l'adresse n'est pas une URL `http(s)` complète. `complete` : le texte est l'adresse
+/// entière (sinon, c'est le début d'un gabarit et l'hôte doit être suivi de `/`, `?` ou `#`
+/// pour être sûr).
+fn url_host(text: &str, complete: bool) -> Option<Result<(String, String), (String, String)>> {
     let (scheme, rest) = text.split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();
     if scheme != "https" && scheme != "http" {
         return None;
     }
-    let end = rest.find(['/', '?', '#']);
+    let end = rest.find(['/', '?', '#', '\\']);
     if end.is_none() && !complete {
         return None;
     }
     let authority = &rest[..end.unwrap_or(rest.len())];
-    let host = authority.rsplit('@').next().unwrap_or_default();
-    let host = match host.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or_default(),
-        None => host.split(':').next().unwrap_or_default(),
+    let rejected = |reason: &str| Some(Err((authority.to_string(), reason.to_string())));
+    // Le parseur retire en silence tabulations et retours à la ligne : on refuse avant.
+    if authority.is_empty() || authority.chars().any(char::is_control) {
+        return rejected("adresse mal formée");
+    }
+    let Ok(url) = url::Url::parse(&format!("{scheme}://{authority}/")) else {
+        return rejected("adresse mal formée");
     };
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
-    (!host.is_empty()).then_some((scheme, host))
+    match url.host() {
+        // `*` est permis par le parseur, mais ferait déclarer un joker.
+        Some(url::Host::Domain(domain)) if domain.contains('*') => rejected("adresse mal formée"),
+        Some(url::Host::Domain(domain)) => Some(Ok((scheme, domain.trim_end_matches('.').to_string()))),
+        Some(url::Host::Ipv4(ip)) if DEV_HOSTS.contains(&ip.to_string().as_str()) => Some(Ok((scheme, ip.to_string()))),
+        Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)) => {
+            rejected("une adresse IP ne se déclare pas : appelle l'API par un nom de domaine")
+        }
+        None => rejected("adresse mal formée"),
+    }
 }
 
 /// Hôtes de développement : permis sans être déclarés (RFC 0007).
@@ -832,12 +852,15 @@ impl Converter<'_> {
             _ => None,
         };
         match found {
-            Some((_, host)) if DEV_HOSTS.contains(&host.as_str()) => {}
-            Some((scheme, host)) if scheme == "https" => {
+            Some(Ok((_, host))) if DEV_HOSTS.contains(&host.as_str()) => {}
+            Some(Ok((scheme, host))) if scheme == "https" => {
                 self.fetch_hosts.insert(host);
             }
-            Some((_, host)) => {
+            Some(Ok((_, host))) => {
                 self.insecure_hosts.insert(host);
+            }
+            Some(Err((written, reason))) => {
+                self.rejected_fetch.insert(written, reason);
             }
             None => self.dynamic_fetch = true,
         }
