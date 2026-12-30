@@ -1261,3 +1261,34 @@ export default function P({ id }: { id: string }) {
     .unwrap();
     assert!(c.fetch_hosts.is_empty() && !c.dynamic_fetch);
 }
+
+/// B-106d1b : l'hôte est lu par le parseur d'URL (celui de `fetch`) ; une IP ou une adresse
+/// mal formée est écartée et signalée, jamais déclarée.
+#[test]
+fn fetch_hotes_non_declarables_ecartes() {
+    let code = r#"export default function P() {
+  fetch("https://API.Boulangerie.FR./prix");
+  fetch("https://café.boulangerie.fr/x");
+  fetch("https://user:mdp@cdn.boulangerie.fr:8443/x");
+  fetch("https://192.168.1.10/x");
+  fetch("https://[::1]/x");
+  fetch("https://ÉVIL.exemple.fr\"]\nmalin = true\n#/x");
+  fetch("https://*.boulangerie.fr/x");
+  fetch("https://a b.fr/x");
+  fetch("http://127.0.0.1:3000/dev");
+  return <p>x</p>;
+}
+"#;
+    let c = crate::convert_page(code, Path::new("page.tsx")).unwrap();
+    let hotes: Vec<&str> = c.fetch_hosts.iter().map(String::as_str).collect();
+    assert_eq!(hotes, ["api.boulangerie.fr", "cdn.boulangerie.fr", "xn--caf-dma.boulangerie.fr"]);
+    let ecartes: Vec<&str> = c.rejected_fetch.keys().map(String::as_str).collect();
+    assert_eq!(
+        ecartes,
+        ["*.boulangerie.fr", "192.168.1.10", "[::1]", "a b.fr", "ÉVIL.exemple.fr\"]\nmalin = true\n"],
+        "{:?}",
+        c.rejected_fetch
+    );
+    assert!(c.rejected_fetch["192.168.1.10"].contains("adresse IP"));
+    assert!(c.insecure_hosts.is_empty() && !c.dynamic_fetch, "127.0.0.1 : hôte de développement");
+}

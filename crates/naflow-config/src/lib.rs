@@ -1133,8 +1133,9 @@ fn check_fetch_hosts(field: &str, hosts: Vec<String>, errors: &mut Collector) ->
     seen
 }
 
-/// Ce qui ne va pas dans un hôte de `fetch`, s'il y a lieu.
-fn fetch_host_problem(host: &str) -> Option<String> {
+/// Ce qui ne va pas dans un hôte de `fetch` (`[modules] fetch = { hotes = [...] }`), s'il y
+/// a lieu : la règle de `naflow check`, reprise par `naflow init --natif` (B-106d1b).
+pub fn fetch_host_problem(host: &str) -> Option<String> {
     if let Some((scheme, _)) = host.split_once("://") {
         return Some(format!(
             "sans schéma (`{}` est imposé en https) : écrivez seulement le nom",

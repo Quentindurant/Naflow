@@ -907,6 +907,71 @@ fn naflow_init_natif_declare_les_hotes_de_fetch() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// B-106d1b : une IP ou une adresse mal formée dans un `fetch` ne fait plus échouer
+/// `init --natif` ; l'hôte est écarté, signalé dans le terminal et en tête de l'écran, et
+/// les hôtes valides sont déclarés.
+#[test]
+fn naflow_init_natif_ecarte_les_hotes_non_declarables() {
+    let dir = temp("init-natif-fetch-ip");
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    std::fs::create_dir_all(dir.join("app")).unwrap();
+    std::fs::write(
+        dir.join("app/page.tsx"),
+        "\"use client\";\nimport { useEffect, useState } from \"react\";\nexport default function P() {\n  const [p, setP] = useState(\"\");\n  useEffect(() => {\n    fetch(\"https://api.boulangerie.fr/prix\").then((r) => r.text()).then((v) => setP(v));\n    fetch(\"https://192.168.1.10/x\");\n    fetch(\"https://ÉVIL.exemple.fr\\\"]\\nmalin = true\\n#/x\");\n    fetch(\"https://intranet/x\");\n  }, []);\n  return <p>{p}</p>;\n}\n",
+    )
+    .unwrap();
+    let (code, out, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("🌐 fetch : hôtes déclarés dans mobile/naflow.toml (api.boulangerie.fr)"), "{out}");
+    assert!(
+        out.contains("fetch vers « 192.168.1.10 », hôte non déclarable, refusé à l'exécution (une adresse IP"),
+        "{out}"
+    );
+    assert!(out.contains("fetch vers « intranet », hôte non déclarable, refusé"), "{out}");
+    assert!(out.contains("fetch vers « ÉVIL.exemple.fr\"]"), "{out}");
+    assert!(!out.contains("malin = true\n"), "une fin de ligne de l'adresse n'atteint pas le terminal : {out}");
+    let config = std::fs::read_to_string(dir.join("mobile/naflow.toml")).unwrap();
+    assert!(config.contains("fetch = { hotes = [\"api.boulangerie.fr\"] }"), "{config}");
+    assert!(!config.contains("malin"), "{config}");
+    let accueil = std::fs::read_to_string(dir.join("mobile/app/page.tsx")).unwrap();
+    let tete = accueil.split("\n\n").next().unwrap();
+    assert!(tete.contains("// ⚠️ fetch vers des hôtes non déclarables, donc refusés à l'exécution : "), "{accueil}");
+    assert!(tete.contains("192.168.1.10 (une adresse IP"), "{accueil}");
+    assert!(tete.lines().all(|l| l.starts_with("//")), "l'en-tête reste un commentaire : {tete}");
+    assert!(dir.join(".github/workflows").is_dir());
+    assert!(!dir.join(init::MOBILE_STAGING_DIR).exists());
+    assert_eq!(naflow("-C mobile check", &FakeHost::new(), &dir).0, 0, "naflow.toml valide");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// B-106d1b : une erreur en cours d'écriture ne laisse aucun fichier : le dossier préparé
+/// est effacé et la cible n'est pas créée ; un reste d'une commande interrompue est remplacé.
+#[test]
+fn init_natif_ecrit_tout_ou_rien() {
+    let dir = temp("init-natif-atomique");
+    let (staging, mobile) = (dir.join(init::MOBILE_STAGING_DIR), dir.join("mobile"));
+    let e = crate::staged(&staging, &mobile, |p| {
+        std::fs::create_dir_all(p.join("app")).unwrap();
+        std::fs::write(p.join("app/page.tsx"), "x").unwrap();
+        Err(CliError::new("échec forcé"))
+    })
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("échec forcé") && e.contains("rien n'a été écrit"), "{e}");
+    assert!(!mobile.exists() && !staging.exists());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "aucun fichier partiel");
+
+    std::fs::create_dir_all(staging.join("vieux")).unwrap();
+    crate::staged(&staging, &mobile, |p| {
+        std::fs::create_dir_all(p).unwrap();
+        std::fs::write(p.join("naflow.toml"), "ok").unwrap();
+        Ok(())
+    })
+    .unwrap();
+    assert!(mobile.join("naflow.toml").is_file() && !mobile.join("vieux").exists() && !staging.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// B-103 : un dépôt dont le dossier porte un mot réservé de Java (`class`) ; avant, `naflow
 /// init --natif` s'arrêtait sur « com.example.class contient un mot réservé de Java ».
 #[test]
