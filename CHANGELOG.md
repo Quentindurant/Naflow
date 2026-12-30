@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow init --natif` garde `fetch` et déclare les hôtes de l'API** (B-106d1,
+  RFC 0007 F3).
+  - La conversion ne refuse plus `fetch`. Les hôtes des adresses écrites en dur
+    (`fetch("https://api.monsite.fr/…")`, début d'un gabarit) sont relevés dans les pages
+    et les fichiers importés.
+  - Ils sont écrits dans `mobile/naflow.toml` (`[modules] fetch = { hotes = [...] }`),
+    donc l'app générée les autorise au démarrage.
+  - Le terminal signale un `fetch` en `http://` hors `localhost`, ou une adresse
+    construite à l'exécution ou relative au site.
 - **`fetch` sur Android** (B-106e1, RFC 0007 F2, ADR 0016).
   - Même client que sur desktop, avec les certificats racine du magasin du système
     (`/apex/com.android.conscrypt/cacerts`, sinon `/system/etc/security/cacerts`). Les

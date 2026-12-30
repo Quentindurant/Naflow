@@ -739,6 +739,15 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
             .and_then(|_| std::fs::write(&path, content))
             .map_err(|e| CliError::new(format!("écriture de {} impossible : {e}", path.display())))?;
     }
+    // fetch (RFC 0007) : les hôtes trouvés dans le code converti sont déclarés, avant
+    // `prepare`, qui installe la politique de naflow.toml dans l'app.
+    if !screens.fetch_hosts.is_empty() {
+        let hosts: Vec<String> = screens.fetch_hosts.iter().cloned().collect();
+        let config = project.join("naflow.toml");
+        let text = std::fs::read_to_string(&config).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
+        let text = add::set_fetch_hosts(&text, &hosts)?;
+        std::fs::write(&config, text).map_err(|e| CliError::new(format!("naflow.toml : {e}")))?;
+    }
     typescript::prepare(&project, &options.name, &display)?;
     let routes: Vec<String> = report
         .routes
@@ -758,6 +767,16 @@ fn cmd_init_native(options: &new::NewOptions, dir: &Path, out: &mut dyn Write) -
         writeln!(
             out,
             "   {converted} écran(s) converti(s) automatiquement (balises HTML → @naflow/ui) : vérifie le rendu."
+        )
+        .map_err(io)?;
+    }
+    if !screens.fetch_hosts.is_empty() {
+        let hosts: Vec<String> = screens.fetch_hosts.iter().map(|h| naflow_next::display_safe(h)).collect();
+        writeln!(
+            out,
+            "   🌐 fetch : hôtes déclarés dans {}/naflow.toml ({}) ; les autres seront refusés",
+            init::MOBILE_DIR,
+            hosts.join(", ")
         )
         .map_err(io)?;
     }

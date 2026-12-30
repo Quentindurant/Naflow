@@ -784,3 +784,63 @@ mount(() => (
         "refusé par la politique : TypeError avec le message"
     );
 }
+
+/// Une page Next.js qui lit son API (`useEffect` + `fetch` + `useState`), convertie
+/// (B-106d1), compilée et exécutée : le prix arrive d'un serveur local par le vrai client.
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn page_next_qui_lit_son_api_convertie() {
+    use std::io::{BufRead, BufReader, Write};
+    let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = ecoute.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (flux, _) = ecoute.accept().unwrap();
+        let mut lecteur = BufReader::new(flux.try_clone().unwrap());
+        let mut ligne = String::new();
+        while lecteur.read_line(&mut ligne).unwrap() > 2 {
+            ligne.clear();
+        }
+        let corps = r#"{"prix":"1,20 €"}"#;
+        let mut flux = flux;
+        write!(flux, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corps}", corps.len()).unwrap();
+    });
+    let page = r#""use client";
+import { useEffect, useState } from "react";
+
+export default function Prix() {
+  const [prix, setPrix] = useState("…");
+  useEffect(() => {
+    fetch("http://127.0.0.1:PORT/produits/baguette")
+      .then((r) => r.json())
+      .then((p) => setPrix(p.prix));
+  }, []);
+  return <p>Baguette : {prix}</p>;
+}
+"#
+    .replace("PORT", &port.to_string());
+    let converti = naflow_next::convert_page(&page, Path::new("page.tsx")).expect("page convertie");
+    assert!(converti.fetch_hosts.is_empty() && !converti.dynamic_fetch, "127.0.0.1 : hôte de développement");
+    let source = format!("{}\nimport {{ mount }} from \"@naflow/ui\";\nmount(Prix);\n", converti.source);
+    let js = compile("prix-api", &source);
+    let mut h = Headless::new(
+        move || {
+            // Build de développement (`naflow run`) : 127.0.0.1 permis.
+            naflow::modules::fetch::configure(naflow::modules::fetch::Policy::new(&[], true));
+            naflow_js::app(js)
+        },
+        390,
+        844,
+        2.0,
+    )
+    .expect("écran simulé");
+    // La réponse peut arriver avant la première frame (serveur local) : on attend qu'elle soit
+    // affichée, sans supposer l'ordre.
+    let debut = std::time::Instant::now();
+    while !h.has_text("Baguette : 1,20 €") && !h.app.needs_frame() {
+        assert!(debut.elapsed().as_secs() < 10, "pas de réponse");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    h.frame();
+    h.frame();
+    assert!(h.has_text("Baguette : 1,20 €"), "useEffect → effect, fetch, setPrix → prix.set");
+}

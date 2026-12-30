@@ -16,7 +16,11 @@
 //! un état (une propriété, une constante) ne change jamais en natif. Le `return () => …`
 //! de nettoyage devient `onCleanup(…)`. `useMemo(f, [..])` devient `memo(f)`, lu `x()`.
 //! `useCallback(f, [..])` devient `f` (le composant ne s'exécute qu'une fois). Les API du
-//! navigateur absentes de l'app native (`fetch`, `setTimeout`, `window`…) sont refusées.
+//! navigateur absentes de l'app native (`setTimeout`, `window`…) sont refusées.
+//!
+//! B-106d1 : `fetch` est gardé (RFC 0007). Les hôtes des adresses écrites en dur
+//! (`fetch("https://api.x.fr/…")`, ou le début d'un gabarit) sont relevés, pour être
+//! déclarés dans `naflow.toml`. Une adresse construite à l'exécution est signalée.
 //!
 //! Une page qui demande plus (autres hooks de React, `async`, import d'un autre fichier,
 //! balise sans équivalent…) n'est pas convertie : la raison est rendue, et `naflow init`
@@ -50,6 +54,12 @@ pub struct Conversion {
     /// Une mise en forme en ligne (`<strong>` dans un `<p>`) a été retirée : un texte natif
     /// n'a qu'un style.
     pub inline_removed: bool,
+    /// `fetch` vers ces hôtes, en `https://` (à déclarer dans `naflow.toml`).
+    pub fetch_hosts: BTreeSet<String>,
+    /// `fetch` vers ces hôtes en `http://` : refusé en publication.
+    pub insecure_hosts: BTreeSet<String>,
+    /// Un `fetch` dont l'adresse est construite à l'exécution : son hôte se déclare à la main.
+    pub dynamic_fetch: bool,
 }
 
 /// Conteneurs : une colonne.
@@ -66,7 +76,7 @@ const COSMETIC: [&str; 7] = ["className", "class", "style", "id", "title", "role
 /// Hooks de React convertis.
 const REACT_HOOKS: [&str; 4] = ["useState", "useEffect", "useMemo", "useCallback"];
 /// Noms globaux du navigateur absents de l'app native : un code qui les utilise planterait.
-const BROWSER: [&str; 16] = [
+const BROWSER: [&str; 15] = [
     "window",
     "document",
     "localStorage",
@@ -74,7 +84,6 @@ const BROWSER: [&str; 16] = [
     "navigator",
     "location",
     "history",
-    "fetch",
     "XMLHttpRequest",
     "setTimeout",
     "setInterval",
@@ -245,7 +254,18 @@ pub(crate) fn convert_with(
         at = end;
     }
     out.push_str(&source[at..]);
-    Ok((Conversion { source: out, dropped: c.dropped, lost: c.lost, inline_removed: c.inline_removed }, c.deps))
+    Ok((
+        Conversion {
+            source: out,
+            dropped: c.dropped,
+            lost: c.lost,
+            inline_removed: c.inline_removed,
+            fetch_hosts: c.fetch_hosts,
+            insecure_hosts: c.insecure_hosts,
+            dynamic_fetch: c.dynamic_fetch,
+        },
+        c.deps,
+    ))
 }
 
 struct Converter<'s> {
@@ -287,6 +307,9 @@ struct Converter<'s> {
     attribute: Option<String>,
     /// L'import de `react` (avec sa fin de ligne) : remplacé par celui de `@naflow/ui`.
     react_import: Option<(u32, u32)>,
+    fetch_hosts: BTreeSet<String>,
+    insecure_hosts: BTreeSet<String>,
+    dynamic_fetch: bool,
 }
 
 /// Compte les déclarations de chaque nom.
@@ -324,6 +347,9 @@ impl<'s> Converter<'s> {
             containers: Vec::new(),
             attribute: None,
             react_import: None,
+            fetch_hosts: BTreeSet::new(),
+            insecure_hosts: BTreeSet::new(),
+            dynamic_fetch: false,
         }
     }
 
@@ -631,6 +657,7 @@ impl<'a> Visit<'a> for Converter<'_> {
                 "useState" => return self.fail("useState sans `const [x, setX] = …`".into()),
                 "useMemo" => return self.fail("useMemo sans `const x = useMemo(…)`".into()),
                 "useEffect" | "useLayoutEffect" => return self.convert_effect(it),
+                "fetch" if !self.binding_counts.contains_key("fetch") => self.note_fetch(it),
                 "useCallback" => {
                     // Le composant ne s'exécute qu'une fois : la fonction suffit.
                     let Some(callback) = it.arguments.first().filter(|a| is_function(a)) else {
@@ -763,12 +790,59 @@ impl<'a> Visit<'a> for Converter<'_> {
     }
 }
 
+/// L'hôte d'une adresse écrite en dur : schéma et hôte (`https`, `api.x.fr`). `complete` :
+/// le texte est l'adresse entière (sinon, c'est le début d'un gabarit et l'hôte doit être
+/// suivi de `/`, `?` ou `#` pour être sûr).
+fn url_host(text: &str, complete: bool) -> Option<(String, String)> {
+    let (scheme, rest) = text.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "https" && scheme != "http" {
+        return None;
+    }
+    let end = rest.find(['/', '?', '#']);
+    if end.is_none() && !complete {
+        return None;
+    }
+    let authority = &rest[..end.unwrap_or(rest.len())];
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let host = match host.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None => host.split(':').next().unwrap_or_default(),
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    (!host.is_empty()).then_some((scheme, host))
+}
+
+/// Hôtes de développement : permis sans être déclarés (RFC 0007).
+const DEV_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "10.0.2.2"];
+
 /// `() => …` ou `function () {…}`.
 fn is_function(argument: &Argument) -> bool {
     matches!(argument, Argument::ArrowFunctionExpression(_) | Argument::FunctionExpression(_))
 }
 
 impl Converter<'_> {
+    /// `fetch(adresse, …)` : relève l'hôte d'une adresse écrite en dur.
+    fn note_fetch(&mut self, it: &CallExpression) {
+        let found = match it.arguments.first() {
+            Some(Argument::StringLiteral(s)) => s.value.as_str().and_then(|u| url_host(u, true)),
+            Some(Argument::TemplateLiteral(t)) => {
+                t.quasis.first().and_then(|q| url_host(q.value.raw.as_str(), t.expressions.is_empty()))
+            }
+            _ => None,
+        };
+        match found {
+            Some((_, host)) if DEV_HOSTS.contains(&host.as_str()) => {}
+            Some((scheme, host)) if scheme == "https" => {
+                self.fetch_hosts.insert(host);
+            }
+            Some((_, host)) => {
+                self.insecure_hosts.insert(host);
+            }
+            None => self.dynamic_fetch = true,
+        }
+    }
+
     /// Le tableau de dépendances d'un hook : la lecture des états qu'il liste (`a.get(); `).
     /// `None` : un élément qui n'est pas un simple nom.
     fn dependency_reads(&self, deps: &oxc_ast::ast::ArrayExpression) -> Option<String> {

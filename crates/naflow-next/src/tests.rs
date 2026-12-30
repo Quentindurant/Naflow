@@ -1198,7 +1198,6 @@ export default function Panier({ remise = 1 }: { remise?: number }) {
         ("useEffect(async () => {}, []);", "useEffect sans fonction simple (sans paramètre, pas async)"),
         ("useEffect(() => {}, [props.id]);", "useEffect avec une dépendance qui n'est pas un simple nom"),
         ("useEffect(() => { return 3; }, []);", "useEffect qui rend autre chose qu'une fonction de nettoyage"),
-        ("useEffect(() => { fetch('/api'); }, []);", "fetch (API du navigateur, absente de l'app native)"),
         (
             "useEffect(() => { const t = setTimeout(() => {}, 9); }, []);",
             "setTimeout (API du navigateur, absente de l'app native)",
@@ -1220,4 +1219,45 @@ export default function Panier({ remise = 1 }: { remise?: number }) {
         Path::new("page.tsx"),
     );
     assert!(c.is_ok(), "{c:?}");
+}
+
+/// B-106d1 : `fetch` est gardé, et les hôtes des adresses écrites en dur sont relevés.
+#[test]
+fn fetch_garde_et_hotes_releves() {
+    let code = r#"import { useEffect, useState } from "react";
+const API = "https://api.boulangerie.fr";
+export default function P({ id }: { id: string }) {
+  const [prix, setPrix] = useState("…");
+  useEffect(() => {
+    fetch(`https://api.boulangerie.fr/produits/${id}`).then((r) => r.json()).then((p) => setPrix(p.prix));
+    fetch("https://img.cdn.boulangerie.fr/a.png");
+    fetch("http://vieux.boulangerie.fr/stock");
+    fetch("http://localhost:4000/dev");
+  }, []);
+  return <p>{prix}</p>;
+}
+"#;
+    let c = crate::convert_page(code, Path::new("page.tsx")).unwrap();
+    assert!(c.source.contains("fetch(`https://api.boulangerie.fr/produits/${id}`)"), "{}", c.source);
+    let hotes: Vec<&str> = c.fetch_hosts.iter().map(String::as_str).collect();
+    assert_eq!(hotes, ["api.boulangerie.fr", "img.cdn.boulangerie.fr"]);
+    let clair: Vec<&str> = c.insecure_hosts.iter().map(String::as_str).collect();
+    assert_eq!(clair, ["vieux.boulangerie.fr"], "http hors développement : signalé ; localhost ignoré");
+    assert!(!c.dynamic_fetch);
+
+    // Construite à l'exécution, ou relative au site : signalée.
+    for appel in
+        ["fetch(`${API}/produits`)", "fetch(API + \"/x\")", "fetch(\"/api/produits\")", "fetch(`https://api.${API}/x`)"]
+    {
+        let code = format!("const API = \"x\";\nexport default function P() {{ {appel}; return <p>x</p>; }}");
+        let c = crate::convert_page(&code, Path::new("page.tsx")).unwrap();
+        assert!(c.dynamic_fetch && c.fetch_hosts.is_empty(), "{appel}");
+    }
+    // Un `fetch` déclaré par la page n'est pas celui du réseau.
+    let c = crate::convert_page(
+        "function fetch(x: string) { return x; }\nexport default function P() { return <p>{fetch(\"https://a.fr\")}</p>; }",
+        Path::new("page.tsx"),
+    )
+    .unwrap();
+    assert!(c.fetch_hosts.is_empty() && !c.dynamic_fetch);
 }

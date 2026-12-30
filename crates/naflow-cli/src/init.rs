@@ -149,6 +149,9 @@ pub struct NativeScreens {
     /// Une ligne par écran converti qui a perdu un comportement (B-105a), sûre pour le
     /// terminal.
     pub warnings: Vec<String>,
+    /// Hôtes des `fetch` écrits en dur dans le code converti (B-106d1), à déclarer dans
+    /// `naflow.toml`.
+    pub fetch_hosts: std::collections::BTreeSet<String>,
 }
 
 /// `className ×3, id`, sûr pour un commentaire.
@@ -216,6 +219,7 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
     let embedded: Vec<&naflow_next::Route> = report.routes.iter().filter(|r| r.verdict == Verdict::Embarquee).collect();
     let mut files = Vec::new();
     let mut warnings = Vec::new();
+    let mut fetch_hosts = std::collections::BTreeSet::new();
     // Les layouts du site servent à toutes leurs pages : leurs réécritures vont dans le layout
     // natif, une seule fois.
     let is_layout = |r: &naflow_next::RewriteAt| r.file.file_stem().is_some_and(|s| s == "layout");
@@ -262,6 +266,22 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
                     let origin = origin.display().to_string().replace('\\', "/");
                     lost(c, &naflow_next::display_safe(&origin));
                     files.push((target.clone(), converted_module(&origin, c)));
+                }
+                // fetch (RFC 0007) : hôtes à déclarer, adresses en clair ou construites.
+                let shown_route = naflow_next::display_safe(&route.path);
+                for c in std::iter::once(&r.page).chain(r.modules.iter().map(|(_, _, c)| c)) {
+                    fetch_hosts.extend(c.fetch_hosts.iter().cloned());
+                    for host in &c.insecure_hosts {
+                        warnings.push(format!(
+                            "{shown_route} : fetch en http:// vers {} (refusé en publication : passe en https)",
+                            naflow_next::display_safe(host)
+                        ));
+                    }
+                }
+                if std::iter::once(&r.page).chain(r.modules.iter().map(|(_, _, c)| c)).any(|c| c.dynamic_fetch) {
+                    warnings.push(format!(
+                        "{shown_route} : adresse de fetch construite à l'exécution ou relative au site (déclare son hôte dans mobile/naflow.toml)"
+                    ));
                 }
                 files.push((file, converted_screen(&route.path, &source, &r.page)));
                 continue;
@@ -342,7 +362,7 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
             },
         ),
     ));
-    NativeScreens { files, warnings }
+    NativeScreens { files, warnings, fetch_hosts }
 }
 
 #[cfg(test)]
