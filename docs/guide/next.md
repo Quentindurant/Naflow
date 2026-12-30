@@ -312,6 +312,9 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   L'hôte est lu par le même parseur d'URL que `fetch` : il est déclaré en minuscules, et
   un nom accentué en punycode (`café.fr` → `xn--caf-dma.fr`). L'app est préparée dans un
   dossier temporaire, renommé en `mobile/` à la fin : si une étape échoue, rien n'est écrit.
+
+  Ensuite, `naflow -C mobile check` échoue tant qu'un `fetch` écrit en dur vise un hôte
+  refusé (`http://`, IP, hôte non déclaré), en nommant le fichier et la ligne à corriger.
 - Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
   Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
   (conversion à venir)`, ici pour `useEffect`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec

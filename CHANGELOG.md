@@ -10,6 +10,15 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`naflow check` vérifie les adresses de `fetch` écrites en dur** (B-106d2, RFC 0007 F3,
+  terminée).
+  - Dans une app TypeScript, il lit chaque `fetch("https://…")` (ou le début d'un gabarit)
+    de tous les fichiers de l'app, hors `node_modules` et dossiers cachés.
+  - Il échoue, avec le fichier et la ligne, sur un hôte non déclaré dans `naflow.toml`
+    (avec la ligne à ajouter), sur du `http://` hors développement et sur un hôte qui ne
+    peut pas se déclarer (une IP).
+  - Les adresses construites à l'exécution sont comptées : la politique les juge à
+    l'exécution.
 - **`naflow init --natif` garde `fetch` et déclare les hôtes de l'API** (B-106d1,
   RFC 0007 F3).
   - La conversion ne refuse plus `fetch`. Les hôtes des adresses écrites en dur

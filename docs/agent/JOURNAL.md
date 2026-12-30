@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-30 — `naflow check` sur les adresses de `fetch` en dur (B-106d2, RFC 0007 F3)
+- Réparé d'abord : deux PR Dependabot vertes fusionnées : #98 (`action-gh-release` 3.1.1,
+  toujours épinglée par SHA) et #99 (NestJS 12.7.6 dans `examples/next-nest`).
+- Élément : B-106d2, la fin de la phase F3.
+- Fait :
+  - `naflow_next::fetch_calls` relève les `fetch` d'un fichier avec leur ligne. Il reprend
+    le parseur d'URL et les règles de B-106d1b (`FetchTarget`).
+  - `naflow_config::fetch_host_declared` reprend la règle d'hôte de la politique.
+  - `naflow check` (app TypeScript) parcourt les fichiers de l'app, hors `node_modules`,
+    `target` et dossiers cachés. Il échoue sur un hôte non déclaré, sur `http://` ou sur
+    un hôte non déclarable, et compte les adresses construites.
+- Vérifié : tests unitaires (relevé, règle d'hôte), test CLI sur une app `--typescript`,
+  tests d'`init --natif` adaptés (`check` refuse les hôtes écartés). Également : tests de
+  l'espace de travail sans avertissement, e2e TypeScript (15), fmt, clippy.
+- PR : à venir.
+- Prochain passage : B-101c5 (`process.env.NEXT_PUBLIC_*`, qui alimente aussi les hôtes
+  d'`init --natif` selon la RFC), B-106e2 (iOS) ou B-101c7.
+
 ## 2026-12-30 — `init --natif` : hôtes non déclarables écartés, écriture tout ou rien (B-106d1b)
 - Élément : B-106d1b, mis en tête du backlog après le contre-test de la PR #96 par la
   session parente. Les trois défauts ont été vérifiés dans le code avant d'agir.
