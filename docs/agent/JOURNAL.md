@@ -26,7 +26,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié : test unitaire, test CLI (puis `naflow check`), et de bout en bout une page
   Next.js `useEffect` + `fetch` convertie qui affiche le prix d'un serveur local. Tests,
   fmt, clippy, MSRV 1.97.
-- PR : [#96](https://github.com/Quentindurant/Naflow/pull/96).
+- PR : [#96](https://github.com/Quentindurant/Naflow/pull/96), fusionnée (14 jobs verts).
 - Prochain passage : B-106d2 (`naflow check` sur les URL en dur), B-106e2 (iOS) ou
   B-101c5 (`process.env.NEXT_PUBLIC_*`, qui débloquerait l'adresse d'API du projet de
   référence).
