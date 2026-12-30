@@ -785,6 +785,79 @@ mount(() => (
     );
 }
 
+/// B-101c5 : une page Next.js dont l'adresse de l'API vient de `process.env.NEXT_PUBLIC_API_URL`
+/// (`.env.production`), convertie : `public-env.ts` porte la valeur, et l'app lit l'API.
+#[test]
+#[ignore = "demande Node (npx esbuild)"]
+fn page_next_avec_variable_next_public_convertie() {
+    use std::io::{BufRead, BufReader, Write};
+    let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = ecoute.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (flux, _) = ecoute.accept().unwrap();
+        let mut lecteur = BufReader::new(flux.try_clone().unwrap());
+        let mut ligne = String::new();
+        while lecteur.read_line(&mut ligne).unwrap() > 2 {
+            ligne.clear();
+        }
+        let corps = r#"{"prix":"0,95 €"}"#;
+        let mut flux = flux;
+        write!(flux, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corps}", corps.len()).unwrap();
+    });
+    let site = std::env::temp_dir().join(format!("naflow-js-site-env-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&site);
+    std::fs::create_dir_all(&site).unwrap();
+    std::fs::write(site.join(".env.production"), format!("NEXT_PUBLIC_API_URL=http://127.0.0.1:{port}\n")).unwrap();
+    std::fs::write(site.join(".env"), "NEXT_PUBLIC_API_URL=http://127.0.0.1:1\nSECRET=jamais\n").unwrap();
+    std::fs::write(
+        site.join("page.tsx"),
+        r#""use client";
+import { useEffect, useState } from "react";
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export default function Prix() {
+  const [prix, setPrix] = useState("…");
+  useEffect(() => {
+    fetch(`${API}/produits/croissant`)
+      .then((r) => r.json())
+      .then((p) => setPrix(p.prix));
+  }, []);
+  return <p>Croissant : {prix}</p>;
+}
+"#,
+    )
+    .unwrap();
+    let r = naflow_next::convert_route(&site, Path::new("page.tsx"), Path::new("page.tsx")).expect("page convertie");
+    assert!(r.page.source.contains("import { publicEnv } from \"./public-env\";"), "{}", r.page.source);
+    // Le module à côté de l'entrée du bundle (comme à la racine de l'app mobile).
+    let out = std::env::temp_dir().join(format!("naflow-js-ts-prix-env-{}", std::process::id()));
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("public-env.ts"), naflow_next::env_module(&r.page.env_used)).unwrap();
+    let source = format!("{}\nimport {{ mount }} from \"@naflow/ui\";\nmount(Prix);\n", r.page.source);
+    let js = compile("prix-env", &source);
+    assert!(!js.contains("jamais"), "aucune variable du serveur dans le bundle");
+    let mut h = Headless::new(
+        move || {
+            naflow::modules::fetch::configure(naflow::modules::fetch::Policy::new(&[], true));
+            naflow_js::app(js)
+        },
+        390,
+        844,
+        2.0,
+    )
+    .expect("écran simulé");
+    let debut = std::time::Instant::now();
+    while !h.has_text("Croissant : 0,95 €") && !h.app.needs_frame() {
+        assert!(debut.elapsed().as_secs() < 10, "pas de réponse");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    h.frame();
+    h.frame();
+    assert!(h.has_text("Croissant : 0,95 €"), "l'adresse de .env.production est celle lue par l'app");
+    std::fs::remove_dir_all(&site).unwrap();
+}
+
 /// Une page Next.js qui lit son API (`useEffect` + `fetch` + `useState`), convertie
 /// (B-106d1), compilée et exécutée : le prix arrive d'un serveur local par le vrai client.
 #[test]

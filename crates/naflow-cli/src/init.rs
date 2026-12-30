@@ -205,6 +205,21 @@ fn conversion_notes(c: &naflow_next::Conversion) -> String {
     if c.inline_removed {
         head.push_str("// Mise en forme en ligne (<strong>, <em>…) retirée : un texte natif a un seul style.\n");
     }
+    if !c.env_used.is_empty() {
+        let list: Vec<String> = c
+            .env_used
+            .iter()
+            .map(|(name, value)| match value {
+                Some(_) => comment_safe(name),
+                None => format!("{} (définie dans aucun fichier : undefined)", comment_safe(name)),
+            })
+            .collect();
+        head.push_str(&format!(
+            "// Variables process.env lues dans {}.ts (valeurs du build de production du site) : {}.\n",
+            naflow_next::ENV_MODULE,
+            list.join(", ")
+        ));
+    }
     let rejected = undeclarable_hosts(c);
     if !rejected.is_empty() {
         let list: Vec<String> =
@@ -250,6 +265,8 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
     let mut files = Vec::new();
     let mut warnings = Vec::new();
     let mut fetch_hosts = std::collections::BTreeSet::new();
+    // Les variables `process.env` des écrans convertis, pour `public-env.ts` (B-101c5).
+    let mut env_used = std::collections::BTreeMap::new();
     // Les layouts du site servent à toutes leurs pages : leurs réécritures vont dans le layout
     // natif, une seule fois.
     let is_layout = |r: &naflow_next::RewriteAt| r.file.file_stem().is_some_and(|s| s == "layout");
@@ -300,6 +317,7 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
                 // fetch (RFC 0007) : hôtes à déclarer, adresses en clair ou construites.
                 let shown_route = naflow_next::display_safe(&route.path);
                 for c in std::iter::once(&r.page).chain(r.modules.iter().map(|(_, _, c)| c)) {
+                    env_used.extend(c.env_used.iter().map(|(n, v)| (n.clone(), v.clone())));
                     fetch_hosts.extend(declarable_hosts(c).cloned());
                     for (host, why) in undeclarable_hosts(c) {
                         warnings.push(format!(
@@ -314,6 +332,16 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
                             naflow_next::display_safe(host)
                         ));
                     }
+                }
+                let missing: std::collections::BTreeSet<&String> = std::iter::once(&r.page)
+                    .chain(r.modules.iter().map(|(_, _, c)| c))
+                    .flat_map(|c| c.env_used.iter().filter(|(_, v)| v.is_none()).map(|(n, _)| n))
+                    .collect();
+                for name in missing {
+                    warnings.push(format!(
+                        "{shown_route} : {} n'est définie dans aucun fichier .env du site (elle vaut undefined)",
+                        naflow_next::display_safe(name)
+                    ));
                 }
                 if std::iter::once(&r.page).chain(r.modules.iter().map(|(_, _, c)| c)).any(|c| c.dynamic_fetch) {
                     warnings.push(format!(
@@ -399,6 +427,9 @@ pub fn native_screens(report: &naflow_next::Report, next_dir: &str, display: &st
             },
         ),
     ));
+    if !env_used.is_empty() {
+        files.push((PathBuf::from(format!("{}.ts", naflow_next::ENV_MODULE)), naflow_next::env_module(&env_used)));
+    }
     NativeScreens { files, warnings, fetch_hosts }
 }
 

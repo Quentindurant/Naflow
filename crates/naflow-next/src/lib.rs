@@ -31,9 +31,12 @@ use oxc_span::{SourceType, Span};
 use resolve::Resolver;
 
 mod convert;
+mod env;
 pub use convert::{
-    convert_page, convert_route, fetch_calls, Conversion, FetchCall, FetchTarget, RouteConversion, SITE_DIR,
+    convert_page, convert_route, env_module, fetch_calls, Conversion, FetchCall, FetchTarget, RouteConversion,
+    ENV_BINDING, ENV_MODULE, SITE_DIR,
 };
+pub use env::{parse_env, read_public_env, PublicEnv, PublicVar, ENV_FILES};
 mod native;
 pub use native::{Rewrite, RewriteAt};
 
