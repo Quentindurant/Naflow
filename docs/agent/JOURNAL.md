@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-30 — `fetch` gardé par la conversion, hôtes déclarés (B-106d1, RFC 0007 F3)
+- Élément : F3, découpée en d1 (conversion et `init --natif`) et d2 (`naflow check` sur
+  les URL en dur).
+- Fait :
+  - `fetch` quitte la liste des API refusées par la conversion.
+  - Les hôtes des adresses en dur sont relevés : chaîne, ou début d'un gabarit si l'hôte
+    y est complet. Les hôtes `http://` hors développement et les adresses construites ou
+    relatives sont signalés.
+  - `init --natif` écrit `fetch = { hotes = [...] }` dans `mobile/naflow.toml` avant
+    `prepare`, qui installe la politique. Nouvelle fonction `add::set_fetch_hosts`, avec la
+    même insertion validée que `naflow add`.
+- Vérifié : test unitaire, test CLI (puis `naflow check`), et de bout en bout une page
+  Next.js `useEffect` + `fetch` convertie qui affiche le prix d'un serveur local. Tests,
+  fmt, clippy, MSRV 1.97.
+- PR : [#96](https://github.com/Quentindurant/Naflow/pull/96).
+- Prochain passage : B-106d2 (`naflow check` sur les URL en dur), B-106e2 (iOS) ou
+  B-101c5 (`process.env.NEXT_PUBLIC_*`, qui débloquerait l'adresse d'API du projet de
+  référence).
+
 ## 2026-12-29 (4) — `fetch` sur Android (B-106e1, RFC 0007 F2, ADR 0016)
 - Élément : B-106e, découpé en e1 (Android) et e2 (iOS).
 - Fait :

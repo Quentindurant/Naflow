@@ -52,7 +52,19 @@ pub fn add_module(text: &str, module: Module, reason: Option<&str>) -> Result<St
              ajoute dans naflow.toml, section [modules] :\n  fetch = { hotes = [\"api.monsite.fr\"] }",
         ));
     }
-    let line = format!("{} = {}", module.name(), module_value(reason));
+    set_module(text, module, &module_value(reason))
+}
+
+/// `naflow.toml` avec `fetch = { hotes = [...] }` (RFC 0007) : écrit par `naflow init --natif`
+/// avec les hôtes trouvés dans le code converti.
+pub fn set_fetch_hosts(text: &str, hosts: &[String]) -> Result<String, CliError> {
+    let list: Vec<String> = hosts.iter().map(|h| toml::Value::String(h.clone()).to_string()).collect();
+    set_module(text, Module::Fetch, &format!("{{ hotes = [{}] }}", list.join(", ")))
+}
+
+/// Écrit `module = valeur` dans la section `[modules]` (créée au besoin), puis revalide.
+fn set_module(text: &str, module: Module, value: &str) -> Result<String, CliError> {
+    let line = format!("{} = {value}", module.name());
     let lines: Vec<&str> = text.lines().collect();
     let section = lines.iter().position(|l| header_name(l).as_deref() == Some("modules"));
     let mut out: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
@@ -137,6 +149,13 @@ mod tests {
     fn fetch_demande_ses_hotes() {
         let e = add_module(BASE, Module::Fetch, None).unwrap_err().to_string();
         assert!(e.contains("fetch = { hotes = [\"api.monsite.fr\"] }"), "{e}");
+        // `init --natif` écrit les hôtes trouvés ; un hôte invalide est refusé par la validation.
+        let t = set_fetch_hosts(BASE, &["api.boulangerie.fr".into(), "*.cdn.boulangerie.fr".into()]).unwrap();
+        assert!(
+            t.contains("[modules]\nfetch = { hotes = [\"api.boulangerie.fr\", \"*.cdn.boulangerie.fr\"] }\n"),
+            "{t}"
+        );
+        assert!(set_fetch_hosts(BASE, &["https://x.fr".into()]).is_err());
     }
 
     #[test]

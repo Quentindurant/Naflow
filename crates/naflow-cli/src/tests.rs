@@ -870,6 +870,43 @@ fn naflow_init_natif_reprend_les_fichiers_importes() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// B-106d1 : `fetch` est gardé par la conversion, et `init --natif` déclare dans
+/// `mobile/naflow.toml` les hôtes trouvés ; l'app générée les installe au démarrage.
+#[test]
+fn naflow_init_natif_declare_les_hotes_de_fetch() {
+    let dir = temp("init-natif-fetch");
+    std::fs::write(dir.join("package.json"), r#"{"dependencies": {"next": "16"}}"#).unwrap();
+    for (chemin, contenu) in [
+        (
+            "app/page.tsx",
+            "\"use client\";\nimport { useEffect, useState } from \"react\";\nexport default function P() {\n  const [n, setN] = useState(0);\n  useEffect(() => {\n    fetch(\"https://api.boulangerie.fr/compteur\").then((r) => r.json()).then((v) => setN(v.n));\n  }, []);\n  return <p>{n}</p>;\n}\n",
+        ),
+        (
+            "app/stock/page.tsx",
+            "const API = \"https://x\";\nexport default function S() {\n  fetch(`${API}/stock`);\n  fetch(\"http://vieux.boulangerie.fr/stock\");\n  return <p>Stock</p>;\n}\n",
+        ),
+    ] {
+        std::fs::create_dir_all(dir.join(chemin).parent().unwrap()).unwrap();
+        std::fs::write(dir.join(chemin), contenu).unwrap();
+    }
+    let (code, out, err) = naflow("init --natif --id fr.exemple.app", &FakeHost::new(), &dir);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("🌐 fetch : hôtes déclarés dans mobile/naflow.toml (api.boulangerie.fr)"), "{out}");
+    assert!(
+        out.contains("/stock : fetch en http:// vers vieux.boulangerie.fr (refusé en publication : passe en https)"),
+        "{out}"
+    );
+    assert!(out.contains("/stock : adresse de fetch construite à l'exécution ou relative au site"), "{out}");
+    let config = std::fs::read_to_string(dir.join("mobile/naflow.toml")).unwrap();
+    assert!(config.contains("fetch = { hotes = [\"api.boulangerie.fr\"] }"), "{config}");
+    let lib = std::fs::read_to_string(dir.join("mobile/.naflow/lib.rs")).unwrap();
+    assert!(lib.contains("Policy::new(&[\"api.boulangerie.fr\".to_string()], cfg!(debug_assertions))"), "{lib}");
+    let accueil = std::fs::read_to_string(dir.join("mobile/app/page.tsx")).unwrap();
+    assert!(accueil.contains("fetch(\"https://api.boulangerie.fr/compteur\")"), "{accueil}");
+    assert_eq!(naflow("-C mobile check", &FakeHost::new(), &dir).0, 0, "naflow.toml valide");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// B-103 : un dépôt dont le dossier porte un mot réservé de Java (`class`) ; avant, `naflow
 /// init --natif` s'arrêtait sur « com.example.class contient un mot réservé de Java ».
 #[test]

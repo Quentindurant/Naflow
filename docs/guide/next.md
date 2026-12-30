@@ -292,9 +292,18 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   | `const f = useCallback(() => …, [])` | `const f = () => …` |
 
   Un effet sans tableau de dépendances (relancé à chaque rendu) n'a pas d'équivalent : la
-  page reste une ébauche. Les API du navigateur absentes de l'app native (`fetch`,
-  `setTimeout`, `window`, `document`, `localStorage`…) sont refusées avec leur nom. Sans
-  ce refus, l'app planterait au démarrage.
+  page reste une ébauche. Les API du navigateur absentes de l'app native (`setTimeout`,
+  `window`, `document`, `localStorage`…) sont refusées avec leur nom. Sans ce refus, l'app
+  planterait au démarrage.
+
+  **`fetch` est gardé** ([RFC 0007](../rfc/0007-fetch-natif-sur-par-defaut.md)), et les
+  hôtes des adresses écrites en dur sont relevés : `fetch("https://api.monsite.fr/…")`, ou
+  le début d'un gabarit `` `https://api.monsite.fr/produits/${id}` ``. `naflow init --natif`
+  les déclare dans `mobile/naflow.toml` (`[modules] fetch = { hotes = [...] }`) et le dit
+  dans le terminal. Il signale aussi :
+  - un `fetch` en `http://` hors `localhost` (refusé dans un build de publication) ;
+  - une adresse construite à l'exécution (`` `${API}/produits` ``) ou relative au site
+    (`fetch("/api/…")`, qui visait une route du site) : son hôte se déclare à la main.
 - Les autres écrans sont des **ébauches** qui se compilent et s'affichent tout de suite.
   Chacune nomme le fichier d'origine et la raison de la non-conversion (`hook useState
   (conversion à venir)`, ici pour `useEffect`). Elle liste aussi en commentaire ce qu'il faut y réécrire, avec
@@ -317,8 +326,8 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   n'est lu hors du dépôt.
 
 La conversion des variables `process.env.NEXT_PUBLIC_*` et de `@naflow/bridge` viendra
-ensuite (B-101c5, B-101c6). `fetch` et les minuteries attendent leur arrivée dans l'app
-native (B-027).
+ensuite (B-101c5, B-101c6). Les minuteries (`setTimeout`) attendent leur arrivée dans l'app
+native (RFC 0007, phase F4).
 
 ## Limites actuelles
 - Un paquet importé par son point d'entrée (`index.ts` qui réexporte tout) compte
