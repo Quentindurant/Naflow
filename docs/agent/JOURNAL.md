@@ -27,7 +27,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   CLI avec la page du contre-test (IP, nom sans point, adresse piégée), e2e Node des pages
   converties. Également : tests de l'espace de travail sans avertissement, fmt, clippy,
   `cargo deny`, et un essai manuel (aucune trace du dossier temporaire dans l'app).
-- PR : à venir.
+- PR : [#97](https://github.com/Quentindurant/Naflow/pull/97), fusionnée (14 jobs verts).
 - Découvert : B-101c7 (`.then(setP)`).
 - Prochain passage : B-106d2 (`naflow check` sur les URL en dur), B-101c5
   (`process.env.NEXT_PUBLIC_*`), B-106e2 (iOS) ou B-101c7.
