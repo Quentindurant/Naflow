@@ -54,6 +54,7 @@ jobs:
       - name: "TypeScript : types de @naflow/ui et de l'exemple"
         run: |
           npx --yes -p typescript@5.9 tsc -p packages/naflow-ui
+          npx --yes -p typescript@5.9 tsc -p packages/naflow-ui/tests/globals
           npx --yes -p typescript@5.9 tsc -p examples/typescript
           npx --yes -p typescript@5.9 tsc -p packages/naflow-bridge
       - name: "TypeScript : examples/typescript de bout en bout (esbuild → QuickJS → noyau Rust)"

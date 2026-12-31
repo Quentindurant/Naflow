@@ -543,6 +543,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **`tsc` accepte `fetch` dans une app TypeScript** (B-106f). `@naflow/ui` installait
+  `fetch`, `Headers` et `Response` globaux sans les déclarer pour TypeScript : une page qui
+  les appelait sans import (le code d'un site, une page convertie par `init --natif`) était
+  refusée par `tsc` (« Cannot find name 'fetch' »). Ils sont maintenant déclarés, avec
+  `RequestInit`, et un fichier de types de la CI le vérifie.
 - **`naflow init --natif` ne s'arrête plus sur un `fetch` vers une IP** (B-106d1b,
   signalé par une relecture).
   - Un hôte qui ne peut pas se déclarer (une adresse IP, un nom sans point, une adresse mal

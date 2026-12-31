@@ -263,6 +263,10 @@ if (r.ok) produits.set(await r.json());
   - `Response` : `ok`, `status`, `url`, `headers.get`, `text()`, `json()` ;
   - corps envoyé : du texte (`JSON.stringify`) ;
   - pas encore d'`AbortController` ni de corps binaire.
+- **Types** : `fetch`, `Headers`, `Response` et `RequestInit` sont déclarés globaux par
+  `@naflow/ui`. Le code qui les utilise sans import passe `tsc`. Ces types remplacent ceux
+  du navigateur : n'ajoutez pas `"DOM"` à `lib` dans `tsconfig.json` (l'app native n'a pas
+  de DOM, et les deux déclarations se contrediraient).
 - **Desktop et Android** (certificats racine du système,
   [ADR 0016](../adr/0016-fetch-android-certificats-et-liaison.md)). iOS arrive avec la suite
   de la phase F2 ; jusque-là, la promesse y est rejetée (« pas encore disponible sur cette

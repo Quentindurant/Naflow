@@ -15,6 +15,17 @@ declare global {
     warn(...args: unknown[]): void;
     error(...args: unknown[]): void;
   };
+  // `fetch`, `Headers` et `Response` globaux (RFC 0007), installés plus bas : le code
+  // existant qui les appelle sans import se vérifie avec `tsc` (B-106f).
+  // eslint-disable-next-line no-var
+  var fetch: typeof naflowFetch;
+  // eslint-disable-next-line no-var
+  var Headers: typeof NaflowHeaders;
+  // eslint-disable-next-line no-var
+  var Response: typeof NaflowResponse;
+  type Headers = NaflowHeaders;
+  type Response = NaflowResponse;
+  type RequestInit = NaflowRequestInit;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -794,6 +805,14 @@ export function fetch(input: string | { url: string } | { href: string }, init: 
     },
   );
 }
+
+// Les noms de ce module pour la déclaration globale (en tête du fichier).
+const naflowFetch = fetch;
+const NaflowHeaders = Headers;
+type NaflowHeaders = Headers;
+const NaflowResponse = Response;
+type NaflowResponse = Response;
+type NaflowRequestInit = RequestInit;
 
 // Le `fetch` global, comme dans un navigateur ou Node : le code existant passe tel quel.
 const g = globalThis as Record<string, unknown>;
