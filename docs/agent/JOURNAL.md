@@ -34,7 +34,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
   dans `safe_area`. Nouveau test headless, qui échoue sans la correction (376 → 376) et
   passe avec. Les e2e TypeScript (17) sont inchangés : sur le bureau, les marges sont
   nulles.
-- PR : à venir.
+- Deuxième passage : 15 jobs verts. J'ai regardé la capture : le titre est sous la Dynamic
+  Island, tout est lisible. Reste un détail, les bandes de la zone sûre gardent la
+  couleur de la fenêtre et non celle de la page ; ajouté à B-108.
+- PR : [#105](https://github.com/Quentindurant/Naflow/pull/105), fusionnée (15 jobs verts).
 - Prochain passage : B-106e2 (`fetch` sur iOS, vérifié sur le simulateur), puis B-107c.
 
 ## 2026-12-31 — Démo iOS sur un simulateur iPhone en CI (priorité 9, B-107a)
