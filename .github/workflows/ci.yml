@@ -213,6 +213,40 @@ jobs:
           echo "AR_${var}=$bin/llvm-ar" >> "$GITHUB_ENV"
       - run: cargo check -p naflow-demo --target ${{ matrix.target }}
 
+  # Priorité 9, ADR 0017 : la démo lancée sur un simulateur iPhone (runner macOS, gratuit pour
+  # un dépôt public). Première image dans le journal, capture non vide, pas de panique.
+  # `continue-on-error` tant que le job n'a pas fait ses preuves (B-107c : le rendre obligatoire).
+  ios-simulateur:
+    name: iOS sur simulateur (macOS)
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ios-simulateur
+      - name: Xcode et simulateurs du runner
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Démo sur le simulateur iPhone (construction, lancement, journal, capture)
+        env:
+          SORTIE: ${{ runner.temp }}/ios-simulateur
+        run: scripts/essai-simulateur-ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-simulateur-${{ github.sha }}
+          path: ${{ runner.temp }}/ios-simulateur
+          if-no-files-found: ignore
+
   apk:
     name: APK Android (ARM64)
     runs-on: ubuntu-24.04
