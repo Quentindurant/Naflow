@@ -80,9 +80,12 @@ where
     }
 
     fn create_surface(&mut self, event_loop: &ActiveEventLoop) {
-        let attrs = Window::default_attributes()
-            .with_title(self.config.title.clone())
-            .with_inner_size(LogicalSize::new(self.config.width, self.config.height));
+        let attrs = Window::default_attributes().with_title(self.config.title.clone());
+        // La taille de `Config` est celle de la fenêtre sur desktop. Sur iOS, winit l'appliquait
+        // à la fenêtre de l'app : 400×820 points sur un iPhone de 402×874, avec une bande noire
+        // en bas (vu sur le simulateur, ADR 0017). Sur mobile, la fenêtre prend tout l'écran.
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        let attrs = attrs.with_inner_size(LogicalSize::new(self.config.width, self.config.height));
         let window = Arc::new(event_loop.create_window(attrs).expect("création de la fenêtre"));
 
         if self.gpu.is_none() {

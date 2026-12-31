@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Vérifie qu'une capture d'écran PNG montre quelque chose (ADR 0017).
 
-Usage : verifier-capture.py capture.png [part_haute_ignorée]
+Usage : verifier-capture.py capture.png [part_haute_ignorée] [LxH]
+
+Avec `LxH` (la taille de la première image de l'app, lue dans son journal), échoue aussi si
+la capture n'a pas cette taille : l'app ne couvre pas tout l'écran (bande noire).
 
 Échoue si la zone sous la barre d'état (par défaut, les 12 % du haut sont ignorés : l'heure
 du simulateur y est dessinée même quand l'app n'affiche rien) est d'une seule couleur, ou
@@ -59,7 +62,11 @@ def lire_png(chemin):
 def main():
     chemin = sys.argv[1]
     haut = float(sys.argv[2]) if len(sys.argv) > 2 else 0.12
+    attendu = sys.argv[3] if len(sys.argv) > 3 else None
     largeur, hauteur, octets, lignes = lire_png(chemin)
+    if attendu is not None and attendu != f"{largeur}x{hauteur}":
+        print(f"❌ l'app dessine en {attendu} px mais l'écran fait {largeur}x{hauteur} px : elle ne le couvre pas")
+        sys.exit(1)
     couleurs = {}
     for y in range(int(hauteur * haut), hauteur, 4):
         ligne = lignes[y]
