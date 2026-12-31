@@ -27,6 +27,13 @@ Une entrée par passage, **la plus récente en haut**. Format :
   résout `wgpu-hal` vers la copie, pour une app générée (git et chemin) et pour
   l'exemple ; `sync --verifier` de l'exemple. Également : tests de l'espace de travail
   sans avertissement, clippy, fmt. Le résultat sur macOS ne se voit que dans la CI.
+- Premier passage du job : 15 jobs verts, l'app TypeScript tourne sur le simulateur
+  (`[js] Accueil affiché`, première image plein écran). Mais en regardant la capture, j'ai
+  vu le titre sous l'horloge et la Dynamic Island : une app TypeScript n'était pas placée
+  dans la zone sûre, contrairement à la démo Rust. `naflow_js::app` la met maintenant
+  dans `safe_area`. Nouveau test headless, qui échoue sans la correction (376 → 376) et
+  passe avec. Les e2e TypeScript (17) sont inchangés : sur le bureau, les marges sont
+  nulles.
 - PR : à venir.
 - Prochain passage : B-106e2 (`fetch` sur iOS, vérifié sur le simulateur), puis B-107c.
 

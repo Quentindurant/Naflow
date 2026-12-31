@@ -423,3 +423,25 @@ fn routes_en_conflit_signalees() {
     );
     assert!(h.has_text("⚠ routes « /a/[x] » et « /a/[y] » en conflit : mêmes adresses"));
 }
+
+/// B-107b : une app TypeScript est placée dans la zone sûre (encoche, barre d'état,
+/// indicateur d'accueil), comme la démo Rust ; vu sur le simulateur iPhone, où le titre de
+/// l'exemple passait sous l'horloge et la Dynamic Island.
+#[test]
+fn app_typescript_dans_la_zone_sure() {
+    use naflow::core::safe_area::Insets;
+    let haut = |h: &Headless, texte: &str| {
+        h.app.with_tree(|t| {
+            let id = t.find_text(texte).expect("texte affiché");
+            t.nodes.get(id).expect("nœud").painted.y / t.scale
+        })
+    };
+    let mut h = ecran(COMPTEUR);
+    let avant = haut(&h, "Compteur : 0");
+    // iPhone à Dynamic Island : 62 px en haut, 34 en bas (pixels logiques).
+    h.set_safe_area(Insets { top: 62.0, bottom: 34.0, ..Default::default() });
+    let apres = haut(&h, "Compteur : 0");
+    assert!(apres > avant, "le contenu descend sous la barre d'état ({avant} → {apres})");
+    // Contenu centré dans la hauteur restante : il descend de la moitié de (62 - 34).
+    assert!((apres - avant - 14.0).abs() < 0.5, "{avant} → {apres}");
+}

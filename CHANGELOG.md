@@ -575,6 +575,10 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Une app TypeScript respecte la zone sûre** (encoche, barre d'état, indicateur
+  d'accueil). Sur le simulateur iPhone, le titre de l'exemple passait sous l'horloge et la
+  Dynamic Island. L'interface de `naflow_js::app` est maintenant placée dans `safe_area`,
+  comme la démo Rust ; sur le bureau, rien ne change.
 - **Sur iOS, l'app couvre tout l'écran** : la taille de fenêtre du bureau (400×820 points)
   lui était appliquée, d'où une bande noire en bas sur un iPhone plus grand (vu sur le
   simulateur). La taille de `Config` ne vaut plus que sur desktop, comme sa doc le disait.
