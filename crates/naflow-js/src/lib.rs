@@ -41,15 +41,19 @@ use naflow::core::view::AnyView;
 
 /// L'interface décrite par un bundle JavaScript produit par `@naflow/ui` (fonction
 /// `mount`). En cas d'erreur JavaScript, affiche un écran d'erreur lisible plutôt que de
-/// fermer l'app.
+/// fermer l'app. L'interface est placée dans la zone sûre : sur un téléphone, elle évite
+/// l'encoche, la barre d'état et l'indicateur d'accueil (vu sur le simulateur iPhone,
+/// B-107b) ; sur le bureau, les marges sont nulles.
 pub fn app(bundle: &str) -> AnyView {
-    match engine::start(bundle) {
+    let view = match engine::start(bundle) {
         Ok(desc) => build::view(&desc),
         Err(message) => {
             log::error!("naflow-js : {message}");
             build::error_view(&message)
         }
-    }
+    };
+    use naflow::prelude::View;
+    naflow::core::safe_area::safe_area(view).any()
 }
 
 #[cfg(test)]
