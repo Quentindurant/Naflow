@@ -35,6 +35,12 @@ Une entrée par passage, **la plus récente en haut**. Format :
   [ADR 0018](../adr/0018-wgpu-hal-corrige-pour-le-simulateur-ios.md), une copie de
   `wgpu-hal` dans `vendor/` qui ne lance pas la sonde dans un build pour le simulateur.
   `cargo deny check` passe.
+- Deuxième passage : tout est vert, et la capture montre la démo bien rendue (texte,
+  emoji, cartes, onglets, contenu sous la Dynamic Island). En la regardant, j'ai vu une
+  bande noire en bas : la taille de fenêtre du bureau (400×820 points) était appliquée sur
+  iOS, alors que la doc de `Config` dit « ignorée sur mobile ». Corrigé. L'essai exige
+  maintenant que la première image ait la taille de l'écran : la capture précédente
+  (1200×2460 dans un écran de 1206×2622) échoue à ce contrôle.
 - PR : à venir.
 - Prochain passage : selon le résultat du job, une correction ou B-107b (l'exemple
   TypeScript sur le simulateur), puis B-106e2 (`fetch` iOS).

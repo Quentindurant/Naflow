@@ -3,7 +3,8 @@
 #  1. assemble Naflow.app (scripts/build-ios.sh --app-seulement) ;
 #  2. démarre un simulateur iPhone, installe et lance l'app, sa sortie d'erreur dans un fichier ;
 #  3. attend le repère « naflow : première image affichée » dans le journal de l'app ;
-#  4. prend une capture et vérifie qu'elle montre l'interface (scripts/verifier-capture.py) ;
+#  4. prend une capture et vérifie qu'elle montre l'interface, à la taille de l'écran
+#     (scripts/verifier-capture.py) ;
 #  5. vérifie qu'aucune panique n'est écrite et que l'app tourne encore.
 # Un simulateur n'est pas un iPhone : GPU, mémoire et capteurs diffèrent (verification.md).
 # Sorties dans $SORTIE (par défaut target/ios-simulateur) : journal, capture.
@@ -51,7 +52,9 @@ if grep -q "panicked" "$JOURNAL"; then echo "❌ panique dans l'app"; exit 1; fi
 
 sleep 3
 xcrun simctl io "$UDID" screenshot "$CAPTURE"
-python3 -I scripts/verifier-capture.py "$CAPTURE"
+# La première image doit avoir la taille de l'écran (sinon : bande noire, app pas plein écran).
+TAILLE=$(sed -n 's/.*naflow : première image affichée (\([0-9]*\)×\([0-9]*\) px).*/\1x\2/p' "$JOURNAL" | head -n 1)
+python3 -I scripts/verifier-capture.py "$CAPTURE" 0.12 "$TAILLE"
 
 # Toujours en vie après la capture.
 xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID" || { echo "❌ l'app s'est arrêtée"; exit 1; }

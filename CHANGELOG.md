@@ -565,6 +565,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Sur iOS, l'app couvre tout l'écran** : la taille de fenêtre du bureau (400×820 points)
+  lui était appliquée, d'où une bande noire en bas sur un iPhone plus grand (vu sur le
+  simulateur). La taille de `Config` ne vaut plus que sur desktop, comme sa doc le disait.
 - **Type de `isEmulator` dans `@naflow/bridge`** : `boolean | null` au lieu de `boolean`.
   Le téléphone renvoie `null` quand le système ne le dit pas (bureau), et le pont transmet
   cette valeur telle quelle.
