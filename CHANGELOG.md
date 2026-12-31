@@ -10,6 +10,16 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **L'app TypeScript lancée sur un simulateur iPhone en CI** (B-107b).
+  - Le job « iOS sur simulateur » lance aussi `examples/typescript`. Il vérifie la première
+    image à la taille de l'écran, et que le `console.log` de l'app arrive dans son journal.
+  - Nouvelle commande `naflow bundle` : elle compile le TypeScript d'une app en
+    `.naflow/bundle.js` sans lancer cargo, pour une compilation faite à la main comme
+    iOS. `scripts/build-ios.sh --projet <dossier>` construit une app TypeScript.
+  - Les apps générées par `naflow new` (Rust et TypeScript) portent le correctif de
+    `wgpu-hal` pour le simulateur iOS dans leur `Cargo.toml`
+    ([ADR 0018](docs/adr/0018-wgpu-hal-corrige-pour-le-simulateur-ios.md)). Sans lui,
+    elles avortaient au lancement sur le simulateur.
 - **iOS lancé sur un simulateur iPhone en CI** (priorité 9, B-107a,
   [ADR 0017](docs/adr/0017-ios-simulateur-en-ci.md)).
   - Le nouveau job « iOS sur simulateur » (macOS) lance `scripts/essai-simulateur-ios.sh`.

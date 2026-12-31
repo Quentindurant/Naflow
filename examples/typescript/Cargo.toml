@@ -21,6 +21,10 @@ naflow-js = { path = "../../crates/naflow-js" }
 # Projet autonome (pas membre de l'espace de travail du dépôt).
 [workspace]
 
+# wgpu-hal corrigé pour le simulateur iOS (ADR 0018 de Naflow) ; à retirer quand wgpu le corrige.
+[patch.crates-io]
+wgpu-hal = { path = "../../vendor/wgpu-hal" }
+
 # --- Android : bloc généré par `naflow sync` depuis naflow.toml (modifie naflow.toml, pas ce bloc) ---
 [package.metadata.android]
 apk_name = "naflow-typescript"

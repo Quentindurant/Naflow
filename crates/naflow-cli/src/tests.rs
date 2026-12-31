@@ -158,6 +158,63 @@ fn build_android_de_bout_en_bout() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// B-107b : `naflow bundle` compile le TypeScript (esbuild), sans lancer cargo ; refusé hors
+/// d'une app TypeScript.
+#[test]
+fn naflow_bundle_compile_le_typescript_sans_cargo() {
+    assert_eq!(parse(args("-C mobile bundle")).unwrap().command, Command::Bundle);
+    assert!(parse(args("bundle --vite")).is_err());
+    let dir = temp("bundle");
+    assert_eq!(naflow("new appli --typescript --id fr.exemple.appli", &FakeHost::new(), &dir).0, 0);
+    let app = dir.join("appli");
+    let host = FakeHost::new();
+    let (code, out, err) = naflow("bundle", &host, &app);
+    assert_eq!(code, 0, "{err}");
+    let ran = host.ran.borrow();
+    assert_eq!(ran.len(), 1, "esbuild seulement : {:?}", ran.iter().map(|c| c.display()).collect::<Vec<_>>());
+    assert!(
+        ran[0].display().contains("esbuild") && ran[0].display().contains("--alias:@naflow/bridge"),
+        "{}",
+        ran[0].display()
+    );
+    assert!(app.join(".naflow/lib.rs").is_file() && app.join(".naflow/entry.tsx").is_file());
+    assert!(out.contains("✅ .naflow/bundle.js à jour"), "{out}");
+    drop(ran);
+
+    assert_eq!(naflow("new rust --id fr.exemple.rust", &FakeHost::new(), &dir).0, 0);
+    let (code, _, err) = naflow("bundle", &FakeHost::new(), &dir.join("rust"));
+    assert_eq!(code, 1);
+    assert!(err.contains("pas d'app TypeScript ici"), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// ADR 0018 : chaque app générée porte le `[patch]` de `wgpu-hal` (simulateur iOS) ; un
+/// `[patch]` de l'espace de travail de Naflow ne s'appliquerait pas à elle.
+#[test]
+fn les_apps_generees_portent_le_correctif_wgpu_hal() {
+    let dir = temp("patch-wgpu");
+    for (commande, nom) in [("new rust --id fr.ex.rust", "rust"), ("new ts --typescript --id fr.ex.ts", "ts")] {
+        assert_eq!(naflow(commande, &FakeHost::new(), &dir).0, 0);
+        let cargo = std::fs::read_to_string(dir.join(nom).join("Cargo.toml")).unwrap();
+        assert!(
+            cargo.contains("[patch.crates-io]\nwgpu-hal = { git = \"https://github.com/Quentindurant/Naflow\" }\n"),
+            "{cargo}"
+        );
+    }
+    assert_eq!(
+        naflow("new locale --typescript --id fr.ex.l --naflow-local /src/naflow/crates/naflow", &FakeHost::new(), &dir)
+            .0,
+        0
+    );
+    let cargo = std::fs::read_to_string(dir.join("locale/Cargo.toml")).unwrap();
+    assert!(cargo.contains("wgpu-hal = { path = \"/src/naflow/vendor/wgpu-hal\" }"), "{cargo}");
+    // L'exemple TypeScript du dépôt aussi.
+    let exemple =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/typescript/Cargo.toml")).unwrap();
+    assert!(exemple.contains("wgpu-hal = { path = \"../../vendor/wgpu-hal\" }"), "{exemple}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn analyse_de_naflow_web() {
     let Command::Web { new, build, site } =

@@ -43,9 +43,11 @@ publiée), ni dans `trunk` au 2026-12-31. wgpu 30 n'avait pas cette sonde.
   Rien ne change ailleurs : iPhone, Mac, Android, Linux et Windows ont le même code
   qu'avant.
 - **Limite** : `[patch.crates-io]` ne vaut que pour l'espace de travail qui compile. Une
-  app créée par `naflow new`, qui dépend de Naflow par git, ne la reçoit pas. Pour ces
-  apps, le `Cargo.toml` généré devra pointer `wgpu-hal` vers ce dossier du dépôt
-  (B-107b, avec l'exemple TypeScript sur le simulateur), ou wgpu devra être corrigé.
+  app créée par `naflow new`, qui dépend de Naflow par git, ne la reçoit pas. Depuis
+  B-107b, le `Cargo.toml` généré porte donc son propre `[patch]` : `wgpu-hal` pointe vers
+  `vendor/wgpu-hal` du dépôt de Naflow, en git ou en copie locale (`--naflow-local`).
+  L'exemple TypeScript, projet autonome, le porte aussi. Les apps créées avant B-107b
+  doivent l'ajouter à la main.
 - Une copie à tenir : à chaque mise à jour de wgpu, recopier la nouvelle version et
   réappliquer la ligne, ou supprimer la copie si le défaut est corrigé. Dependabot ne
   met plus `wgpu-hal` à jour seul. Le défaut est à signaler à wgpu (B-107d).

@@ -173,6 +173,25 @@ fn naflow_dependency(options: &NewOptions, krate: &str) -> String {
     }
 }
 
+/// `[patch.crates-io]` de `wgpu-hal` vers la copie corrigée du dépôt de Naflow (ADR 0018) :
+/// sans elle, l'app avorte sur le simulateur iOS. Un `[patch]` ne vaut que pour l'espace de
+/// travail qui compile : chaque app le porte donc elle-même. Copie locale : `vendor/` à la
+/// racine du dépôt (deux niveaux au-dessus de `crates/naflow`) ; sinon le dépôt git, où cargo
+/// trouve le paquet `wgpu-hal` dans `vendor/`.
+fn wgpu_hal_patch(options: &NewOptions) -> String {
+    let source = match &options.naflow_path {
+        Some(path) => {
+            let root = path.parent().and_then(Path::parent).map_or_else(|| PathBuf::from(".."), Path::to_path_buf);
+            format!("{{ path = {} }}", toml_quoted(&root.join("vendor/wgpu-hal").to_string_lossy()))
+        }
+        None => format!("{{ git = {} }}", toml_quoted(NAFLOW_GIT)),
+    };
+    format!(
+        "\n# wgpu-hal corrigé pour le simulateur iOS (ADR 0018 de Naflow) ; à retirer quand wgpu le corrige.\n\
+         [patch.crates-io]\nwgpu-hal = {source}\n"
+    )
+}
+
 fn validate(naflow_toml: &str) -> Result<AppConfig, CliError> {
     AppConfig::from_toml(naflow_toml).map_err(|errors| {
         let lines: Vec<String> = errors.0.iter().map(|e| format!("  ✗ {} : {}", e.field, e.message)).collect();
@@ -243,7 +262,8 @@ naflow = {dependency}
 
 # Projet autonome (pas membre d'un espace de travail parent).
 [workspace]
-"#
+{patch}"#,
+        patch = wgpu_hal_patch(options),
     );
     let cargo_toml = sync_manifest(&cargo_toml, &config).map_err(|e| CliError::new(e.0))?.manifest;
 
@@ -546,9 +566,10 @@ naflow-js = {js_dep}
 
 # Projet autonome (pas membre d'un espace de travail parent).
 [workspace]
-"#,
+{patch}"#,
         naflow_dep = naflow_dependency(options, "naflow"),
         js_dep = naflow_dependency(options, "naflow-js"),
+        patch = wgpu_hal_patch(options),
     );
     let cargo_toml = sync_manifest(&cargo_toml, &config).map_err(|e| CliError::new(e.0))?.manifest;
 

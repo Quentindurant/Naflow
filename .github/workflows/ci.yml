@@ -240,6 +240,12 @@ jobs:
         env:
           SORTIE: ${{ runner.temp }}/ios-simulateur
         run: scripts/essai-simulateur-ios.sh
+      # B-107b : l'app TypeScript (naflow bundle → esbuild → QuickJS) ; son console.log arrive
+      # dans le journal de l'app.
+      - name: Exemple TypeScript sur le simulateur iPhone (TypeScript compilé, lancement, journal, capture)
+        env:
+          SORTIE: ${{ runner.temp }}/ios-simulateur
+        run: scripts/essai-simulateur-ios.sh --projet examples/typescript --attendu "[js] Accueil affiché"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
