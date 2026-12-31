@@ -10,6 +10,11 @@ Les fonctions du téléphone depuis un site web : retour haptique, liens, presse
   Screen Wake Lock, `navigator.clipboard`, `window.open`, ou rien. Le même code marche
   partout, et le site ne casse pas.
 - **Rendu serveur** (Next.js) : aucun accès à `window` au chargement du module.
+- **Dans une app native** (TypeScript rendu par le noyau, `naflow new --typescript`,
+  `naflow init --natif`) : `@naflow/bridge` pointe vers un adaptateur de `@naflow/ui`
+  (`.naflow/ui/bridge.ts`), avec la même API et les mêmes types. Le code du site qui
+  l'importe passe tel quel : `isNaflow()` vaut `true`, tout reste asynchrone, et `call`
+  connaît les méthodes du tableau ci-dessous (sinon, erreur `unknown_method`).
 
 ```ts
 import { haptics, isNaflow, linking, device } from "@naflow/bridge";

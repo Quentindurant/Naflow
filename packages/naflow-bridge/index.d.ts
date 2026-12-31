@@ -20,7 +20,8 @@ export interface DeviceInfo {
   manufacturer: string | null;
   model: string | null;
   arch: string | null;
-  isEmulator: boolean;
+  /** `null` quand le système ne le dit pas. */
+  isEmulator: boolean | null;
   displayName: string;
 }
 

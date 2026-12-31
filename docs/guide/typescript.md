@@ -229,6 +229,15 @@ plateforme ou une permission inconnue, lève une exception avec un message en fr
 Dans les tests, le téléphone simulé (`naflow::modules::mock::MockBackend`) répond aussi au
 TypeScript.
 
+## Code d'un site : `@naflow/bridge`
+
+Le code d'un site qui importe [`@naflow/bridge`](../../packages/naflow-bridge/README.md)
+(`haptics`, `device`, `linking`…) se compile tel quel : `naflow` fait pointer
+`@naflow/bridge` vers `.naflow/ui/bridge.ts`, un adaptateur de `@naflow/ui` qui a la même
+API et les mêmes types. Tout y reste asynchrone, comme sur le site
+(`await device.info()`), et `isNaflow()` vaut `true`. Dans le code écrit pour l'app,
+préférez `@naflow/ui`, dont certaines fonctions sont synchrones (`device.info()`).
+
 ## Réseau : `fetch`
 
 `fetch` est global, comme dans un navigateur ou Node : le code existant passe tel quel.

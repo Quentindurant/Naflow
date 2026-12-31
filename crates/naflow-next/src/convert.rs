@@ -492,6 +492,8 @@ impl<'a> Visit<'a> for Converter<'_> {
                     }
                 }
             }
+            // Le pont du site : servi dans l'app par @naflow/ui (alias de `naflow`, B-101c6).
+            "@naflow/bridge" => {}
             "react" => {
                 // Les hooks convertis ; l'import disparaît.
                 for s in it.specifiers.iter().flatten() {

@@ -584,7 +584,8 @@ naflow-js = {js_dep}
       "@naflow/ui": ["./.naflow/ui/index.ts"],
       "@naflow/ui/*": ["./.naflow/ui/*"],
       "next/link": ["./.naflow/ui/next-link.ts"],
-      "next/navigation": ["./.naflow/ui/next-navigation.ts"]
+      "next/navigation": ["./.naflow/ui/next-navigation.ts"],
+      "@naflow/bridge": ["./.naflow/ui/bridge.ts"]
     }
   },
   "include": ["app", "components", "lib"]
