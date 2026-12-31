@@ -24,7 +24,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   tests de l'espace de travail sans avertissement et e2e TypeScript (16).
 - Limite notée : avec `lib: ["DOM"]`, les déclarations globales sont en conflit, comme
   `console` déjà avant. C'est documenté : l'app native n'a pas de DOM.
-- PR : à venir.
+- PR : [#102](https://github.com/Quentindurant/Naflow/pull/102), fusionnée (14 jobs verts).
 - Prochain passage : B-106e2 (`fetch` sur iOS), B-101c6 (`@naflow/bridge` dans l'app
   native) ou B-101c7 (`.then(setP)`).
 
