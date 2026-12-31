@@ -1,0 +1,16 @@
+{
+  "//": "Comme une app TypeScript générée par naflow : vérifie que fetch, Headers et Response globaux se typent sans import (B-106f).",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@naflow/ui",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2020"],
+    "paths": { "@naflow/ui": ["../../index.ts"], "@naflow/ui/*": ["../../*"] }
+  },
+  "include": ["*.tsx"]
+}

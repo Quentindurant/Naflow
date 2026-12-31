@@ -12,6 +12,22 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-31 — `fetch` déclaré pour TypeScript (B-106f)
+- Élément : B-106f, trouvé au passage précédent (une app générée qui appelle `fetch`
+  ne passait pas `tsc`).
+- Fait : `fetch`, `Headers`, `Response` (valeurs et types) et `RequestInit` sont ajoutés au
+  `declare global` de `@naflow/ui`, par des alias du module. Nouveau fichier de types
+  `packages/naflow-ui/tests/globals` (configuré comme une app générée), vérifié par `tsc`
+  dans le job CI TypeScript.
+- Vérifié : le fichier de types échoue sans le correctif (5 erreurs TS2304) et passe avec,
+  en TypeScript 5.9 et 6.0. L'app générée par `init --natif` passe `tsc`. Également :
+  tests de l'espace de travail sans avertissement et e2e TypeScript (16).
+- Limite notée : avec `lib: ["DOM"]`, les déclarations globales sont en conflit, comme
+  `console` déjà avant. C'est documenté : l'app native n'a pas de DOM.
+- PR : à venir.
+- Prochain passage : B-106e2 (`fetch` sur iOS), B-101c6 (`@naflow/bridge` dans l'app
+  native) ou B-101c7 (`.then(setP)`).
+
 ## 2026-12-30 — Variables `process.env.NEXT_PUBLIC_*` dans `init --natif` (B-101c5)
 - Élément : B-101c5. La RFC 0007 (§ 3.4) y rattache aussi la déclaration des hôtes de l'API.
 - Fait :
