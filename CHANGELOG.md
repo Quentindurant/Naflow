@@ -20,6 +20,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   - Sur iOS, le journal de Naflow va sur la sortie d'erreur. Sur toutes les plateformes,
     le shell écrit `naflow : première image affichée` après la première image.
   - `scripts/build-ios.sh --app-seulement` assemble l'app sans la lancer.
+  - Le simulateur a révélé un défaut de wgpu 31 : sa sonde des *indirect command buffers*
+    fait avorter le processus sur le simulateur. Il est corrigé par une copie de
+    `wgpu-hal` 31.0.1 modifiée d'une ligne, dans `vendor/wgpu-hal`
+    ([ADR 0018](docs/adr/0018-wgpu-hal-corrige-pour-le-simulateur-ios.md)). Rien ne
+    change ailleurs que dans un build pour le simulateur.
 - **`@naflow/bridge` dans l'app native** (B-101c6).
   - Le code d'un site qui importe le pont se compile tel quel dans une app TypeScript :
     `naflow` fait pointer `@naflow/bridge` vers `.naflow/ui/bridge.ts`. C'est un

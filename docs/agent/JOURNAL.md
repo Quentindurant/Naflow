@@ -28,6 +28,13 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - le journal iOS et le repère, compilés et passés à clippy pour `aarch64-apple-ios-sim` ;
   - tests de l'espace de travail sans avertissement.
   Le résultat sur macOS ne se voit que dans la CI.
+- Premier passage du job : l'app est construite, signée, installée et lancée ; wgpu trouve
+  le GPU ; le journal arrive. Puis le processus avorte dans wgpu-hal 31 : sa sonde des
+  ICB fait `failed assertion 'not supported in the simulator'`. J'ai vérifié que le défaut
+  est aussi dans `trunk`, et que wgpu 30 n'avait pas de sonde. Correction :
+  [ADR 0018](../adr/0018-wgpu-hal-corrige-pour-le-simulateur-ios.md), une copie de
+  `wgpu-hal` dans `vendor/` qui ne lance pas la sonde dans un build pour le simulateur.
+  `cargo deny check` passe.
 - PR : à venir.
 - Prochain passage : selon le résultat du job, une correction ou B-107b (l'exemple
   TypeScript sur le simulateur), puis B-106e2 (`fetch` iOS).

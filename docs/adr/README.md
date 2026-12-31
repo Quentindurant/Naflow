@@ -24,6 +24,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0015](0015-demande-de-permission-android.md) | Demande de permission sur Android : `requestPermissions` et focus de la fenêtre (sans `Fragment`, sans `unsafe`) | Acceptée | 2026-12-23 |
 | [0016](0016-fetch-android-certificats-et-liaison.md) | `fetch` sur Android : certificats du système, et client lié seulement s'il sert | Acceptée | 2026-12-29 |
 | [0017](0017-ios-simulateur-en-ci.md) | iOS testé sur un simulateur iPhone en CI macOS, sans projet Xcode | Acceptée | 2026-12-31 |
+| [0018](0018-wgpu-hal-corrige-pour-le-simulateur-ios.md) | Copie corrigée de `wgpu-hal` 31.0.1 pour le simulateur iOS | Acceptée | 2026-12-31 |
 
 ## Modèle
 
