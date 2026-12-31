@@ -41,7 +41,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
   iOS, alors que la doc de `Config` dit « ignorée sur mobile ». Corrigé. L'essai exige
   maintenant que la première image ait la taille de l'écran : la capture précédente
   (1200×2460 dans un écran de 1206×2622) échoue à ce contrôle.
-- PR : à venir.
+- Troisième passage : 15 jobs verts, et la démo couvre l'écran (1206×2622 px). La zone sûre
+  est respectée (62 px en haut, 34 px en bas : les onglets restent au-dessus de
+  l'indicateur d'accueil). J'ai regardé la capture.
+- PR : [#104](https://github.com/Quentindurant/Naflow/pull/104), fusionnée (15 jobs verts).
 - Prochain passage : selon le résultat du job, une correction ou B-107b (l'exemple
   TypeScript sur le simulateur), puis B-106e2 (`fetch` iOS).
 
