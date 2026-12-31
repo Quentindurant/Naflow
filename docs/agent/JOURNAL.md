@@ -30,7 +30,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - l'e2e du projet de référence : `/produits` converti s'affiche, « Ajouter » change
     d'état et vibre ;
   - tests de l'espace de travail sans avertissement, e2e TypeScript (17), fmt, clippy.
-- PR : à venir.
+- PR : [#103](https://github.com/Quentindurant/Naflow/pull/103), fusionnée (14 jobs verts).
 - Découvert (avec `tsc` sur l'app générée) : B-101c8 (`key` dans les props) et B-106g
   (`json()` en `unknown`).
 - Prochain passage : B-106g ou B-101c8 (petits, pour que l'app générée passe `tsc`),
