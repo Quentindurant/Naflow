@@ -12,6 +12,30 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-31 — `@naflow/bridge` dans l'app native (B-101c6)
+- Élément : B-101c6, le prochain obstacle de `/produits` dans le projet de référence.
+- Fait :
+  - Nouveau fichier `packages/naflow-ui/bridge.ts` : un adaptateur de `@naflow/ui` qui a
+    l'API asynchrone du pont du site (`isNaflow`, `ready`, `call`, `device`, `haptics`…).
+    Il est copié dans `.naflow/ui/` et `@naflow/bridge` y pointe (alias esbuild, `paths`
+    du tsconfig).
+  - La conversion garde l'import.
+- Choix : un adaptateur plutôt qu'un simple alias vers `@naflow/ui`. `@naflow/ui` a des
+  fonctions synchrones (`device.info()`), donc `device.info().then(…)` du site aurait
+  cassé.
+- Vérifié :
+  - un fichier de types vérifié par `tsc` en CI. Il a trouvé `isEmulator` déclaré
+    `boolean` côté site alors que le téléphone renvoie `null` : corrigé ;
+  - un e2e de l'adaptateur avec le téléphone simulé ;
+  - l'e2e du projet de référence : `/produits` converti s'affiche, « Ajouter » change
+    d'état et vibre ;
+  - tests de l'espace de travail sans avertissement, e2e TypeScript (17), fmt, clippy.
+- PR : à venir.
+- Découvert (avec `tsc` sur l'app générée) : B-101c8 (`key` dans les props) et B-106g
+  (`json()` en `unknown`).
+- Prochain passage : B-106g ou B-101c8 (petits, pour que l'app générée passe `tsc`),
+  B-106e2 (iOS) ou B-101c7.
+
 ## 2026-12-31 — `fetch` déclaré pour TypeScript (B-106f)
 - Élément : B-106f, trouvé au passage précédent (une app générée qui appelle `fetch`
   ne passait pas `tsc`).

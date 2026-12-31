@@ -1435,3 +1435,18 @@ fn module_des_variables_publiques() {
     assert!(m.contains("  NEXT_PUBLIC_C: \"guillemet \\\" et\\nligne \u{2028}\",\n"), "{m}");
     assert!(m.lines().filter(|l| !l.starts_with("//")).all(|l| !l.contains("process")), "{m}");
 }
+
+/// B-101c6 : l'import de `@naflow/bridge` est gardé (l'app le sert par @naflow/ui).
+#[test]
+fn import_du_pont_garde() {
+    let code = "\"use client\";\nimport { useState } from \"react\";\nimport { haptics } from \"@naflow/bridge\";\nexport default function B() {\n  const [n, setN] = useState(0);\n  return <button onClick={async () => { setN(n + 1); await haptics.impact(\"light\"); }}>{n}</button>;\n}\n";
+    let c = crate::convert_page(code, Path::new("page.tsx")).unwrap();
+    assert!(c.source.contains("import { haptics } from \"@naflow/bridge\";"), "{}", c.source);
+    assert!(c.source.contains("await haptics.impact(\"light\");"), "{}", c.source);
+    // Un autre paquet reste refusé.
+    let autre = "import { x } from \"lodash\";\nexport default function P() { return <p>{x}</p>; }\n";
+    assert_eq!(
+        crate::convert_page(autre, Path::new("page.tsx")).unwrap_err(),
+        "import de « lodash » (fichier non repris)"
+    );
+}

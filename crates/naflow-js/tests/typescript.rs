@@ -71,6 +71,8 @@ fn compile(name: &str, source: &str) -> &'static str {
         .arg(&entry)
         .args(["--bundle", "--format=iife", "--target=es2020", "--jsx=automatic", "--jsx-import-source=@naflow/ui"])
         .arg(format!("--alias:@naflow/ui={}", path(root.join("packages/naflow-ui"))))
+        // Comme `naflow` (B-101c6) : le pont du site, servi par @naflow/ui.
+        .arg(format!("--alias:@naflow/bridge={}", path(root.join("packages/naflow-ui/bridge.ts"))))
         .arg(format!("--outfile={}", path(bundle.clone())))
         .arg("--log-level=warning")
         .status()
@@ -221,6 +223,63 @@ fn retour_haptique_depuis_typescript() {
             Feedback::Notification(Notification::Error),
             Feedback::Selection,
         ]
+    );
+}
+
+/// `@naflow/bridge` dans l'app native (B-101c6) : le code du site, asynchrone, servi par
+/// @naflow/ui.
+const PONT_TSX: &str = r#"
+import { Button, Col, Text, mount, signal } from "@naflow/ui";
+import { call, device, haptics, isNaflow, ready, type NaflowError } from "@naflow/bridge";
+
+mount(() => {
+  const etat = signal("…");
+  const appareil = signal("…");
+  device.info().then((d) => appareil.set(`Plateforme : ${d.platform}`));
+  return (
+    <Col>
+      <Text>{() => appareil.get()}</Text>
+      <Text>{() => etat.get()}</Text>
+      <Button
+        onClick={async () => {
+          await haptics.impact("light");
+          await haptics.notification("error");
+          await call("haptics.selection");
+          const branche = await ready();
+          try {
+            await call("teleportation.demarrer", {});
+          } catch (e) {
+            etat.set(`dans l'app : ${isNaflow()}, pont : ${branche}, erreur : ${(e as NaflowError).code}`);
+          }
+        }}
+      >
+        Vibrer
+      </Button>
+    </Col>
+  );
+});
+"#;
+
+#[test]
+#[ignore = "nécessite Node (npx esbuild) ; lancé en CI avec --ignored"]
+fn pont_du_site_dans_l_app_native() {
+    use naflow::modules::haptics::{Feedback, Impact, Notification};
+    use naflow::modules::mock::MockBackend;
+    let js = compile("pont", PONT_TSX);
+    let telephone = MockBackend::new();
+    let _garde = telephone.install();
+
+    let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
+    h.frame();
+    assert!(h.has_text("Plateforme : android"), "device.info() rend une promesse, comme sur le site");
+    h.tap_text("Vibrer");
+    for _ in 0..5 {
+        h.frame();
+    }
+    assert!(h.has_text("dans l'app : true, pont : true, erreur : unknown_method"), "isNaflow, ready, call inconnu");
+    assert_eq!(
+        telephone.haptics(),
+        vec![Feedback::Impact(Impact::Light), Feedback::Notification(Notification::Error), Feedback::Selection]
     );
 }
 
@@ -538,13 +597,28 @@ fn app_native_generee_depuis_un_site_next() {
     let js: &'static str =
         Box::leak(std::fs::read_to_string(mobile.join(".naflow/bundle.js")).unwrap().into_boxed_str());
 
+    // Le téléphone simulé : le bouton « Ajouter » de /produits vibre par @naflow/bridge.
+    let telephone = naflow::modules::mock::MockBackend::new();
+    let _garde = telephone.install();
     let mut h = Headless::new(move || naflow_js::app(js), 390, 844, 2.0).expect("écran simulé");
     assert!(h.has_text("Boulangerie"), "le layout généré");
     assert!(h.has_text("Boulangerie de la Gare"), "l'écran « / », converti (B-101c1)");
     assert!(h.has_text("Pain au levain, viennoiseries du matin, commande en ligne."));
     h.tap_text("produits");
     h.frame();
-    assert!(h.has_text("À compléter depuis apps/web/app/produits/page.tsx"), "le lien du layout ouvre /produits");
+    // B-101c5 et B-101c6 : /produits est converti (process.env, @naflow/bridge, fetch).
+    assert!(h.has_text("Nos produits"), "le lien du layout ouvre /produits, converti");
+    assert!(h.has_text("Baguette tradition"), "la liste des produits du site");
+    h.tap_text("Ajouter");
+    for _ in 0..3 {
+        h.frame();
+    }
+    assert!(h.has_text("Baguette tradition ajouté"), "l'état du bouton (useState → signal)");
+    assert_eq!(
+        telephone.haptics(),
+        vec![naflow::modules::haptics::Feedback::Impact(naflow::modules::haptics::Impact::Light)],
+        "haptics.impact(\"light\") de @naflow/bridge"
+    );
     assert!(h.back());
     h.frame();
     assert!(h.has_text("Boulangerie de la Gare"));

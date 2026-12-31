@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`@naflow/bridge` dans l'app native** (B-101c6).
+  - Le code d'un site qui importe le pont se compile tel quel dans une app TypeScript :
+    `naflow` fait pointer `@naflow/bridge` vers `.naflow/ui/bridge.ts`. C'est un
+    adaptateur de `@naflow/ui` qui a la même API asynchrone et les mêmes types (vérifiés
+    par `tsc` en CI).
+  - `naflow init --natif` garde l'import. Sur le projet de référence, `/produits` est
+    maintenant converti : liste, prix lus dans l'API, bouton qui vibre.
 - **`naflow init --natif` reprend les variables `process.env.NEXT_PUBLIC_*`** (B-101c5).
   - Les valeurs du build de production sont lues dans les fichiers `.env` du site, dans
     l'ordre de Next.js, et écrites dans `mobile/public-env.ts`.
@@ -543,6 +550,9 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
   (SDK/NDK Android, cargo-apk, cibles Rust, Vulkan logiciel).
 
 ### Corrigé
+- **Type de `isEmulator` dans `@naflow/bridge`** : `boolean | null` au lieu de `boolean`.
+  Le téléphone renvoie `null` quand le système ne le dit pas (bureau), et le pont transmet
+  cette valeur telle quelle.
 - **`tsc` accepte `fetch` dans une app TypeScript** (B-106f). `@naflow/ui` installait
   `fetch`, `Headers` et `Response` globaux sans les déclarer pour TypeScript : une page qui
   les appelait sans import (le code d'un site, une page convertie par `init --natif`) était

@@ -29,13 +29,15 @@ pub const ESBUILD: &str = "esbuild@0.28.2";
 
 /// Le paquet `@naflow/ui` embarqué dans la CLI (écrit dans `.naflow/ui/` de chaque projet,
 /// donc toujours accordé à cette version de Naflow, sans publication npm).
-const UI_FILES: [(&str, &str); 5] = [
+const UI_FILES: [(&str, &str); 6] = [
     ("index.ts", include_str!("../../../packages/naflow-ui/index.ts")),
     ("jsx-runtime.ts", include_str!("../../../packages/naflow-ui/jsx-runtime.ts")),
     ("package.json", include_str!("../../../packages/naflow-ui/package.json")),
     // `next/link` et `next/navigation` y pointent : le code Next.js se compile tel quel.
     ("next-link.ts", include_str!("../../../packages/naflow-ui/next-link.ts")),
     ("next-navigation.ts", include_str!("../../../packages/naflow-ui/next-navigation.ts")),
+    // `@naflow/bridge` y pointe (B-101c6) : l'API du pont du site, servie par @naflow/ui.
+    ("bridge.ts", include_str!("../../../packages/naflow-ui/bridge.ts")),
 ];
 
 /// Extensions d'un fichier de route, dans l'ordre de préférence.
@@ -227,6 +229,7 @@ pub fn bundle_command(project_dir: &Path) -> CommandSpec {
             "--alias:@naflow/ui=./.naflow/ui",
             "--alias:next/link=./.naflow/ui/next-link.ts",
             "--alias:next/navigation=./.naflow/ui/next-navigation.ts",
+            "--alias:@naflow/bridge=./.naflow/ui/bridge.ts",
             "--outfile=.naflow/bundle.js",
             "--log-level=warning",
         ],
@@ -339,6 +342,7 @@ mod tests {
         assert!(c.args.contains(&"--alias:@naflow/ui=./.naflow/ui".to_string()));
         assert!(c.args.contains(&"--alias:next/link=./.naflow/ui/next-link.ts".to_string()));
         assert!(c.args.contains(&"--alias:next/navigation=./.naflow/ui/next-navigation.ts".to_string()));
+        assert!(c.args.contains(&"--alias:@naflow/bridge=./.naflow/ui/bridge.ts".to_string()));
         assert_eq!(c.cwd.as_deref(), Some(Path::new("/p")));
     }
 

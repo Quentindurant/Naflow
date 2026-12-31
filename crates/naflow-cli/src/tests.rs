@@ -789,7 +789,8 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
     assert!(!fiche.contains("apps/web/app/layout.tsx"), "les réécritures du layout vont dans le layout");
     assert!(fiche.contains("// Conversion automatique impossible : notFound de next/navigation."), "{fiche}");
     // B-101c1 : la page d'accueil, faite de balises et de texte, est convertie.
-    assert!(out.contains("1 écran(s) converti(s) automatiquement"), "{out}");
+    // B-101c5 et B-101c6 : /produits (process.env, @naflow/bridge) se convertit aussi.
+    assert!(out.contains("2 écran(s) converti(s) automatiquement"), "{out}");
     let accueil = std::fs::read_to_string(mobile.join("app/page.tsx")).unwrap();
     assert!(
         accueil
@@ -799,12 +800,15 @@ fn naflow_init_natif_reprend_les_routes_du_site() {
     assert!(accueil.contains("import { Col, Text } from \"@naflow/ui\";"), "{accueil}");
     assert!(accueil.contains("<Text size={28} bold>Boulangerie de la Gare</Text>"), "{accueil}");
     let liste = std::fs::read_to_string(mobile.join("app/produits/page.tsx")).unwrap();
-    assert!(
-        // `lib/produits.ts` (process.env.NEXT_PUBLIC_API_URL) se convertit (B-101c5) : la
-        // raison suivante est l'import de @naflow/bridge (B-101c6).
-        liste.contains("// Conversion automatique impossible : apps/web/app/produits/ajouter.tsx : import de « @naflow/bridge » (fichier non repris)."),
-        "{liste}"
-    );
+    assert!(liste.contains("converti par `naflow init --natif` depuis apps/web/app/produits/page.tsx"), "{liste}");
+    assert!(liste.contains("import { Ajouter } from \"../../site/apps/web/app/produits/ajouter\";"), "{liste}");
+    // Le bouton garde son import de @naflow/bridge : l'app le sert par @naflow/ui.
+    let ajouter = std::fs::read_to_string(mobile.join("site/apps/web/app/produits/ajouter.tsx")).unwrap();
+    assert!(ajouter.contains("import { haptics, isNaflow } from \"@naflow/bridge\";"), "{ajouter}");
+    assert!(ajouter.contains("await haptics.impact(\"light\");"), "{ajouter}");
+    assert!(mobile.join(".naflow/ui/bridge.ts").is_file());
+    let tsconfig = std::fs::read_to_string(mobile.join("tsconfig.json")).unwrap();
+    assert!(tsconfig.contains("\"@naflow/bridge\": [\"./.naflow/ui/bridge.ts\"]"), "{tsconfig}");
     let cadre = std::fs::read_to_string(mobile.join("app/layout.tsx")).unwrap();
     assert!(cadre.contains("//   - apps/web/app/layout.tsx:15 : balise HTML `<a>` ×4 → Link de next/link"), "{cadre}");
     assert!(cadre.contains("<Link href={\"/produits\"}>{\"produits\"}</Link>"), "{cadre}");

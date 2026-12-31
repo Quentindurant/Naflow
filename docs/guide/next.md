@@ -354,7 +354,11 @@ $ naflow init --natif --id fr.boulangerie.app --nom-affiche Boulangerie
   - Un accès calculé (`process.env[nom]`), une modification, ou une valeur qui demande
     l'expansion d'une autre variable (`$AUTRE`) laissent la page en ébauche.
 
-La conversion de `@naflow/bridge` viendra ensuite (B-101c6). Les minuteries (`setTimeout`) attendent leur arrivée dans l'app
+- **`@naflow/bridge`** (B-101c6) : l'import est gardé. Dans l'app native, `naflow` le
+  fait pointer vers un adaptateur de `@naflow/ui`, qui a la même API asynchrone et les
+  mêmes types. Le bouton qui vibre sur le site vibre donc aussi dans l'app.
+
+Les minuteries (`setTimeout`) attendent leur arrivée dans l'app
 native (RFC 0007, phase F4).
 
 ## Limites actuelles
