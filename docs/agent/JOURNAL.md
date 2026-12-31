@@ -12,6 +12,24 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-31 — L'app TypeScript sur le simulateur iPhone (priorité 9, B-107b)
+- Élément : B-107b, la suite de la priorité 9.
+- Fait :
+  - **Le `[patch]` de `wgpu-hal` (ADR 0018) dans les apps générées.** Un `[patch]` ne vaut
+    que pour l'espace de travail qui compile, donc ni l'exemple TypeScript (projet
+    autonome) ni une app de `naflow new` ne le recevaient. Ils auraient avorté sur le
+    simulateur. `naflow new` (Rust et TypeScript) l'écrit maintenant : en git, cargo
+    trouve `vendor/wgpu-hal` dans le dépôt ; en copie locale, c'est un chemin.
+  - Nouvelle commande `naflow bundle` : elle compile le TypeScript sans lancer cargo.
+  - `scripts/build-ios.sh --projet` ; l'essai sur simulateur prend `--projet` et
+    `--attendu`. Le job CI lance aussi l'exemple TypeScript.
+- Vérifié ici : tests CLI (`bundle`, `[patch]` en git et en copie locale, exemple) ; cargo
+  résout `wgpu-hal` vers la copie, pour une app générée (git et chemin) et pour
+  l'exemple ; `sync --verifier` de l'exemple. Également : tests de l'espace de travail
+  sans avertissement, clippy, fmt. Le résultat sur macOS ne se voit que dans la CI.
+- PR : à venir.
+- Prochain passage : B-106e2 (`fetch` sur iOS, vérifié sur le simulateur), puis B-107c.
+
 ## 2026-12-31 — Démo iOS sur un simulateur iPhone en CI (priorité 9, B-107a)
 - Élément : priorité 9 du propriétaire (ajoutée le 2026-12-31, vérifiée dans PRIORITES.md,
   commit d2bf7fa). Première étape : la démo.

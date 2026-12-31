@@ -1,25 +1,36 @@
 #!/usr/bin/env bash
-# Essai de la démo sur un simulateur iPhone, sans écran (CI macOS, ADR 0017) :
-#  1. assemble Naflow.app (scripts/build-ios.sh --app-seulement) ;
+# Essai d'une app Naflow sur un simulateur iPhone, sans écran (CI macOS, ADR 0017) :
+#  1. assemble l'app (scripts/build-ios.sh --app-seulement : la démo, ou --projet <dossier>) ;
 #  2. démarre un simulateur iPhone, installe et lance l'app, sa sortie d'erreur dans un fichier ;
 #  3. attend le repère « naflow : première image affichée » dans le journal de l'app ;
 #  4. prend une capture et vérifie qu'elle montre l'interface, à la taille de l'écran
 #     (scripts/verifier-capture.py) ;
-#  5. vérifie qu'aucune panique n'est écrite et que l'app tourne encore.
+#  5. vérifie qu'aucune panique n'est écrite, que l'app tourne encore, et que chaque ligne
+#     `--attendu "texte"` est dans le journal (ex. un console.log de l'app TypeScript).
+# Usage : scripts/essai-simulateur-ios.sh [--projet examples/typescript] [--attendu "texte"]…
 # Un simulateur n'est pas un iPhone : GPU, mémoire et capteurs diffèrent (verification.md).
 # Sorties dans $SORTIE (par défaut target/ios-simulateur) : journal, capture.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SORTIE="${SORTIE:-$PWD/target/ios-simulateur}"
-BUNDLE_ID="dev.naflow.demo"
-mkdir -p "$SORTIE"
-JOURNAL="$SORTIE/naflow-demo.log"
-CAPTURE="$SORTIE/capture.png"
+CONSTRUIRE=(--app-seulement)
+ATTENDUS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --projet) CONSTRUIRE+=(--projet "$2"); shift 2 ;;
+    --attendu) ATTENDUS+=("$2"); shift 2 ;;
+    *) echo "option inconnue : $1" >&2; exit 2 ;;
+  esac
+done
 
-APP=$(scripts/build-ios.sh --app-seulement | tail -n 1)
+APP=$(scripts/build-ios.sh "${CONSTRUIRE[@]}" | tail -n 1)
 echo "App : $APP"
 plutil -lint "$APP/Info.plist"
+BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+SORTIE="${SORTIE:-$PWD/target/ios-simulateur}/$BUNDLE_ID"
+mkdir -p "$SORTIE"
+JOURNAL="$SORTIE/journal.log"
+CAPTURE="$SORTIE/capture.png"
 
 # Le premier iPhone disponible du runtime iOS le plus récent.
 UDID=$(xcrun simctl list devices available --json | python3 -I -c '
@@ -49,6 +60,10 @@ cat "$JOURNAL"
 echo "------------------------"
 grep -q "naflow : première image affichée" "$JOURNAL" || { echo "❌ pas de première image en 2 minutes"; exit 1; }
 if grep -q "panicked" "$JOURNAL"; then echo "❌ panique dans l'app"; exit 1; fi
+for attendu in "${ATTENDUS[@]+"${ATTENDUS[@]}"}"; do
+  grep -qF "$attendu" "$JOURNAL" || { echo "❌ absent du journal : $attendu"; exit 1; }
+  echo "✅ dans le journal : $attendu"
+done
 
 sleep 3
 xcrun simctl io "$UDID" screenshot "$CAPTURE"
@@ -58,4 +73,4 @@ python3 -I scripts/verifier-capture.py "$CAPTURE" 0.12 "$TAILLE"
 
 # Toujours en vie après la capture.
 xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID" || { echo "❌ l'app s'est arrêtée"; exit 1; }
-echo "✅ démo lancée sur le simulateur iPhone : première image, capture non vide, pas de panique"
+echo "✅ $BUNDLE_ID lancée sur le simulateur iPhone : première image, capture plein écran, pas de panique"

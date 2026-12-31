@@ -109,6 +109,8 @@ COMMANDES
   build android          Construit l'APK signé (release ; --debug pour un build de débogage)
       --architecture <a>     une seule architecture : arm64, armv7, x86_64, x86
   dev                    Lance l'app sur l'ordinateur (compile d'abord le TypeScript si besoin)
+  bundle                 Compile le TypeScript de l'app en .naflow/bundle.js, sans lancer cargo
+                         (pour une compilation à la main, comme iOS : scripts/build-ios.sh)
   run android            Construit, installe et lance l'app sur le téléphone branché
       --appareil <série>     choisit l'appareil (voir `adb devices`)
       --journaux             affiche ensuite les journaux de l'app
@@ -196,6 +198,8 @@ pub enum Command {
     },
     /// `naflow dev`.
     Dev,
+    /// `naflow bundle` : le TypeScript compilé, sans cargo (B-107b).
+    Bundle,
     /// `naflow version`.
     Version,
     /// `naflow aide`.
@@ -456,6 +460,12 @@ pub fn parse(args: Vec<String>) -> Result<Invocation, CliError> {
             }
             Command::Dev
         }
+        "bundle" => {
+            if let Some(a) = it.next() {
+                return Err(CliError::usage(format!("argument inconnu pour bundle : {a}")));
+            }
+            Command::Bundle
+        }
         "version" | "--version" | "-V" => Command::Version,
         "aide" | "help" | "--help" | "-h" => Command::Help,
         other => {
@@ -497,6 +507,7 @@ fn execute(command: Command, host: &dyn Host, dir: &Path, out: &mut dyn Write) -
         Command::Version => writeln!(out, "naflow {VERSION}").map_err(io),
         Command::New(options) => cmd_new(&options, dir, out),
         Command::Dev => cmd_dev(host, dir, out),
+        Command::Bundle => cmd_bundle(host, dir, out),
         Command::Analyze { project, format, embedded } => {
             cmd_analyze(&project.map_or_else(|| dir.to_path_buf(), |p| dir.join(p)), format, &embedded, out)
         }
@@ -946,6 +957,20 @@ fn compile_typescript(project: &project::Project, host: &dyn Host, out: &mut dyn
         ));
     }
     Ok(())
+}
+
+/// `naflow bundle` : Cargo.toml à jour, `.naflow/` préparé et le TypeScript compilé, sans
+/// lancer cargo. Pour les plateformes que la CLI ne construit pas encore (iOS, B-107b).
+fn cmd_bundle(host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {
+    let mut project = project::load(dir)?;
+    if typescript::page(&project.dir).is_none() {
+        return Err(CliError::new(
+            "pas d'app TypeScript ici (app/page.tsx introuvable) : `naflow bundle` compile le TypeScript d'une app",
+        ));
+    }
+    project.write_synced()?;
+    compile_typescript(&project, host, out)?;
+    writeln!(out, "✅ .naflow/bundle.js à jour").map_err(io)
 }
 
 fn cmd_dev(host: &dyn Host, dir: &Path, out: &mut dyn Write) -> Result<(), CliError> {

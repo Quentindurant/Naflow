@@ -46,6 +46,21 @@ un dépôt public) lance `scripts/essai-simulateur-ios.sh`. Le script :
 Le journal et la capture sont joints au job (artefact `ios-simulateur-…`). Sur un Mac, le
 même script marche en local : `scripts/essai-simulateur-ios.sh`.
 
+L'exemple TypeScript passe par le même essai :
+`scripts/essai-simulateur-ios.sh --projet examples/typescript --attendu "[js] Accueil affiché"`.
+`naflow bundle` y compile le TypeScript, puis cargo construit le binaire. L'essai vérifie que
+le `console.log` de l'app arrive dans son journal.
+
+### Une app TypeScript (`naflow new --typescript`)
+
+```bash
+scripts/build-ios.sh --projet chemin/vers/mon-app "iPhone 15"   # depuis le dépôt Naflow
+```
+
+Chaque app générée porte, dans son `Cargo.toml`, le `[patch.crates-io]` de `wgpu-hal` qui
+corrige le simulateur ([ADR 0018](../adr/0018-wgpu-hal-corrige-pour-le-simulateur-ios.md)).
+Sans lui, l'app avorte au lancement sur le simulateur.
+
 ## iPhone réel
 
 1. Crée un compte Apple Developer (gratuit pour tester sur ton propre iPhone, 99 $/an pour
