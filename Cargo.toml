@@ -4,7 +4,7 @@ resolver = "2"
 # tenir compte de `exclude` et refuserait le projet TypeScript autonome.
 members = ["crates/*", "examples/demo", "examples/web-shell", "examples/web-shell-essai", "examples/essai-modules"]
 # Projet TypeScript autonome (son Cargo.toml est généré par `naflow`, voir docs/guide/typescript.md).
-exclude = ["examples/typescript"]
+exclude = ["examples/typescript", "vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -47,3 +47,9 @@ strip = true
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# ADR 0018 : wgpu-hal 31.0.1 avec une correction pour le simulateur iOS (sonde ICB qui fait
+# avorter le processus). Une ligne, marquée NAFLOW-PATCH ; voir vendor/wgpu-hal/NAFLOW-PATCH.md.
+[patch.crates-io]
+wgpu-hal = { path = "vendor/wgpu-hal" }
+
