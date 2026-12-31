@@ -1,8 +1,10 @@
 # Déployer sur iOS
 
-> État : le code **compile** pour `aarch64-apple-ios` et `aarch64-apple-ios-sim`, mais il
-> **n'a pas encore été lancé** sur un simulateur ou un iPhone : il faut un Mac (voir
-> [verification.md](../verification.md)). Le script `scripts/build-ios.sh` n'est pas testé.
+> État : le code **compile** pour `aarch64-apple-ios` et `aarch64-apple-ios-sim`. La démo
+> est lancée sur un **simulateur iPhone** par la CI macOS
+> ([ADR 0017](../adr/0017-ios-simulateur-en-ci.md), job « iOS sur simulateur », encore
+> facultatif). Elle n'a **jamais tourné sur un iPhone réel** (voir
+> [verification.md](../verification.md)).
 
 ## Pourquoi un Mac ?
 
@@ -31,6 +33,18 @@ Le script :
 2. assemble `Naflow.app` (binaire + `Info.plist` généré, avec la version lue dans `Cargo.toml`) ;
 3. signe en ad hoc (`codesign -s -`) ;
 4. démarre le simulateur, installe l'app et la lance.
+
+### Sans Mac : la CI
+
+À chaque push, le job « iOS sur simulateur » de la CI (runner `macos-latest`, gratuit pour
+un dépôt public) lance `scripts/essai-simulateur-ios.sh`. Le script :
+1. assemble `Naflow.app` (`scripts/build-ios.sh --app-seulement`) ;
+2. démarre le premier iPhone du runtime iOS le plus récent, installe et lance l'app ;
+3. attend dans son journal la ligne `naflow : première image affichée` ;
+4. vérifie la capture d'écran (pas vide), l'absence de panique, et que l'app tourne encore.
+
+Le journal et la capture sont joints au job (artefact `ios-simulateur-…`). Sur un Mac, le
+même script marche en local : `scripts/essai-simulateur-ios.sh`.
 
 ## iPhone réel
 

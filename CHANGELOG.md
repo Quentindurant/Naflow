@@ -10,6 +10,16 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **iOS lancé sur un simulateur iPhone en CI** (priorité 9, B-107a,
+  [ADR 0017](docs/adr/0017-ios-simulateur-en-ci.md)).
+  - Le nouveau job « iOS sur simulateur » (macOS) lance `scripts/essai-simulateur-ios.sh`.
+    Le script assemble la démo en `.app` signée ad hoc, la lance sur un simulateur
+    iPhone, puis vérifie la première image dans le journal, une capture non vide,
+    l'absence de panique, et que l'app tourne encore. Le job est facultatif tant qu'il n'a
+    pas fait ses preuves.
+  - Sur iOS, le journal de Naflow va sur la sortie d'erreur. Sur toutes les plateformes,
+    le shell écrit `naflow : première image affichée` après la première image.
+  - `scripts/build-ios.sh --app-seulement` assemble l'app sans la lancer.
 - **`@naflow/bridge` dans l'app native** (B-101c6).
   - Le code d'un site qui importe le pont se compile tel quel dans une app TypeScript :
     `naflow` fait pointer `@naflow/bridge` vers `.naflow/ui/bridge.ts`. C'est un

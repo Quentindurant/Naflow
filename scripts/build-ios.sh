@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # Construit la démo pour le SIMULATEUR iOS, l'installe et la lance.
-# ⚠️ Non testé de bout en bout : il faut un Mac avec Xcode (le code, lui, compile pour iOS).
+# Exercé par la CI sur macOS (job « iOS sur simulateur », scripts/essai-simulateur-ios.sh,
+# ADR 0017) ; jamais sur un iPhone réel.
 # Prérequis : Xcode + `rustup target add aarch64-apple-ios-sim` (Mac Apple Silicon)
 #             ou `x86_64-apple-ios` (Mac Intel).
 # Usage : scripts/build-ios.sh [appareil-simulé]     ex. scripts/build-ios.sh "iPhone 15"
+#         scripts/build-ios.sh --app-seulement       assemble et signe Naflow.app, sans le lancer
+#                                                    (écrit son chemin sur la dernière ligne)
 # Pour un vrai iPhone : il faut signer avec ton équipe Apple (voir README, section iOS).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+APP_SEULEMENT=0
+if [ "${1:-}" = "--app-seulement" ]; then APP_SEULEMENT=1; shift; fi
 DEVICE="${1:-iPhone 15}"
 BUNDLE_ID="dev.naflow.demo"
 APP_NAME="Naflow"
@@ -44,6 +49,10 @@ cat > "$APP/Info.plist" <<PLIST
 PLIST
 
 codesign --force --sign - "$APP"
+if [ "$APP_SEULEMENT" = 1 ]; then
+  echo "$APP"
+  exit 0
+fi
 
 xcrun simctl boot "$DEVICE" 2>/dev/null || true
 open -a Simulator

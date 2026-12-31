@@ -170,6 +170,11 @@ where
         gpu.queue.submit([enc.finish()]);
         s.window.pre_present_notify();
         gpu.queue.present(frame);
+        // Repère observable par la CI (journal du simulateur iOS, logcat) : l'app a dessiné.
+        static FIRST_FRAME: std::sync::Once = std::sync::Once::new();
+        FIRST_FRAME.call_once(|| {
+            log::info!("naflow : première image affichée ({}×{} px)", s.config.width, s.config.height);
+        });
         self.after_input();
     }
 
@@ -459,6 +464,34 @@ where
     event_loop.run_app(&mut shell).expect("boucle d'événements");
 }
 
+/// iOS : le journal va sur la sortie d'erreur, que `xcrun simctl launch --stderr=…` et
+/// Xcode récupèrent (ADR 0017). Sans lui, `log::info!` ne serait écrit nulle part.
+#[cfg(target_os = "ios")]
+mod ios_log {
+    struct Stderr;
+
+    impl log::Log for Stderr {
+        fn enabled(&self, metadata: &log::Metadata) -> bool {
+            metadata.level() <= log::Level::Info
+        }
+
+        fn log(&self, record: &log::Record) {
+            if self.enabled(record.metadata()) {
+                eprintln!("{} {}: {}", record.level(), record.target(), record.args());
+            }
+        }
+
+        fn flush(&self) {}
+    }
+
+    pub fn init() {
+        static LOGGER: Stderr = Stderr;
+        if log::set_logger(&LOGGER).is_ok() {
+            log::set_max_level(log::LevelFilter::Info);
+        }
+    }
+}
+
 /// Lance l'application (desktop et iOS).
 #[cfg(not(target_os = "android"))]
 pub fn run<F, V>(config: Config, build: F)
@@ -466,6 +499,8 @@ where
     F: FnOnce() -> V,
     V: View,
 {
+    #[cfg(target_os = "ios")]
+    ios_log::init();
     let event_loop = EventLoop::new().expect("boucle d'événements");
     run_with_event_loop(event_loop, config, build);
 }

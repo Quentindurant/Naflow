@@ -23,6 +23,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0014](0014-file-du-thread-de-l-interface.md) | File du thread de l'interface : revenir sur l'interface depuis un autre thread (`naflow_core::ui`) | Acceptée | 2026-12-22 |
 | [0015](0015-demande-de-permission-android.md) | Demande de permission sur Android : `requestPermissions` et focus de la fenêtre (sans `Fragment`, sans `unsafe`) | Acceptée | 2026-12-23 |
 | [0016](0016-fetch-android-certificats-et-liaison.md) | `fetch` sur Android : certificats du système, et client lié seulement s'il sert | Acceptée | 2026-12-29 |
+| [0017](0017-ios-simulateur-en-ci.md) | iOS testé sur un simulateur iPhone en CI macOS, sans projet Xcode | Acceptée | 2026-12-31 |
 
 ## Modèle
 

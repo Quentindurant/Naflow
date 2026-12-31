@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2026-12-31 — Démo iOS sur un simulateur iPhone en CI (priorité 9, B-107a)
+- Élément : priorité 9 du propriétaire (ajoutée le 2026-12-31, vérifiée dans PRIORITES.md,
+  commit d2bf7fa). Première étape : la démo.
+- Fait :
+  - [ADR 0017](../adr/0017-ios-simulateur-en-ci.md) : `.app` assemblé à la main, signature
+    ad hoc, journal vers la sortie d'erreur sur iOS, repère « première image affichée ».
+  - `scripts/build-ios.sh --app-seulement`, plus deux nouveaux scripts :
+    `scripts/essai-simulateur-ios.sh` et `scripts/verifier-capture.py`.
+  - Job CI `ios-simulateur` sur `macos-latest`, en `continue-on-error`.
+- Vérifié ici, sans Mac :
+  - le vérificateur de capture (une capture réelle de la démo passe, une image noire
+    échoue) ;
+  - le choix du simulateur sur un JSON de `simctl` (iOS le plus récent, iPhone seulement) ;
+  - le journal iOS et le repère, compilés et passés à clippy pour `aarch64-apple-ios-sim` ;
+  - tests de l'espace de travail sans avertissement.
+  Le résultat sur macOS ne se voit que dans la CI.
+- PR : à venir.
+- Prochain passage : selon le résultat du job, une correction ou B-107b (l'exemple
+  TypeScript sur le simulateur), puis B-106e2 (`fetch` iOS).
+
 ## 2026-12-31 — `@naflow/bridge` dans l'app native (B-101c6)
 - Élément : B-101c6, le prochain obstacle de `/produits` dans le projet de référence.
 - Fait :
