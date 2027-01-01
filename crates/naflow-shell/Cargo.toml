@@ -21,3 +21,7 @@ winit = { workspace = true, features = ["android-native-activity"] }
 android_logger = "0.15"
 # Activité confiée aux modules natifs (écran allumé…).
 naflow-android.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# Taille du texte choisie par l'utilisateur (Dynamic Type) : `UIFontMetrics`, bindings sûrs.
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIFontMetrics", "objc2-core-foundation"] }

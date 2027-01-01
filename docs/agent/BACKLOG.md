@@ -52,7 +52,8 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-028 | ~~Stockage clé-valeur~~ → remplacé par B-074 | Préférences, cache | Test ; Android/iOS : chemin documenté | S | — |
 | B-029 | Thème sombre (suivi du système) et thème réactif | Attendu par les utilisateurs | Captures clair/sombre | S | — |
 | B-030 | Accessibilité via AccessKit (rôles, libellés, actions) | Obligatoire pour 1.0 | Arbre AccessKit testé en headless | L | — |
-| B-031 | Taille de police système (Dynamic Type / échelle Android) | Accessibilité | Test avec facteur simulé | S | — |
+| B-031 | Taille de police système (Dynamic Type / échelle Android) | Accessibilité | Test avec facteur simulé | S | 🔄 PR en cours |
+| B-031b | Écrans prêts pour les grandes tailles de texte. Vu à 200 % sur la démo : le sous-titre de l'en-tête déborde à droite et le badge « 60 FPS » sort de l'écran (ligne sans `flex_shrink`). Revoir la démo et le gabarit à 200 %, exemple de disposition qui passe en colonne, lecture du facteur dans un signal (`text_scale()`) pour agrandir les icônes | Accessibilité | Captures à 100 / 130 / 200 % regardées | S | — |
 | B-032 | ~~Haptique~~ → remplacé par B-073 | Ressenti natif | API + compile sur les deux | S | — |
 | B-033 | Composition IME (pré-édition) pour les langues asiatiques | Marchés asiatiques | Test avec événements `Ime::Preedit` simulés | M | — |
 

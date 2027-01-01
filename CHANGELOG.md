@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Le texte suit la taille de police choisie dans les réglages du téléphone** (B-031,
+  accessibilité) : échelle de police d'Android, Dynamic Type d'iOS.
+  - Tous les textes et champs de saisie sont agrandis, tailles explicites comprises, et la
+    mise en page suit. Le réglage est relu à chaque retour au premier plan.
+  - `App::set_text_scale` et, pour les tests, `Headless::set_text_scale`.
+  - La CI le vérifie sur l'émulateur Android (130 %) et sur le simulateur iPhone
+    (« très grand »).
 - **Un certificat invalide est refusé, vérifié** (B-106e3).
   - Sur le bureau, un test sert du HTTPS avec un certificat autosigné généré pendant le
     test (aucune clé dans le dépôt) ; `fetch` doit le refuser.

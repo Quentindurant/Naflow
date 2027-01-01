@@ -164,6 +164,17 @@ signal est suivi : `.padding_top(move || insets().top)` se met à jour à chaque
 Android (rectangle de contenu de la fenêtre) et iOS (`safeAreaInsets`, lu par winit) fournissent les marges ; sur ordinateur elles valent zéro. iOS : compilé, jamais lancé sur un iPhone (pas de Mac).
 Dans les tests : `Headless::set_safe_area(Insets { top: 47.0, bottom: 34.0, ..Default::default() })`.
 
+### Taille du texte choisie par l'utilisateur (accessibilité)
+
+Tous les textes et champs de saisie suivent la taille de police choisie dans les réglages
+du téléphone : échelle de police d'Android, Dynamic Type d'iOS. Une taille explicite
+(`.font_size(24.0)`) est multipliée elle aussi, et la mise en page suit. Rien à faire dans
+l'app : le facteur est lu au démarrage et à chaque retour au premier plan. Il est borné
+entre 0,5 et 3,5 ; il vaut 1 sur ordinateur. Prévoyez des écrans qui défilent et des
+textes qui passent à la ligne : à 200 %, un titre prend deux fois plus de place.
+
+Dans les tests : `Headless::set_text_scale(1.3)`.
+
 ### Bouton retour (Android)
 
 `on_back(f)` enregistre un gestionnaire du bouton (ou geste) retour. `f` renvoie `true`

@@ -237,10 +237,14 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
-      - name: Démo sur le simulateur iPhone (construction, lancement, journal, capture)
+      # B-031 : la taille du texte choisie dans les réglages (Dynamic Type, « très grand » :
+      # corps de 21 pt au lieu de 17) arrive au noyau.
+      - name: Démo sur le simulateur iPhone (construction, lancement, journal, capture, taille du texte)
         env:
           SORTIE: ${{ runner.temp }}/ios-simulateur
-        run: scripts/essai-simulateur-ios.sh
+        run: >-
+          scripts/essai-simulateur-ios.sh --taille-texte extra-extra-large
+          --attendu "taille du texte du système : 124 %"
       # B-107b : l'app TypeScript (naflow bundle → esbuild → QuickJS) ; son console.log arrive
       # dans le journal de l'app.
       - name: Exemple TypeScript sur le simulateur iPhone (TypeScript compilé, lancement, journal, capture)
@@ -406,11 +410,19 @@ jobs:
           APK: ${{ steps.coque.outputs.apk }}
         run: scripts/essai-emulateur-coque-web.sh "$APK" dev.naflow.webshell.essai "$RUNNER_TEMP/essai" "#1E3A5F"
       # B-005 : dans une app native (la démo), la touche retour non traitée ferme l'app.
-      - name: "App native (démo) : démarrage, rendu, la touche retour ferme l'app"
+      # B-031 : la taille du texte choisie dans les réglages (échelle de police 130 %) arrive
+      # au noyau ; elle est remise à 100 % pour les essais suivants.
+      - name: "App native (démo) : démarrage, rendu, taille du texte du système, la touche retour ferme l'app"
+        env:
+          AVANT_LANCEMENT: adb shell settings put system font_scale 1.3
+          CONTROLE_AVANT_RETOUR: 'adb logcat -d | grep -F "taille du texte du système : 130 %"'
         run: |
           naflow -C examples/demo build android --architecture x86_64
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-demo.apk dev.naflow.demo \
             "$RUNNER_TEMP/essai/retour-natif"
+      - name: Taille du texte de l'émulateur remise à 100 %
+        if: always()
+        run: adb shell settings put system font_scale 1.0
       # ADR 0012 : l'app TypeScript démarre, son JavaScript s'exécute sur l'appareil (journal
       # « [js] Accueil affiché »), sans erreur JS, et la touche retour la ferme.
       - name: "App TypeScript : démarrage, JavaScript exécuté sur l'appareil, retour"

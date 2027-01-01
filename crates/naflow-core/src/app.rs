@@ -193,6 +193,13 @@ impl App {
         with_tree(|t| t.needs_paint = true);
     }
 
+    /// Facteur de taille du texte choisi dans les réglages d'accessibilité du système
+    /// (1,0 = normal, 1,3 = « grand »…). Appelé par la plateforme au démarrage et à chaque
+    /// changement ; tous les textes suivent.
+    pub fn set_text_scale(&mut self, scale: f32) {
+        with_tree(|t| t.set_text_scale(scale));
+    }
+
     /// `true` (une seule fois) si un retour n'a été traité par personne : la plateforme
     /// ferme alors l'app.
     pub fn take_exit_request(&mut self) -> bool {

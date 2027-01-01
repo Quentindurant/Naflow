@@ -143,6 +143,7 @@ where
         if let Some(insets) = safe_area_of(&window) {
             app.set_safe_area(insets);
         }
+        apply_text_scale(app);
         naflow_core::anim::reset_clock();
         window.request_redraw();
         self.surface = Some(Surface { window, surface, config });
@@ -252,6 +253,12 @@ where
                 if let (Some(s), Some(app)) = (self.surface.as_ref(), self.app.as_mut()) {
                     let size = surface_size(&s.window);
                     app.resize(size.width, size.height, scale_factor as f32);
+                    s.window.request_redraw();
+                }
+            }
+            WindowEvent::Focused(true) => {
+                if let (Some(s), Some(app)) = (self.surface.as_ref(), self.app.as_mut()) {
+                    apply_text_scale(app);
                     s.window.request_redraw();
                 }
             }
@@ -427,6 +434,45 @@ fn safe_area_of(window: &Window) -> Option<naflow_core::safe_area::Insets> {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn safe_area_of(_window: &Window) -> Option<naflow_core::safe_area::Insets> {
     None
+}
+
+/// Facteur de taille du texte choisi dans les réglages d'accessibilité du système ; `None`
+/// si la plateforme n'en fournit pas (ou si la lecture échoue : le texte garde sa taille).
+#[cfg(target_os = "android")]
+fn text_scale_of() -> Option<f32> {
+    match naflow_android::font_scale() {
+        Ok(s) => Some(s),
+        Err(e) => {
+            log::warn!("taille du texte du système illisible : {e}");
+            None
+        }
+    }
+}
+
+/// iOS : Dynamic Type. `UIFontMetrics` agrandit une taille de référence selon la catégorie
+/// choisie dans Réglages > Accessibilité ; 17 pt est la taille du corps de texte par défaut.
+#[cfg(target_os = "ios")]
+fn text_scale_of() -> Option<f32> {
+    const CORPS: f64 = 17.0;
+    let metrics = objc2_ui_kit::UIFontMetrics::defaultMetrics();
+    Some((metrics.scaledValueForValue(CORPS) / CORPS) as f32)
+}
+
+/// Bureau : le texte garde sa taille.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn text_scale_of() -> Option<f32> {
+    None
+}
+
+/// Lit la taille du texte du système et l'applique (au démarrage, et à chaque retour au
+/// premier plan : l'utilisateur a pu la changer dans les réglages entre-temps).
+fn apply_text_scale(app: &mut App) {
+    if let Some(scale) = text_scale_of() {
+        if with_tree(|t| t.text_scale) != scale {
+            log::info!("taille du texte du système : {:.0} %", scale * 100.0);
+        }
+        app.set_text_scale(scale);
+    }
 }
 
 /// Taille de la surface de rendu, en pixels physiques : toute la fenêtre. Sur iOS,
