@@ -40,6 +40,7 @@ fn le_compteur_augmente() {
 | `swipe(de, à, durée)` | Glissement (l'inertie suit) |
 | `type_text(s)`, `key(Key)` | Clavier |
 | `set_safe_area(Insets)` | Simule l'encoche et les barres système d'un téléphone |
+| `set_text_scale(f)` | Simule la taille du texte choisie dans les réglages d'accessibilité |
 | `back()` | Bouton retour d'Android : `true` s'il a été traité, `false` si l'app se serait fermée |
 | `has_text(t)`, `center_of_label(l)` | Assertions |
 | `render()`, `screenshot(chemin)` | Rendu GPU réel → pixels RGBA / PNG |

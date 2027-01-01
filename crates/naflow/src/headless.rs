@@ -128,6 +128,12 @@ impl Headless {
         self.frame();
     }
 
+    /// Simule la taille du texte choisie dans les réglages d'accessibilité du téléphone.
+    pub fn set_text_scale(&mut self, scale: f32) {
+        self.app.set_text_scale(scale);
+        self.frame();
+    }
+
     /// Appui sur le bouton retour d'Android ; `true` s'il a été traité, `false` si l'app
     /// se serait fermée.
     pub fn back(&mut self) -> bool {

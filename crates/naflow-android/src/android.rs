@@ -411,6 +411,25 @@ pub fn keep_screen_on(on: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// Facteur de taille du texte choisi dans les réglages d'accessibilité
+/// (`getResources().getConfiguration().fontScale` : 1,0 = normal, 1,3 = « très grand »…).
+pub fn font_scale() -> Result<f32, Error> {
+    with_application(|env, context| {
+        let resources = env
+            .call_method(context, jni_str!("getResources"), jni_sig!("()Landroid/content/res/Resources;"), &[])?
+            .l()?;
+        let configuration = env
+            .call_method(
+                &resources,
+                jni_str!("getConfiguration"),
+                jni_sig!("()Landroid/content/res/Configuration;"),
+                &[],
+            )?
+            .l()?;
+        env.get_field(&configuration, jni_str!("fontScale"), jni_sig!("F"))?.f()
+    })
+}
+
 /// Le lien qui a lancé l'activité (`getIntent().getDataString()`), s'il y en a un.
 pub fn launch_url() -> Result<Option<String>, Error> {
     let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();

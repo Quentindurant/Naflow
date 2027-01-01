@@ -184,6 +184,12 @@ impl Xf {
     }
 }
 
+/// Plus petit facteur de taille du texte accepté.
+pub const TEXT_SCALE_MIN: f32 = 0.5;
+/// Plus grand facteur accepté (les plus grandes tailles d'accessibilité d'iOS vont jusqu'à
+/// environ 3,1 fois la taille normale).
+pub const TEXT_SCALE_MAX: f32 = 3.5;
+
 pub struct Tree {
     pub nodes: SlotMap<NodeId, Node>,
     pub taffy: TaffyTree<NodeId>,
@@ -199,6 +205,9 @@ pub struct Tree {
     pub viewport: Size,
     /// Densité de l'écran (pixels physiques par pixel logique).
     pub scale: f32,
+    /// Facteur de taille du texte choisi dans les réglages d'accessibilité du système
+    /// (échelle de police d'Android, Dynamic Type d'iOS) ; 1,0 par défaut.
+    pub text_scale: f32,
     pub background: Color,
     pub text_color: Color,
     pub accent: Color,
@@ -252,6 +261,7 @@ impl Tree {
             paint_order: Vec::new(),
             viewport: Size::new(400.0, 800.0),
             scale: 1.0,
+            text_scale: 1.0,
             background: Color::hex(0xF7F7FA),
             text_color: Color::hex(0x1C1B1F),
             accent: Color::hex(0x6750A4),
@@ -395,6 +405,20 @@ impl Tree {
         }
     }
 
+    /// Change le facteur de taille du texte (borné à [`TEXT_SCALE_MIN`, `TEXT_SCALE_MAX`]) ;
+    /// tous les textes sont remis en forme et la mise en page est recalculée.
+    pub fn set_text_scale(&mut self, scale: f32) {
+        let scale = if scale.is_finite() { scale.clamp(TEXT_SCALE_MIN, TEXT_SCALE_MAX) } else { 1.0 };
+        if scale == self.text_scale {
+            return;
+        }
+        self.text_scale = scale;
+        if let Some(root) = self.root {
+            self.mark_text_subtree(root);
+        }
+        self.needs_paint = true;
+    }
+
     fn mark_text_subtree(&mut self, id: NodeId) {
         let mut stack = vec![id];
         while let Some(n) = stack.pop() {
@@ -435,7 +459,7 @@ impl Tree {
             if !self.nodes.contains_key(id) {
                 continue;
             }
-            let resolved = ResolvedText::from_style(&self.inherited_text_style(id));
+            let resolved = ResolvedText::from_style(&self.inherited_text_style(id)).scaled(self.text_scale);
             let Tree { nodes, text, taffy, .. } = self;
             let node = &mut nodes[id];
             match &mut node.kind {

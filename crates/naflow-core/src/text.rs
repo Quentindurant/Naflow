@@ -124,6 +124,12 @@ impl ResolvedText {
             line_height: s.line_height.unwrap_or(1.3),
         }
     }
+
+    /// Le même style, avec la taille multipliée par le facteur d'accessibilité du système
+    /// (l'interligne, relatif à la taille, suit).
+    pub fn scaled(self, factor: f32) -> Self {
+        ResolvedText { size: self.size * factor, ..self }
+    }
 }
 
 /// Texte mis en forme d'un nœud, avec son cache de shaping.

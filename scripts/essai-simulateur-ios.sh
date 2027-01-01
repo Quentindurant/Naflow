@@ -7,7 +7,10 @@
 #     (scripts/verifier-capture.py) ;
 #  5. vérifie qu'aucune panique n'est écrite, que l'app tourne encore, et que chaque ligne
 #     `--attendu "texte"` est dans le journal (ex. un console.log de l'app TypeScript).
+# `--taille-texte <catégorie>` règle la taille du texte du simulateur (Dynamic Type, ex.
+# extra-extra-large) avant le lancement, et la remet à « large » (la normale) à la fin.
 # Usage : scripts/essai-simulateur-ios.sh [--projet examples/typescript] [--attendu "texte"]…
+#         [--taille-texte extra-extra-large]
 # Un simulateur n'est pas un iPhone : GPU, mémoire et capteurs diffèrent (verification.md).
 # Sorties dans $SORTIE (par défaut target/ios-simulateur) : journal, capture.
 set -euo pipefail
@@ -15,10 +18,12 @@ cd "$(dirname "$0")/.."
 
 CONSTRUIRE=(--app-seulement)
 ATTENDUS=()
+TAILLE_TEXTE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --projet) CONSTRUIRE+=(--projet "$2"); shift 2 ;;
     --attendu) ATTENDUS+=("$2"); shift 2 ;;
+    --taille-texte) TAILLE_TEXTE="$2"; shift 2 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
 done
@@ -46,6 +51,11 @@ echo "Simulateur : $(xcrun simctl list devices | grep "$UDID")"
 
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b
+if [ -n "$TAILLE_TEXTE" ]; then
+  xcrun simctl ui "$UDID" content_size "$TAILLE_TEXTE"
+  trap 'xcrun simctl ui "$UDID" content_size large || true' EXIT
+  echo "Taille du texte du simulateur : $(xcrun simctl ui "$UDID" content_size)"
+fi
 xcrun simctl install "$UDID" "$APP"
 : > "$JOURNAL"
 xcrun simctl launch --terminate-running-process --stdout="$JOURNAL" --stderr="$JOURNAL" "$UDID" "$BUNDLE_ID"

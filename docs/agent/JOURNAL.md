@@ -12,6 +12,30 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-01 — Taille du texte du système (priorité 10, B-031)
+- Élément : B-031, premier pas de la priorité 10 (accessibilité). B-030 (AccessKit, taille
+  L) demandera une RFC d'abord.
+- Fait :
+  - noyau : `Tree::text_scale` (borné entre 0,5 et 3,5), appliqué à la taille résolue de
+    chaque texte et champ ; un changement remet tous les textes en forme ;
+  - `App::set_text_scale`, `Headless::set_text_scale` ;
+  - Android : `getResources().getConfiguration().fontScale` par JNI (`naflow_android::font_scale`) ;
+  - iOS : `UIFontMetrics.defaultMetrics` (Dynamic Type), bindings sûrs d'`objc2-ui-kit` 0.3 ;
+  - lu au démarrage et à chaque `Focused(true)` ; une ligne « taille du texte du système »
+    dans le journal quand il change ;
+  - CI : émulateur Android réglé à 130 %, simulateur iPhone sur « très grand »
+    (`essai-simulateur-ios.sh --taille-texte`), remis à la normale ensuite.
+- Vérifié ici : 4 tests headless et leur contre-épreuve (les 4 échouent sans la mise à
+  l'échelle) ; `cargo check`/clippy de `naflow-shell` pour Android et le simulateur iOS ;
+  `cargo deny check` (nouvelle dépendance iOS) ; tests de l'espace de travail, clippy, fmt.
+  Captures de la démo à 100, 130 et 200 % regardées (hors dépôt) : le texte grandit et
+  passe à la ligne ; à 200 %, le sous-titre de l'en-tête déborde et le badge « 60 FPS »
+  sort de l'écran (noté dans B-031b).
+- PR : voir ci-dessous.
+- Découvert : B-031b (écrans revus à 200 %, facteur lisible dans un signal).
+- Prochain passage : suite de la priorité 10 (RFC AccessKit pour B-030), ou B-107c si le
+  job iOS reste vert.
+
 ## 2027-01-01 — Refus d'un certificat invalide, bureau et simulateur (priorité 9, B-106e3)
 - Élément : B-106e3. B-107c (job iOS obligatoire) attend : ses deux échecs sur `main`
   (320ce8e, 9f39047) venaient du faux négatif `grep -q` + `pipefail`, corrigé en 2fd4adc ;
