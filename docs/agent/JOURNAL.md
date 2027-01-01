@@ -31,7 +31,10 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Rectificatif du passage précédent : le journal et la PR #106 disaient clippy iOS vérifié
   ici, c'est faux (voir l'entrée B-106e2) ; `CLAUDE.md` et `deploiement/ios.md` disaient
   que `cargo check` iOS marche sans Mac, ce n'est plus vrai depuis `ring` ; corrigés.
-- PR : à venir.
+- Résultat : 15 jobs verts. Sur le simulateur, le système refuse le certificat autosigné
+  (« “127.0.0.1” certificate is not trusted: -67843 », `errSecNotTrusted`), et le
+  certificat valide d'example.com reste accepté.
+- PR : [#107](https://github.com/Quentindurant/Naflow/pull/107), fusionnée (15 jobs verts).
 - Prochain passage : B-107c si le job iOS reste vert, avec `i686-linux-android` dans
   `deny.toml`, puis la priorité 10 (accessibilité).
 
