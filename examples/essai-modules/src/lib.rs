@@ -27,6 +27,30 @@ pub const SITE_ESSAI: &str = "https://example.com/";
 #[cfg(target_os = "ios")]
 pub const TEXTE_ESSAI: &str = "Example Domain";
 
+/// iOS (B-106e3) : un serveur HTTPS au certificat autosigné, lancé par la CI sur le Mac (le
+/// simulateur partage son réseau). `fetch` doit le refuser.
+#[cfg(target_os = "ios")]
+pub const SITE_AUTOSIGNE: &str = "https://127.0.0.1:8443/";
+
+/// `fetch` vers un certificat qu'aucune autorité n'a signé : la requête doit échouer sur le
+/// certificat (pas sur le réseau ni le délai). Le système en juge (ADR 0019).
+#[cfg(target_os = "ios")]
+fn refus_du_certificat_autosigne() -> Result<(), String> {
+    use naflow::modules::fetch::{self, FetchError, Request};
+    let (envoi, recu) = std::sync::mpsc::channel();
+    fetch::fetch(Request::get(SITE_AUTOSIGNE), move |r| {
+        let _ = envoi.send(r);
+    });
+    match recu.recv_timeout(std::time::Duration::from_secs(15)).map_err(|_| "pas de réponse en 15 s".to_string())? {
+        Ok(r) => Err(format!("certificat autosigné accepté (statut {})", r.status)),
+        Err(FetchError::Network(message)) if message.to_lowercase().contains("certificate") => {
+            log::info!("essai modules : HTTPS autosigné refusé par le système : {message}");
+            Ok(())
+        }
+        Err(autre) => Err(format!("refusé, mais pas sur le certificat : {autre}")),
+    }
+}
+
 /// `fetch` (RFC 0007) : une requête vers le site de test de la CI. Elle passe par le vrai
 /// client Rust (thread de travail, sockets du téléphone) ; les certificats racine du système
 /// doivent aussi être lus (sans eux, aucune connexion HTTPS n'aboutirait).
@@ -169,6 +193,8 @@ pub fn essais_vers(site: &str, texte: &str) -> Vec<Essai> {
         Essai { nom: "écran allumé", erreur: ecran_allume().err() },
         Essai { nom: "permissions", erreur: etat_des_permissions().err() },
         Essai { nom: "réseau", erreur: reseau(site, texte).err() },
+        #[cfg(target_os = "ios")]
+        Essai { nom: "certificat invalide", erreur: refus_du_certificat_autosigne().err() },
     ];
     for essai in &essais {
         match essai.erreur {

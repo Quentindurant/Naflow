@@ -44,3 +44,6 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [dev-dependencies]
 # Vérifie que les permissions demandées à l'exécution sont celles déclarées dans le manifeste.
 naflow-config.workspace = true
+# B-106e3 : un certificat autosigné généré pendant le test (aucune clé dans le dépôt), servi
+# par un serveur TLS local, que `fetch` doit refuser.
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }

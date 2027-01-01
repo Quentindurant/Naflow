@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-01 — Refus d'un certificat invalide, bureau et simulateur (priorité 9, B-106e3)
+- Élément : B-106e3. B-107c (job iOS obligatoire) attend : ses deux échecs sur `main`
+  (320ce8e, 9f39047) venaient du faux négatif `grep -q` + `pipefail`, corrigé en 2fd4adc ;
+  depuis, il n'y a que trois passages verts.
+- Fait :
+  - test `certificat_autosigne_refuse`, avec un serveur TLS `rustls` local et un
+    certificat autosigné généré par `rcgen` (dépendance de test) ;
+  - sur iOS, l'app d'essai fait un `fetch` vers `https://127.0.0.1:8443/` et exige une
+    erreur de certificat ;
+  - `scripts/serveur-https-autosigne.sh` sert ce site dans la CI, avec un certificat
+    régénéré à chaque fois et un dossier vide servi.
+- Vérifié ici :
+  - le test, et sa contre-épreuve : avec la vérification désactivée, il échoue ;
+  - le serveur : refusé par `curl` avec vérification (code 60), servi avec `-k` ;
+  - `cargo deny check` passe ; tests de l'espace de travail, clippy, fmt.
+  Le code iOS n'est compilé que par la CI macOS.
+- Rectificatif du passage précédent : le journal et la PR #106 disaient clippy iOS vérifié
+  ici, c'est faux (voir l'entrée B-106e2) ; `CLAUDE.md` et `deploiement/ios.md` disaient
+  que `cargo check` iOS marche sans Mac, ce n'est plus vrai depuis `ring` ; corrigés.
+- PR : à venir.
+- Prochain passage : B-107c si le job iOS reste vert, avec `i686-linux-android` dans
+  `deny.toml`, puis la priorité 10 (accessibilité).
+
 ## 2027-01-01 — `fetch` sur iOS, vérifié sur le simulateur (priorité 9, B-106e2)
 - Élément : B-106e2, la suite de la priorité 9.
 - Constat : iOS ne donne pas la liste de ses certificats racine, il faut passer par
@@ -27,9 +50,14 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - sur iOS, l'app d'essai des modules fait un `fetch` HTTPS vers `https://example.com/` ;
   - `build-ios.sh --projet` accepte une app Rust, et l'essai attend les lignes
     `--attendu` jusqu'à 60 s.
-- Vérifié ici : clippy pour le simulateur iOS ; `cargo deny check` (le refus de la licence
+- Vérifié ici : `cargo deny check` (le refus de la licence
   vu avant, puis passé avec les cibles) ; tests de l'app d'essai et de l'espace de travail.
   Le résultat sur macOS ne se voit que dans la CI.
+- **Rectificatif (2027-01-01, passage suivant)** : la PR disait « clippy pour
+  `aarch64-apple-ios-sim` passe ». C'est faux. Avec `ring` sur iOS, ni `cargo check` ni
+  clippy ne tournent ici : il leur faut `xcrun`, qu'on ne trouve que sur macOS. J'ai mal lu
+  la sortie, qui montrait cette erreur. Le code iOS a été compilé par la CI sur macOS (jobs
+  de compilation et job du simulateur, verts), pas ici.
 - Premier passage du job : **le `fetch` HTTPS réussit sur le simulateur** (« réseau ok »,
   « certificat accepté par le système »). Les modules pas encore faits sur iOS
   (presse-papiers, haptique…) échouent proprement, sans panique. Le job a pourtant échoué

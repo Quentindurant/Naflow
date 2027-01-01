@@ -10,10 +10,10 @@
 
 La compilation finale (édition de liens avec le SDK iOS) et la signature demandent les
 outils d'Apple (Xcode), dont la licence limite l'usage aux ordinateurs Apple. Les
-alternatives sont un Mac dans le cloud ou un runner macOS de GitHub Actions. La CI de
-Naflow vérifie la compilation iOS avec `cargo check`, qui ne demande pas de Mac (seule
-l'édition de liens en demande un). Elle tourne donc sur Linux, car les runners macOS de
-GitHub sont parfois indisponibles.
+alternatives sont un Mac dans le cloud ou un runner macOS de GitHub Actions. Même
+`cargo check` demande désormais un Mac : le client `fetch` (`ring`) compile du C avec les
+outils d'Apple ([ADR 0019](../adr/0019-fetch-ios-confiance-du-systeme.md)). La CI de
+Naflow compile donc iOS sur ses runners macOS, gratuits pour un dépôt public.
 
 ## Prérequis
 
