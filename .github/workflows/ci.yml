@@ -237,14 +237,14 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
-      # B-031 : la taille du texte choisie dans les réglages (Dynamic Type, « très grand » :
-      # corps de 21 pt au lieu de 17) arrive au noyau.
+      # B-031 : la taille du texte choisie dans les réglages (Dynamic Type, « très grand »)
+      # arrive au noyau. UIFontMetrics y agrandit le corps de texte de 18 % (mesuré, #108).
       - name: Démo sur le simulateur iPhone (construction, lancement, journal, capture, taille du texte)
         env:
           SORTIE: ${{ runner.temp }}/ios-simulateur
         run: >-
           scripts/essai-simulateur-ios.sh --taille-texte extra-extra-large
-          --attendu "taille du texte du système : 124 %"
+          --attendu "taille du texte du système : 118 %"
       # B-107b : l'app TypeScript (naflow bundle → esbuild → QuickJS) ; son console.log arrive
       # dans le journal de l'app.
       - name: Exemple TypeScript sur le simulateur iPhone (TypeScript compilé, lancement, journal, capture)
