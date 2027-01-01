@@ -51,7 +51,12 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-027 | ~~Tâches asynchrones + `fetch`~~ → **remonté en B-106** (section web / TypeScript) | | | | |
 | B-028 | ~~Stockage clé-valeur~~ → remplacé par B-074 | Préférences, cache | Test ; Android/iOS : chemin documenté | S | — |
 | B-029 | Thème sombre (suivi du système) et thème réactif | Attendu par les utilisateurs | Captures clair/sombre | S | — |
-| B-030 | Accessibilité via AccessKit (rôles, libellés, actions) | Obligatoire pour 1.0 | Arbre AccessKit testé en headless | L | — |
+| B-030 | Accessibilité via AccessKit (rôles, libellés, actions) : [RFC 0008](../rfc/0008-accessibilite-lecteurs-d-ecran.md), découpée en B-030a à e | Obligatoire pour 1.0 | Voir les phases | L | 🔄 RFC proposée |
+| B-030a | A1 : modèle d'accessibilité dans le noyau (rôles déduits, libellés fusionnés, `accessibility_label`/`hint`/`hidden`/`role`, `TreeUpdate` complet puis incrémental), `Headless::accessibility_tree` ; ADR du choix d'AccessKit | Priorité 10 | Tests headless, action `Click` ; mesure `bench` | M | — |
+| B-030b | A2 : Android, `accesskit_android::InjectingAdapter` (dex embarqué) sur la vue de NativeActivity, actions par la file de l'ADR 0014 | Priorité 10 | `uiautomator dump` sur l'émulateur liste textes et boutons de la démo | M | — |
+| B-030c | A3 : iOS, adaptateur sur la `UIView` de winit | Priorité 10 | Simulateur : lancement, journal ; VoiceOver sur iPhone : manuel | S | — |
+| B-030d | A4 : TypeScript, props de React Native dans `@naflow/ui` ; conversion `aria-label`, `alt`, `aria-hidden`, `h1`… | Priorités 10 et 11 | Tests de conversion, tsc, exemple lu par `uiautomator` | M | — |
+| B-030e | A5 : annonces, régions live, ordre de lecture forcé, regroupements | Priorité 10 | Tests headless | S | — |
 | B-031 | Taille de police système (Dynamic Type / échelle Android) | Accessibilité | Test avec facteur simulé | S | ✅ #108 |
 | B-031b | Écrans prêts pour les grandes tailles de texte. Vu à 200 % sur la démo : le sous-titre de l'en-tête déborde à droite et le badge « 60 FPS » sort de l'écran (ligne sans `flex_shrink`). Revoir la démo et le gabarit à 200 %, exemple de disposition qui passe en colonne, lecture du facteur dans un signal (`text_scale()`) pour agrandir les icônes | Accessibilité | Captures à 100 / 130 / 200 % regardées | S | — |
 | B-032 | ~~Haptique~~ → remplacé par B-073 | Ressenti natif | API + compile sur les deux | S | — |

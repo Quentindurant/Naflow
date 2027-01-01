@@ -61,7 +61,7 @@ tests headless, CI. Détail dans le [CHANGELOG](../CHANGELOG.md).
 - [ ] Navigation : pile d'écrans, onglets, transitions, glisser pour revenir
 - [ ] Saisie : sélection, copier-coller, IME (chinois, japonais, coréen), types de clavier
 - [ ] Multi-touch et gestes (pinch, glisser pour fermer)
-- [ ] Accessibilité : TalkBack et VoiceOver (AccessKit), tailles de police système
+- [ ] Accessibilité : TalkBack et VoiceOver (AccessKit, [RFC 0008](rfc/0008-accessibilite-lecteurs-d-ecran.md)), tailles de police système (faites, B-031)
 - [ ] Comparatif QuickJS / Hermes → ADR (RFC 0004 P3)
 - [ ] Mises à jour OTA signées, `naflow submit android|ios` (RFC 0005 P3)
 

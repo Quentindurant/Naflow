@@ -12,6 +12,29 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-01 — RFC 0008 : lecteurs d'écran avec AccessKit (priorité 10, B-030)
+- Réparation d'abord : sur `main` (48d836f), le job « Compilation aarch64-apple-ios » a été
+  annulé au bout de 15 minutes sans avoir obtenu de runner macOS (aucune étape, pas de nom
+  de runner, pas de journal) ; c'est un incident de GitHub, pas du code. Le job a été
+  relancé une fois.
+- Élément : B-030 (taille L) ; d'après CLAUDE.md, une RFC est exigée avant le code.
+- Fait : RFC 0008 (proposée). Elle couvre le problème, les objectifs, le modèle dans le
+  noyau (rôles déduits, libellés fusionnés, actions par la file de l'ADR 0014), l'API Rust
+  et TypeScript (noms de React Native, conversion de `aria-*`), Android, iOS, les phases A1
+  à A5 (B-030a à e), les alternatives et les questions ouvertes.
+- Vérifié (sources des crates téléchargées, rien n'est ajouté au dépôt) :
+  - versions et licences d'`accesskit` 0.25.2, `accesskit_android` 0.10.0 (`jni` 0.22),
+    `accesskit_ios` 0.3.0 et `accesskit_winit` 0.34.3 (winit 0.30) ; toutes ces licences
+    sont acceptées par `deny.toml` ;
+  - l'adaptateur Android d'`accesskit_winit` lit le champ `mSurfaceView` d'une
+    GameActivity : inutilisable avec notre NativeActivity (ADR 0006) ;
+  - `embedded-dex` charge la classe Java par `InMemoryDexClassLoader` (API 26) ;
+  - les noms de rôles et d'actions cités existent dans `accesskit` 0.25 (`Heading`,
+    `ScrollDown`…).
+- PR : voir ci-dessous.
+- Prochain passage : B-030a (modèle dans le noyau, tests headless, ADR), si la RFC n'est
+  pas refusée par le propriétaire.
+
 ## 2027-01-01 — Taille du texte du système (priorité 10, B-031)
 - Élément : B-031, premier pas de la priorité 10 (accessibilité). B-030 (AccessKit, taille
   L) demandera une RFC d'abord.
