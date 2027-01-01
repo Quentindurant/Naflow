@@ -249,13 +249,18 @@ jobs:
         run: scripts/essai-simulateur-ios.sh --projet examples/typescript --attendu "[js] Accueil affiché"
       # B-106e2, ADR 0019 : `fetch` en HTTPS vers un vrai site, la chaîne de certificats jugée
       # par le système (Security framework) ; les autres modules sont essayés aussi.
+      # B-106e3 : un serveur HTTPS autosigné sur le Mac (certificat généré à chaque fois) ; le
+      # simulateur partage son réseau, et `fetch` doit refuser ce certificat.
       - name: fetch HTTPS sur le simulateur iPhone (app d'essai des modules)
         env:
           SORTIE: ${{ runner.temp }}/ios-simulateur
         run: >-
+          scripts/serveur-https-autosigne.sh 8443 &&
           scripts/essai-simulateur-ios.sh --projet examples/essai-modules
           --attendu "essai modules : réseau ok"
           --attendu "certificat accepté par le système"
+          --attendu "HTTPS autosigné refusé par le système"
+          --attendu "essai modules : certificat invalide ok"
           --attendu "essai modules : terminé"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

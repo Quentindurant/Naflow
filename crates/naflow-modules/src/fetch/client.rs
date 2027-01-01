@@ -283,6 +283,42 @@ mod tests {
         Policy::new(&[], true)
     }
 
+    /// B-106e3 : un serveur HTTPS au certificat autosigné (généré pendant le test, aucune clé
+    /// dans le dépôt) est refusé, car aucune autorité du système ne l'a signé. La requête
+    /// échoue avec une erreur de certificat, sans rien recevoir.
+    #[test]
+    fn certificat_autosigne_refuse() {
+        use std::io::Read;
+        let autosigne = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let cert = autosigne.cert.der().clone();
+        let cle = rustls_pki_types::PrivateKeyDer::Pkcs8(autosigne.signing_key.serialize_der().into());
+        let config = rustls::ServerConfig::builder_with_provider(crypto())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], cle)
+            .unwrap();
+        let ecoute = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        let (recu, recus) = mpsc::channel();
+        std::thread::spawn(move || {
+            let (tcp, _) = ecoute.accept().unwrap();
+            let connexion = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+            let mut tls = rustls::StreamOwned::new(connexion, tcp);
+            let mut octet = [0u8; 1];
+            // Le client abandonne la poignée de main : rien ne doit arriver.
+            let _ = recu.send(tls.read(&mut octet).map(|n| n > 0).unwrap_or(false));
+        });
+        let r = perform(&dev(), Request::get(format!("https://localhost:{port}/")));
+        match r {
+            Err(FetchError::Network(message)) => {
+                assert!(message.to_lowercase().contains("certificate"), "erreur de certificat attendue : {message}")
+            }
+            autre => panic!("le certificat autosigné devait être refusé : {autre:?}"),
+        }
+        assert!(!recus.recv_timeout(Duration::from_secs(5)).unwrap_or(false), "aucune requête n'est partie");
+    }
+
     #[test]
     fn get_json_et_statuts() {
         let (port, recu) = serveur(vec![

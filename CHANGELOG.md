@@ -10,6 +10,11 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Un certificat invalide est refusé, vérifié** (B-106e3).
+  - Sur le bureau, un test sert du HTTPS avec un certificat autosigné généré pendant le
+    test (aucune clé dans le dépôt) ; `fetch` doit le refuser.
+  - Sur le simulateur iPhone, la CI fait de même avec un serveur local
+    (`scripts/serveur-https-autosigne.sh`), et le système doit refuser le certificat.
 - **`fetch` sur iOS** (B-106e2, [ADR 0019](docs/adr/0019-fetch-ios-confiance-du-systeme.md)).
   - Le client HTTP (`ureq`, `rustls`, `ring`) tourne aussi sur iOS. Chaque chaîne de
     certificats y est jugée par le système (Security framework, `SecTrust`), puisque iOS ne
