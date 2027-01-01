@@ -60,8 +60,14 @@ cat "$JOURNAL"
 echo "------------------------"
 grep -q "naflow : première image affichée" "$JOURNAL" || { echo "❌ pas de première image en 2 minutes"; exit 1; }
 if grep -q "panicked" "$JOURNAL"; then echo "❌ panique dans l'app"; exit 1; fi
+# Chaque ligne attendue : jusqu'à 60 s (les essais de l'app peuvent venir après la première
+# image, comme une requête réseau).
 for attendu in "${ATTENDUS[@]+"${ATTENDUS[@]}"}"; do
-  grep -qF "$attendu" "$JOURNAL" || { echo "❌ absent du journal : $attendu"; exit 1; }
+  for _ in $(seq 1 60); do
+    grep -qF "$attendu" "$JOURNAL" && break
+    sleep 1
+  done
+  grep -qF "$attendu" "$JOURNAL" || { echo "❌ absent du journal : $attendu"; cat "$JOURNAL"; exit 1; }
   echo "✅ dans le journal : $attendu"
 done
 

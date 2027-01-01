@@ -129,7 +129,7 @@ et échoue sur un hôte qui n'est pas déclaré ici (voir
 
 En Rust, `naflow::modules::fetch::fetch(Request, rappel)` envoie la requête sur un thread
 de travail. Le rappel reçoit la réponse sur le thread de l'interface, à la frame suivante
-(desktop et Android ; iOS à venir). Une app Rust appelle
+(desktop, Android et iOS). Une app Rust appelle
 `naflow::modules::fetch::configure(Policy::new(&hotes, cfg!(debug_assertions)))` au
 démarrage. En TypeScript, c'est le `fetch`
 global (voir [typescript.md](typescript.md#réseau--fetch)). L'app installe ces réglages à son

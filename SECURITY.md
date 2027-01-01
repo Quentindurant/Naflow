@@ -46,8 +46,9 @@ rétroportage sur les anciennes séries.
     `Sec-*`, fins de ligne) ; corps envoyé (1 Mio), en-têtes (64 Kio) et réponse
     (10 Mio par défaut) bornés ; délais de 10 s pour la connexion et de 30 s en tout ;
     6 requêtes simultanées ;
-  - ni cookies, ni proxy implicite. Certificats racine du système (`rustls`, `ring`).
-    Client sur desktop pour l'instant, Android et iOS en phase F2.
+  - ni cookies, ni proxy implicite. Confiance TLS du système : ses certificats racine
+    (`rustls`, `ring`) sur desktop et Android, le Security framework (`SecTrust`) sur iOS
+    (ADR 0019).
 - **Analyse d'un dépôt tiers** (`naflow analyser`, `naflow init`, B-066) :
   - rien n'est lu hors de la racine du dépôt (celle du monorepo, sinon le projet). Les
     chemins sont canonicalisés, liens symboliques sortants compris ;
@@ -72,6 +73,9 @@ rétroportage sur les anciennes séries.
 - **cargo-deny** en CI (job « Sécurité », règles dans [deny.toml](deny.toml)) :
   - toute faille connue de la base [RustSec](https://rustsec.org) fait échouer la CI ;
   - seules les licences compatibles MIT/Apache-2.0 sont acceptées ;
+  - les cibles vérifiées sont celles que Naflow construit (`[graph] targets` : desktop,
+    Android, iOS) ; une dépendance propre à une autre cible n'entre dans aucun binaire
+    (ADR 0019) ;
   - seules les crates de crates.io sont acceptées (pas de dépôt git ni de registre inconnu) ;
   - pas de version « joker » (`*`).
 - **Dependabot** propose chaque semaine les mises à jour des crates et des actions GitHub.

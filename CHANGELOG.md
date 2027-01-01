@@ -10,6 +10,13 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **`fetch` sur iOS** (B-106e2, [ADR 0019](docs/adr/0019-fetch-ios-confiance-du-systeme.md)).
+  - Le client HTTP (`ureq`, `rustls`, `ring`) tourne aussi sur iOS. Chaque chaîne de
+    certificats y est jugée par le système (Security framework, `SecTrust`), puisque iOS ne
+    donne pas la liste de ses autorités.
+  - La CI le vérifie sur le simulateur iPhone, avec un `fetch` HTTPS vers un vrai site.
+  - `deny.toml` vérifie désormais les cibles que Naflow construit, et la compilation iOS de
+    la CI passe sur macOS (`ring` compile du C).
 - **L'app TypeScript lancée sur un simulateur iPhone en CI** (B-107b).
   - Le job « iOS sur simulateur » lance aussi `examples/typescript`. Il vérifie la première
     image à la taille de l'écran, et que le `console.log` de l'app arrive dans son journal.

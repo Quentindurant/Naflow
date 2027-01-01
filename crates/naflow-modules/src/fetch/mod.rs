@@ -17,11 +17,11 @@ use std::time::Duration;
 
 use url::Url;
 
-#[cfg(not(target_os = "ios"))]
 pub(crate) mod client;
 
 /// Nombre de certificats racine du système chargés pour TLS (diagnostic ; 0 : aucune
-/// connexion HTTPS ne peut aboutir).
+/// connexion HTTPS ne peut aboutir). Pas sur iOS, qui ne donne pas la liste de ses autorités :
+/// c'est le système qui juge chaque chaîne (ADR 0019).
 #[cfg(not(target_os = "ios"))]
 pub fn root_certificate_count() -> usize {
     client::root_certs().len()
@@ -131,12 +131,11 @@ static TRANSPORT: std::sync::OnceLock<Transport> = std::sync::OnceLock::new();
 /// réseau de la plateforme. Sans elle, `fetch` refuse tout : le module n'est pas déclaré dans
 /// `naflow.toml`.
 pub fn configure(policy: Policy) {
-    #[cfg(not(target_os = "ios"))]
     let _ = TRANSPORT.set(client::spawn);
     POLICY.with(|p| *p.borrow_mut() = Some(policy));
 }
 
-/// Le client réseau installé par [`configure`], ou `Unsupported` (iOS : phase F2).
+/// Le client réseau installé par [`configure`], ou `Unsupported` s'il ne l'est pas.
 pub(crate) fn send(policy: &Policy, request: Request, done: Callback) {
     match TRANSPORT.get() {
         Some(transport) => transport(policy, request, done),

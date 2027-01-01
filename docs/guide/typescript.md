@@ -276,10 +276,10 @@ if (r.ok) produits.set(await r.json());
   `@naflow/ui`. Le code qui les utilise sans import passe `tsc`. Ces types remplacent ceux
   du navigateur : n'ajoutez pas `"DOM"` à `lib` dans `tsconfig.json` (l'app native n'a pas
   de DOM, et les deux déclarations se contrediraient).
-- **Desktop et Android** (certificats racine du système,
-  [ADR 0016](../adr/0016-fetch-android-certificats-et-liaison.md)). iOS arrive avec la suite
-  de la phase F2 ; jusque-là, la promesse y est rejetée (« pas encore disponible sur cette
-  plateforme »).
+- **Desktop, Android et iOS** : confiance TLS du système, avec ses certificats racine sur
+  desktop et Android ([ADR 0016](../adr/0016-fetch-android-certificats-et-liaison.md)), et
+  le Security framework sur iOS ([ADR 0019](../adr/0019-fetch-ios-confiance-du-systeme.md)).
+  iOS est vérifié sur le simulateur par la CI, pas encore sur un iPhone réel.
 - Une app qui ne déclare pas `fetch` ne l'embarque pas : le client réseau (`rustls`, `ring`)
   n'est lié que si l'app l'installe (+24 Ko au lieu de +0,9 Mo sur l'APK de la démo).
 
