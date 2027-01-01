@@ -30,6 +30,12 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié ici : clippy pour le simulateur iOS ; `cargo deny check` (le refus de la licence
   vu avant, puis passé avec les cibles) ; tests de l'app d'essai et de l'espace de travail.
   Le résultat sur macOS ne se voit que dans la CI.
+- Premier passage du job : **le `fetch` HTTPS réussit sur le simulateur** (« réseau ok »,
+  « certificat accepté par le système »). Les modules pas encore faits sur iOS
+  (presse-papiers, haptique…) échouent proprement, sans panique. Le job a pourtant échoué
+  sur « l'app s'est arrêtée », à tort : `launchctl list | grep -q` sous `set -o pipefail`
+  renvoie 141 (SIGPIPE) dès que grep s'arrête avant la fin de la liste. C'était plus long
+  avec trois apps lancées. Reproduit ici (141 en tube, 0 avec une variable), puis corrigé.
 - PR : à venir.
 - Prochain passage : B-107c (rendre le job iOS obligatoire), puis la priorité 10
   (accessibilité).

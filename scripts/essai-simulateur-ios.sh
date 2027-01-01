@@ -77,6 +77,12 @@ xcrun simctl io "$UDID" screenshot "$CAPTURE"
 TAILLE=$(sed -n 's/.*naflow : première image affichée (\([0-9]*\)×\([0-9]*\) px).*/\1x\2/p' "$JOURNAL" | head -n 1)
 python3 -I scripts/verifier-capture.py "$CAPTURE" 0.12 "$TAILLE"
 
-# Toujours en vie après la capture.
-xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID" || { echo "❌ l'app s'est arrêtée"; exit 1; }
+# Toujours en vie après la capture. La liste est lue d'abord : avec `set -o pipefail`,
+# `… | grep -q` échouerait quand grep s'arrête au premier résultat (SIGPIPE de launchctl).
+PROCESSUS=$(xcrun simctl spawn "$UDID" launchctl list)
+if ! grep -qF "$BUNDLE_ID" <<<"$PROCESSUS"; then
+  echo "❌ l'app s'est arrêtée"
+  grep -F "UIKitApplication" <<<"$PROCESSUS" || true
+  exit 1
+fi
 echo "✅ $BUNDLE_ID lancée sur le simulateur iPhone : première image, capture plein écran, pas de panique"
