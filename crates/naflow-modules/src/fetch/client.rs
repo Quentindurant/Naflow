@@ -1,6 +1,8 @@
-//! Le client HTTP de `fetch` sur desktop (B-106b2a) et Android (B-106e1) : `ureq` + `rustls`
-//! (`ring`), avec les certificats racine du système. Bloquant : il tourne sur un thread de
-//! travail, jamais sur celui de l'interface.
+//! Le client HTTP de `fetch` sur desktop (B-106b2a), Android (B-106e1) et iOS (B-106e2) :
+//! `ureq` + `rustls` (`ring`). La confiance TLS vient du système : ses certificats racine sur
+//! desktop et Android, le Security framework (`SecTrust`) sur iOS, qui ne donne pas la liste
+//! de ses autorités (ADR 0019). Bloquant : il tourne sur un thread de travail, jamais sur
+//! celui de l'interface.
 //!
 //! Les redirections ne sont **pas** suivies par `ureq` : chacune repasse par
 //! [`Policy::check_redirect`] (hôte déclaré, pas de https→http, `Authorization` retiré au
@@ -15,6 +17,7 @@ use super::{FetchError, Policy, Request, Response, CONNECT_TIMEOUT, MAX_RESPONSE
 /// Les certificats racine du système, lus une fois. Un certificat illisible est ignoré ;
 /// sans aucun, la connexion TLS échoue avec une erreur claire (pas de repli sur une liste
 /// embarquée).
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn root_certs() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
     static ROOTS: OnceLock<Arc<Vec<ureq::tls::Certificate<'static>>>> = OnceLock::new();
     ROOTS
@@ -25,7 +28,7 @@ pub(crate) fn root_certs() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
 }
 
 /// Desktop : le magasin du système (`rustls-native-certs`).
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn system_roots() -> Vec<Vec<u8>> {
     rustls_native_certs::load_native_certs().certs.iter().map(|c| c.as_ref().to_vec()).collect()
 }
@@ -66,11 +69,24 @@ fn crypto() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
+/// Desktop et Android : les certificats racine du système.
+#[cfg(not(target_os = "ios"))]
+fn trust() -> ureq::tls::RootCerts {
+    ureq::tls::RootCerts::Specific(root_certs())
+}
+
+/// iOS : chaque chaîne est jugée par le système (Security framework, `SecTrust`), avec ses
+/// autorités et celles qu'y a ajoutées un profil de gestion (ADR 0019).
+#[cfg(target_os = "ios")]
+fn trust() -> ureq::tls::RootCerts {
+    ureq::tls::RootCerts::PlatformVerifier
+}
+
 fn agent(remaining: std::time::Duration) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(crypto())
-        .root_certs(ureq::tls::RootCerts::Specific(root_certs()))
+        .root_certs(trust())
         .build();
     ureq::Agent::config_builder()
         .tls_config(tls)

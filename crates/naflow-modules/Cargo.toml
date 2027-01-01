@@ -12,18 +12,15 @@ rust-version.workspace = true
 serde_json = { version = "1", optional = true }
 # `fetch` (RFC 0007) : adresses lues par la politique (déjà dans l'arbre, via la CLI et la coque web).
 url = "2.5"
-
-[features]
-json = ["dep:serde_json"]
-
-# `fetch` (RFC 0007) : client HTTP sur desktop et Android (iOS : à venir). Sans les
-# fonctionnalités par défaut (`webpki-roots`, `aws-lc-rs`) : certificats du système et
-# cryptographie `ring` (ni cmake ni NASM).
-[target.'cfg(not(target_os = "ios"))'.dependencies]
+# `fetch` (RFC 0007) : client HTTP. Sans les fonctionnalités par défaut (`webpki-roots`,
+# `aws-lc-rs`) : certificats du système et cryptographie `ring` (ni cmake ni NASM).
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Android : les certificats du magasin du système, lus en PEM (ADR 0016).
 rustls-pki-types = { version = "1", features = ["std"] }
+
+[features]
+json = ["dep:serde_json"]
 
 # Desktop : certificats racine du système (`rustls-platform-verifier` tirerait
 # `webpki-root-certs`, sous une licence absente de deny.toml).
@@ -36,8 +33,11 @@ android_system_properties = "0.1.7"
 # API Java (presse-papiers…) : tout le JNI est dans naflow-android, cette crate reste sans `unsafe`.
 naflow-android.workspace = true
 
-# iOS : Foundation (NSBundle, NSProcessInfo), déjà présent via wgpu/winit.
+# iOS : Foundation (NSBundle, NSProcessInfo), déjà présent via wgpu/winit. `fetch` : la
+# confiance TLS est décidée par le système (Security framework, `SecTrust`), par le
+# vérificateur de plateforme de ureq ; iOS ne donne pas la liste de ses autorités (ADR 0019).
 [target.'cfg(target_os = "ios")'.dependencies]
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSProcessInfo", "NSString", "NSDictionary"] }
 

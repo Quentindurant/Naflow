@@ -13,12 +13,24 @@ use naflow::modules::{clipboard, keep_awake, linking, permissions, Error, Permis
 use naflow::prelude::*;
 
 /// Le site de test que la CI sert sur la machine hôte (`10.0.2.2` vu de l'émulateur).
+#[cfg(not(target_os = "ios"))]
 pub const SITE_ESSAI: &str = "http://10.0.2.2:8765/index.html";
+/// Le texte que contient [`SITE_ESSAI`].
+#[cfg(not(target_os = "ios"))]
+pub const TEXTE_ESSAI: &str = "Accueil Naflow essai";
+
+/// iOS (simulateur de la CI, B-106e2) : un vrai site en HTTPS, pour que la chaîne de
+/// certificats soit jugée par le système (Security framework, ADR 0019).
+#[cfg(target_os = "ios")]
+pub const SITE_ESSAI: &str = "https://example.com/";
+/// Le texte que contient [`SITE_ESSAI`].
+#[cfg(target_os = "ios")]
+pub const TEXTE_ESSAI: &str = "Example Domain";
 
 /// `fetch` (RFC 0007) : une requête vers le site de test de la CI. Elle passe par le vrai
 /// client Rust (thread de travail, sockets du téléphone) ; les certificats racine du système
 /// doivent aussi être lus (sans eux, aucune connexion HTTPS n'aboutirait).
-fn reseau(site: &str) -> Result<(), String> {
+fn reseau(site: &str, texte: &str) -> Result<(), String> {
     use naflow::modules::fetch::{self, Policy, Request};
     // App d'essai : mode développement explicite, pour joindre 10.0.2.2 en http (un build de
     // publication le refuse, comme il se doit).
@@ -31,8 +43,11 @@ fn reseau(site: &str) -> Result<(), String> {
         .recv_timeout(std::time::Duration::from_secs(15))
         .map_err(|_| "pas de réponse en 15 s".to_string())?
         .map_err(|e| e.to_string())?;
-    if reponse.status != 200 || !String::from_utf8_lossy(&reponse.body).contains("Accueil Naflow essai") {
+    if reponse.status != 200 || !String::from_utf8_lossy(&reponse.body).contains(texte) {
         return Err(format!("réponse inattendue : statut {}", reponse.status));
+    }
+    if site.starts_with("https://") {
+        log::info!("essai modules : HTTPS {site} : certificat accepté par le système");
     }
     #[cfg(not(target_os = "ios"))]
     {
@@ -142,18 +157,18 @@ fn etat_des_permissions() -> Result<(), String> {
 
 /// Lance tous les essais et les journalise.
 pub fn essais() -> Vec<Essai> {
-    essais_vers(SITE_ESSAI)
+    essais_vers(SITE_ESSAI, TEXTE_ESSAI)
 }
 
-/// Les essais, le réseau joignant `site` (une page qui contient « Accueil Naflow essai »).
-pub fn essais_vers(site: &str) -> Vec<Essai> {
+/// Les essais, le réseau joignant `site` (une page qui contient `texte`).
+pub fn essais_vers(site: &str, texte: &str) -> Vec<Essai> {
     let essais = vec![
         Essai { nom: "presse-papiers", erreur: presse_papiers().err() },
         Essai { nom: "haptique", erreur: retour_haptique().err() },
         Essai { nom: "liens", erreur: liens().err() },
         Essai { nom: "écran allumé", erreur: ecran_allume().err() },
         Essai { nom: "permissions", erreur: etat_des_permissions().err() },
-        Essai { nom: "réseau", erreur: reseau(site).err() },
+        Essai { nom: "réseau", erreur: reseau(site, texte).err() },
     ];
     for essai in &essais {
         match essai.erreur {
@@ -305,7 +320,7 @@ mod tests {
             write!(flux, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corps}", corps.len())
                 .unwrap();
         });
-        for essai in essais_vers(&site) {
+        for essai in essais_vers(&site, "Accueil Naflow essai") {
             assert_eq!(essai.erreur, None, "{}", essai.ligne());
         }
     }

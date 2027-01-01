@@ -4,6 +4,23 @@
 
 [graph]
 all-features = true
+# Les cibles que Naflow construit (CI et `naflow build`), et celles des postes de
+# développement. Une dépendance propre à une autre cible (ex. `wasm32`) n'est jamais
+# compilée : elle n'est pas vérifiée (ADR 0019). Ajouter ici toute nouvelle cible.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  "aarch64-linux-android",
+  "armv7-linux-androideabi",
+  "x86_64-linux-android",
+  "aarch64-apple-ios",
+  "aarch64-apple-ios-sim",
+  "x86_64-apple-ios",
+]
 
 [advisories]
 # Base RustSec : toute faille connue fait échouer la CI.

@@ -12,6 +12,28 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-01 — `fetch` sur iOS, vérifié sur le simulateur (priorité 9, B-106e2)
+- Élément : B-106e2, la suite de la priorité 9.
+- Constat : iOS ne donne pas la liste de ses certificats racine, il faut passer par
+  `SecTrust`. ureq 3 n'accepte pas de vérificateur fourni par l'app, seulement sa
+  fonctionnalité `platform-verifier` (`rustls-platform-verifier`). Sur Apple, celle-ci
+  n'a ni JNI ni composant Java, mais elle tire `webpki-root-certs` (CDLA) pour `wasm32`.
+  `cargo deny`, qui vérifiait toutes les cibles, la refusait.
+- Fait ([ADR 0019](../adr/0019-fetch-ios-confiance-du-systeme.md)) :
+  - `platform-verifier` de ureq est activée pour iOS seulement ;
+  - `deny.toml` se limite aux cibles construites (`[graph] targets`), sans élargir la
+    liste des licences ;
+  - les compilations iOS de la CI passent sur macOS, parce que `ring` compile du C ;
+  - sur iOS, l'app d'essai des modules fait un `fetch` HTTPS vers `https://example.com/` ;
+  - `build-ios.sh --projet` accepte une app Rust, et l'essai attend les lignes
+    `--attendu` jusqu'à 60 s.
+- Vérifié ici : clippy pour le simulateur iOS ; `cargo deny check` (le refus de la licence
+  vu avant, puis passé avec les cibles) ; tests de l'app d'essai et de l'espace de travail.
+  Le résultat sur macOS ne se voit que dans la CI.
+- PR : à venir.
+- Prochain passage : B-107c (rendre le job iOS obligatoire), puis la priorité 10
+  (accessibilité).
+
 ## 2026-12-31 — L'app TypeScript sur le simulateur iPhone (priorité 9, B-107b)
 - Élément : B-107b, la suite de la priorité 9.
 - Fait :

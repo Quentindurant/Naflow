@@ -182,8 +182,9 @@ jobs:
           - { os: ubuntu-24.04, target: aarch64-linux-android }
           - { os: ubuntu-24.04, target: armv7-linux-androideabi }
           - { os: ubuntu-24.04, target: x86_64-linux-android }
-          - { os: ubuntu-24.04, target: aarch64-apple-ios }
-          - { os: ubuntu-24.04, target: aarch64-apple-ios-sim }
+          # macOS : `ring` (client `fetch`, ADR 0019) compile du C avec les outils d'Apple.
+          - { os: macos-latest, target: aarch64-apple-ios }
+          - { os: macos-latest, target: aarch64-apple-ios-sim }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
@@ -246,6 +247,16 @@ jobs:
         env:
           SORTIE: ${{ runner.temp }}/ios-simulateur
         run: scripts/essai-simulateur-ios.sh --projet examples/typescript --attendu "[js] Accueil affiché"
+      # B-106e2, ADR 0019 : `fetch` en HTTPS vers un vrai site, la chaîne de certificats jugée
+      # par le système (Security framework) ; les autres modules sont essayés aussi.
+      - name: fetch HTTPS sur le simulateur iPhone (app d'essai des modules)
+        env:
+          SORTIE: ${{ runner.temp }}/ios-simulateur
+        run: >-
+          scripts/essai-simulateur-ios.sh --projet examples/essai-modules
+          --attendu "essai modules : réseau ok"
+          --attendu "certificat accepté par le système"
+          --attendu "essai modules : terminé"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

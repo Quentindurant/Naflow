@@ -6,8 +6,9 @@
 #             ou `x86_64-apple-ios` (Mac Intel) ; Node pour une app TypeScript.
 # Usage : scripts/build-ios.sh [options] [appareil-simulé]     ex. scripts/build-ios.sh "iPhone 15"
 #   --app-seulement     assemble et signe l'app, sans la lancer (son chemin sur la dernière ligne)
-#   --projet <dossier>  une app TypeScript (ex. examples/typescript) au lieu de la démo : son
-#                       TypeScript est compilé par `naflow bundle`, puis son binaire par cargo
+#   --projet <dossier>  une autre app que la démo : une app TypeScript (ex. examples/typescript,
+#                       son TypeScript compilé par `naflow bundle`) ou une app Rust
+#                       (ex. examples/essai-modules), puis son binaire par cargo
 #   --id <identifiant>  identifiant de l'app (par défaut : dev.naflow.demo, ou celui du projet)
 #   --nom <nom>         nom affiché (par défaut : celui du projet)
 # Pour un vrai iPhone : il faut signer avec ton équipe Apple (voir docs/deploiement/ios.md).
@@ -43,14 +44,19 @@ if [ -z "$PROJET" ]; then
   NOM="${NOM:-Naflow Démo}"
   cargo build -p naflow-demo --bin "$BIN" --release --target "$TARGET"
 else
-  # Une app TypeScript : projet autonome (son propre Cargo.toml), versions de l'espace de
-  # travail (Cargo.lock), comme la CI le fait pour l'APK.
+  PAQUET=$(sed -n '/^\[package\]/,/^\[/s/^name = "\(.*\)"/\1/p' "$PROJET/Cargo.toml" | head -1)
   BIN=$(sed -n '/^\[\[bin\]\]/,/^\[/s/^name = "\(.*\)"/\1/p' "$PROJET/Cargo.toml" | head -1)
+  BIN="${BIN:-$PAQUET}"
   APP_NAME="$BIN"
   BUNDLE_ID="${BUNDLE_ID:-$(sed -nE 's/^(identifiant|id) *= *"(.*)"/\2/p' "$PROJET/naflow.toml" | head -1)}"
   NOM="${NOM:-$(sed -nE 's/^(nom|name) *= *"(.*)"/\2/p' "$PROJET/naflow.toml" | head -1)}"
-  cargo run -q -p naflow-cli --release -- -C "$PROJET" bundle
-  [ -f "$PROJET/Cargo.lock" ] || cp Cargo.lock "$PROJET/"
+  if [ -f "$PROJET/app/page.tsx" ]; then
+    # Une app TypeScript : projet autonome (son propre Cargo.toml), versions de l'espace de
+    # travail (Cargo.lock), comme la CI le fait pour l'APK.
+    cargo run -q -p naflow-cli --release -- -C "$PROJET" bundle
+    [ -f "$PROJET/Cargo.lock" ] || cp Cargo.lock "$PROJET/"
+  fi
+  # Une app Rust de l'espace de travail (ex. examples/essai-modules) ou l'app TypeScript.
   cargo build --manifest-path "$PROJET/Cargo.toml" --bin "$BIN" --release --target "$TARGET"
 fi
 
