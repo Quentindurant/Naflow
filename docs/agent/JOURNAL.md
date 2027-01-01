@@ -31,7 +31,8 @@ Une entrée par passage, **la plus récente en haut**. Format :
   - `embedded-dex` charge la classe Java par `InMemoryDexClassLoader` (API 26) ;
   - les noms de rôles et d'actions cités existent dans `accesskit` 0.25 (`Heading`,
     `ScrollDown`…).
-- PR : voir ci-dessous.
+- PR : [#109](https://github.com/Quentindurant/Naflow/pull/109), fusionnée (15 jobs verts).
+  La RFC reste « proposée » : le propriétaire peut la refuser ou l'amender.
 - Prochain passage : B-030a (modèle dans le noyau, tests headless, ADR), si la RFC n'est
   pas refusée par le propriétaire.
 
