@@ -31,7 +31,11 @@ Une entrée par passage, **la plus récente en haut**. Format :
   Captures de la démo à 100, 130 et 200 % regardées (hors dépôt) : le texte grandit et
   passe à la ligne ; à 200 %, le sous-titre de l'en-tête déborde et le badge « 60 FPS »
   sort de l'écran (noté dans B-031b).
-- PR : voir ci-dessous.
+- Résultat : 15 jobs verts. Premier essai iOS rouge : j'attendais 124 % (table des
+  tailles d'Apple, 21/17) ; `UIFontMetrics` donne en fait 118 % pour « très grand ».
+  L'attendu a été corrigé avec la valeur mesurée. Sur l'émulateur Android 14 :
+  « taille du texte du système : 130 % » ; sur le simulateur iPhone : « 118 % ».
+- PR : [#108](https://github.com/Quentindurant/Naflow/pull/108), fusionnée (15 jobs verts).
 - Découvert : B-031b (écrans revus à 200 %, facteur lisible dans un signal).
 - Prochain passage : suite de la priorité 10 (RFC AccessKit pour B-030), ou B-107c si le
   job iOS reste vert.
