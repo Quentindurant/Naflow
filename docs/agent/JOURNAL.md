@@ -36,7 +36,9 @@ Une entrée par passage, **la plus récente en haut**. Format :
   sur « l'app s'est arrêtée », à tort : `launchctl list | grep -q` sous `set -o pipefail`
   renvoie 141 (SIGPIPE) dès que grep s'arrête avant la fin de la liste. C'était plus long
   avec trois apps lancées. Reproduit ici (141 en tube, 0 avec une variable), puis corrigé.
-- PR : à venir.
+- Deuxième passage : 15 jobs verts, les trois apps passent sur le simulateur. J'ai regardé
+  la capture de l'app d'essai : texte affiché sous la Dynamic Island.
+- PR : [#106](https://github.com/Quentindurant/Naflow/pull/106), fusionnée (15 jobs verts).
 - Prochain passage : B-107c (rendre le job iOS obligatoire), puis la priorité 10
   (accessibilité).
 
