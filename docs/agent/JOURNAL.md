@@ -28,7 +28,11 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié ici : compilation et clippy Android, `cargo deny check`, APK construit
   (4 710 763 octets, +160 Ko), tests de l'espace de travail. Pas d'émulateur ici (pas de
   KVM) : la CI est la première à lancer l'app avec l'adaptateur.
-- PR : voir ci-dessous.
+- Résultat : 15 jobs verts du premier coup. Sur l'émulateur Android 14, l'adaptateur est
+  posé sur `NativeActivity$NativeContentView` ; `uiautomator dump` voit 29 nœuds de la
+  démo, dont 5 boutons (« Augmenter », « Diminuer », les onglets…), l'interrupteur
+  « Ressort rebondissant » et les titres de section.
+- PR : [#111](https://github.com/Quentindurant/Naflow/pull/111), fusionnée (15 jobs verts).
 - Découvert : B-030b2 (exploration au toucher avec NativeActivity, double appui sur
   l'émulateur, envoi seulement si l'arbre a changé).
 

@@ -1,6 +1,6 @@
 # RFC 0008 — Accessibilité : lecteurs d'écran (TalkBack, VoiceOver) avec AccessKit
 
-- **Statut** : Proposée ; A1 faite (B-030a, #110 : modèle du noyau, [ADR 0020](../adr/0020-accessibilite-accesskit.md))
+- **Statut** : Proposée ; A1 faite (B-030a, #110 : modèle du noyau ; A2 faite : B-030b, #111, Android vérifié par `uiautomator` sur l'émulateur, [ADR 0020](../adr/0020-accessibilite-accesskit.md))
 - **Date** : 2027-01-01
 - **Version cible** : 0.5 → 0.7 (obligatoire pour la 1.0, voir la [feuille de route](../roadmap.md))
 - **Backlog** : B-030 (découpé en B-030a à B-030e, section 4), priorité n° 10 de
