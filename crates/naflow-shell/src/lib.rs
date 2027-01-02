@@ -68,6 +68,8 @@ struct Shell<F> {
     mouse_down: bool,
     primary_touch: Option<u64>,
     ime_on: bool,
+    /// Lecteurs d'écran (TalkBack ; ADR 0020).
+    a11y: accessibilite::Lecteur,
 }
 
 impl<F, V> Shell<F>
@@ -137,6 +139,7 @@ where
         if self.app.is_none() {
             let build = self.build.take().expect("vue racine");
             self.app = Some(App::new(build));
+            self.a11y.installer();
         }
         let app = self.app.as_mut().unwrap();
         app.resize(size.width, size.height, window.scale_factor() as f32);
@@ -174,6 +177,7 @@ where
         gpu.queue.submit([enc.finish()]);
         s.window.pre_present_notify();
         gpu.queue.present(frame);
+        self.a11y.mettre_a_jour();
         // Repère observable par la CI (journal du simulateur iOS, logcat) : l'app a dessiné.
         static FIRST_FRAME: std::sync::Once = std::sync::Once::new();
         FIRST_FRAME.call_once(|| {
@@ -475,6 +479,77 @@ fn apply_text_scale(app: &mut App) {
     }
 }
 
+/// Lecteurs d'écran : l'arbre d'accessibilité du noyau ([`naflow_core::a11y`]) transmis au
+/// système par l'adaptateur d'AccessKit ([ADR 0020]).
+///
+/// Le système interroge l'accessibilité depuis son propre thread (le thread UI de Java sur
+/// Android), alors que l'arbre appartient au thread de l'interface. Les rappels ne touchent
+/// donc jamais à l'arbre : l'activation répond « pas encore » (AccessKit affiche une racine
+/// provisoire) et demande une frame ; après chaque frame, la coque envoie l'arbre complet
+/// (`update_if_active` : rien à faire tant qu'aucun service d'accessibilité n'est actif).
+/// Les actions (double appui) passent par la file de l'ADR 0014.
+///
+/// [ADR 0020]: https://github.com/Quentindurant/Naflow/blob/main/docs/adr/0020-accessibilite-accesskit.md
+mod accessibilite {
+    #[cfg(target_os = "android")]
+    use naflow_core::a11y::accesskit;
+
+    #[derive(Default)]
+    pub(crate) struct Lecteur {
+        #[cfg(target_os = "android")]
+        adaptateur: Option<naflow_android::AccessibilityAdapter>,
+    }
+
+    #[cfg(target_os = "android")]
+    struct Activation(naflow_core::ui::UiHandle);
+
+    #[cfg(target_os = "android")]
+    impl accesskit::ActivationHandler for Activation {
+        fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> {
+            log::info!("accessibilité : service actif, envoi de l'arbre");
+            // Une frame suivra : l'arbre complet part après elle.
+            self.0.post(|| naflow_core::tree::with_tree(|t| t.needs_paint = true));
+            None
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    struct Actions(naflow_core::ui::UiHandle);
+
+    #[cfg(target_os = "android")]
+    impl accesskit::ActionHandler for Actions {
+        fn do_action(&mut self, request: accesskit::ActionRequest) {
+            let (cible, action) = (request.target_node, request.action);
+            self.0.post(move || {
+                let fait = naflow_core::a11y::node_id(cible).is_some_and(|id| naflow_core::a11y::perform(id, action));
+                log::info!("accessibilité : action {action:?} {}", if fait { "faite" } else { "ignorée" });
+            });
+        }
+    }
+
+    impl Lecteur {
+        /// Pose l'adaptateur (une fois par app), sur le thread de l'interface.
+        pub(crate) fn installer(&mut self) {
+            #[cfg(target_os = "android")]
+            if self.adaptateur.is_none() {
+                let ui = naflow_core::ui::handle();
+                match naflow_android::install_accessibility(Activation(ui.clone()), Actions(ui)) {
+                    Ok(a) => self.adaptateur = Some(a),
+                    Err(e) => log::error!("accessibilité indisponible : {e}"),
+                }
+            }
+        }
+
+        /// Après une frame : envoie l'arbre si un service d'accessibilité l'écoute.
+        pub(crate) fn mettre_a_jour(&mut self) {
+            #[cfg(target_os = "android")]
+            if let Some(a) = self.adaptateur.as_mut() {
+                a.update_if_active(|| naflow_core::tree::with_tree(|t| t.accesskit_update()));
+            }
+        }
+    }
+}
+
 /// Taille de la surface de rendu, en pixels physiques : toute la fenêtre. Sur iOS,
 /// `inner_size` ne donne que la zone sûre ; l'app dessine sur tout l'écran (comme les
 /// évènements `Resized` d'iOS, qui portent la taille de la fenêtre entière) et `safe_area`
@@ -509,6 +584,7 @@ where
         mouse_down: false,
         primary_touch: None,
         ime_on: false,
+        a11y: accessibilite::Lecteur::default(),
     };
     event_loop.run_app(&mut shell).expect("boucle d'événements");
 }
