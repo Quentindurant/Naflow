@@ -4,6 +4,7 @@
 //! (taffy), texte (cosmic-text), gestes, animations et production de la scène GPU.
 #![forbid(unsafe_code)]
 
+pub mod a11y;
 pub mod anim;
 pub mod app;
 pub mod back;

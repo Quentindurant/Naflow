@@ -254,3 +254,30 @@ fn la_liste_garde_sa_position_apres_le_detail() {
     assert_eq!(apres, ligne, "même première ligne après le retour");
     assert!((y_apres - y).abs() < 0.5, "même position : {y} puis {y_apres}");
 }
+
+/// Accessibilité (B-030a) : l'accueil se lit correctement avec TalkBack ou VoiceOver, et
+/// un double appui de lecteur d'écran agit comme un doigt.
+#[test]
+fn accueil_lu_par_un_lecteur_d_ecran() {
+    use naflow::prelude::Role;
+    let mut h = demo();
+    let lu = h.accessibility_tree().speech();
+    for attendu in [
+        "COMPTEUR RÉACTIF, titre",
+        "Diminuer, bouton",
+        "Augmenter, bouton",
+        "Ressort rebondissant, interrupteur, désactivé",
+        "Rendu GPU",
+        "Accueil, bouton",
+        "Tâches, bouton",
+    ] {
+        assert!(lu.iter().any(|l| l == attendu), "« {attendu} » absent de la lecture : {lu:#?}");
+    }
+    for muet in ["⚡", "🏠 Accueil, bouton", "Ressort rebondissant", "−, bouton"] {
+        assert!(!lu.iter().any(|l| l == muet), "« {muet} » ne doit pas être lu : {lu:#?}");
+    }
+    assert!(h.accessibility_click(Role::Button, "Augmenter"));
+    assert!(h.has_text("1"));
+    assert!(h.accessibility_click(Role::Switch, "Ressort rebondissant"));
+    assert!(h.accessibility_tree().speech().iter().any(|l| l == "Ressort rebondissant, interrupteur, activé"));
+}

@@ -200,6 +200,37 @@ impl App {
         with_tree(|t| t.set_text_scale(scale));
     }
 
+    /// Exécute une action demandée par un lecteur d'écran (double appui de TalkBack ou de
+    /// VoiceOver : `Click` ; passage sur un champ : `Focus`). `true` si elle a été traitée.
+    /// Comme un appui au doigt, elle est ignorée si l'élément (ou un parent) est désactivé.
+    pub fn accessibility_action(&mut self, target: NodeId, action: crate::a11y::accesskit::Action) -> bool {
+        use crate::a11y::accesskit::Action;
+        let click = with_tree(|t| {
+            if !t.nodes.contains_key(target) || t.ancestors(target).iter().any(|a| t.nodes[*a].visual.disabled) {
+                return None;
+            }
+            let n = &t.nodes[target];
+            match (action, &n.kind) {
+                (Action::Click | Action::Focus, Kind::Input(_)) => {
+                    t.focused = Some(target);
+                    t.needs_paint = true;
+                    Some(None)
+                }
+                (Action::Click, _) => n.handlers.on_click.clone().map(Some),
+                _ => None,
+            }
+        });
+        match click {
+            Some(Some(c)) => {
+                batch(|| c());
+                with_tree(|t| t.needs_paint = true);
+                true
+            }
+            Some(None) => true,
+            None => false,
+        }
+    }
+
     /// `true` (une seule fois) si un retour n'a été traité par personne : la plateforme
     /// ferme alors l'app.
     pub fn take_exit_request(&mut self) -> bool {

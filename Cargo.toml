@@ -38,6 +38,7 @@ pollster = "1"
 slotmap = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
+accesskit = "0.25"
 
 [profile.release]
 lto = "fat"

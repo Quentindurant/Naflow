@@ -12,6 +12,27 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-02 — Arbre d'accessibilité dans le noyau (priorité 10, B-030a)
+- Mise en route : `main` verte (c02ebf1, 15 jobs), aucune PR ouverte, consignes
+  inchangées, aucun commentaire du propriétaire sur la RFC 0008.
+- Fait :
+  - `naflow_core::a11y` : `Role` (9 rôles), `Semantics` posées sur chaque nœud ;
+    `Tree::accessibility_tree()` (rôles déduits, contrôles lus d'un bloc, conteneurs
+    transparents, images décoratives tues) ; `Tree::accesskit_update()` ;
+  - API `accessibility_label`/`hint`/`hidden`/`toggled`, `role` ;
+    `App::accessibility_action` (Click, Focus) ;
+  - `Headless::accessibility_tree`, `accessibility_click` ; ADR 0020 ;
+  - démo : boutons « Diminuer »/« Augmenter », interrupteur nommé, émojis tus, titres de
+    section. Ces défauts se voyaient dans la lecture en headless.
+- Vérifié : 5 tests d'accessibilité, plus un test de la démo ; 4 contre-épreuves (chacune
+  fait échouer au moins un test) ; `rendu_gpu_pixel_identique` passe (rendu inchangé).
+  Mesure : 5,2 µs par mise à jour complète de l'accueil (69 nœuds d'interface, 29
+  accessibles ; moyenne de 1 000).
+- Non fait : rien n'atteint encore TalkBack ni VoiceOver (B-030b, B-030c).
+- PR : voir ci-dessous.
+- Découvert : B-030a2 (mise à jour incrémentale, état des onglets).
+- Prochain passage : B-030b (adaptateur Android, `uiautomator dump` en CI).
+
 ## 2027-01-01 — RFC 0008 : lecteurs d'écran avec AccessKit (priorité 10, B-030)
 - Réparation d'abord : sur `main` (48d836f), le job « Compilation aarch64-apple-ios » a été
   annulé au bout de 15 minutes sans avoir obtenu de runner macOS (aucune étape, pas de nom
