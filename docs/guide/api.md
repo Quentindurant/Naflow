@@ -182,9 +182,8 @@ text("Réglages").role(Role::Heading)                         // navigation par 
 `label("id")` reste un identifiant de test, jamais lu à voix haute. Dans les tests :
 `h.accessibility_tree().speech()` donne ce qu'un lecteur d'écran lirait, et
 `h.accessibility_click(Role::Button, "Augmenter le compteur")` agit comme un double appui.
-L'arbre est prêt ([ADR 0020](../adr/0020-accessibilite-accesskit.md)), mais il n'est pas
-encore transmis à Android ni à iOS : ce seront les étapes B-030b et B-030c de la
-[RFC 0008](../rfc/0008-accessibilite-lecteurs-d-ecran.md).
+Sur Android, l'arbre est transmis au système ([ADR 0020](../adr/0020-accessibilite-accesskit.md)) ;
+sur iOS, ce sera l'étape B-030c de la [RFC 0008](../rfc/0008-accessibilite-lecteurs-d-ecran.md).
 
 ### Taille du texte choisie par l'utilisateur (accessibilité)
 

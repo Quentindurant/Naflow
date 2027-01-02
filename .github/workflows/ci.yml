@@ -412,10 +412,16 @@ jobs:
       # B-005 : dans une app native (la démo), la touche retour non traitée ferme l'app.
       # B-031 : la taille du texte choisie dans les réglages (échelle de police 130 %) arrive
       # au noyau ; elle est remise à 100 % pour les essais suivants.
-      - name: "App native (démo) : démarrage, rendu, taille du texte du système, la touche retour ferme l'app"
+      # B-030b : l'arbre d'accessibilité est visible par le système (uiautomator lit l'écran
+      # comme TalkBack) : boutons nommés, interrupteur, titres.
+      - name: "App native (démo) : démarrage, rendu, taille du texte, accessibilité, la touche retour ferme l'app"
         env:
           AVANT_LANCEMENT: adb shell settings put system font_scale 1.3
-          CONTROLE_AVANT_RETOUR: 'adb logcat -d | grep -F "taille du texte du système : 130 %"'
+          CONTROLE_AVANT_RETOUR: >-
+            adb logcat -d | grep -F "taille du texte du système : 130 %" &&
+            adb logcat -d | grep -F "accessibilité : adaptateur posé sur" &&
+            scripts/verifier-accessibilite-emulateur.sh dev.naflow.demo "$RUNNER_TEMP/essai/retour-natif"
+            "Augmenter" "Diminuer" "Ressort rebondissant" "COMPTEUR RÉACTIF"
         run: |
           naflow -C examples/demo build android --architecture x86_64
           scripts/essai-emulateur-retour-natif.sh target/release/apk/naflow-demo.apk dev.naflow.demo \

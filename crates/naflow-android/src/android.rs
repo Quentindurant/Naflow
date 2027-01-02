@@ -430,6 +430,55 @@ pub fn font_scale() -> Result<f32, Error> {
     })
 }
 
+/// L'adaptateur d'AccessKit pour Android (voir [`install_accessibility`]).
+pub use accesskit_android::InjectingAdapter as AccessibilityAdapter;
+
+/// Lecteurs d'écran (TalkBack, B-030b, [ADR 0020]) : pose l'adaptateur d'AccessKit sur la vue
+/// de NativeActivity, celle qui reçoit l'écran entier.
+///
+/// La vue est trouvée par l'API **publique**
+/// (`getWindow().getDecorView().findViewById(android.R.id.content).getChildAt(0)`), pas par
+/// le champ privé `mNativeContentView`, qu'Android 9 et plus peuvent refuser. L'adaptateur
+/// installe lui-même son délégué sur le thread UI. À n'appeler qu'une fois par vue : un
+/// second délégué sur la même vue fait paniquer `accesskit_android`.
+///
+/// `activation` et `action` sont appelés sur le thread UI de Java : ils ne doivent pas
+/// toucher à l'arbre de l'interface, mais passer par la file de l'ADR 0014.
+///
+/// [ADR 0020]: https://github.com/Quentindurant/Naflow/blob/main/docs/adr/0020-accessibilite-accesskit.md
+pub fn install_accessibility(
+    activation: impl 'static + accesskit::ActivationHandler + Send,
+    action: impl 'static + accesskit::ActionHandler + Send,
+) -> Result<accesskit_android::InjectingAdapter, Error> {
+    let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();
+    let Some(app) = app else {
+        return Err(Error::new("activité Android inconnue (l'app n'a pas été lancée par naflow-shell)"));
+    };
+    with_activity(&app, move |env, activity| {
+        let window = env.call_method(activity, jni_str!("getWindow"), jni_sig!("()Landroid/view/Window;"), &[])?.l()?;
+        let decor = env.call_method(&window, jni_str!("getDecorView"), jni_sig!("()Landroid/view/View;"), &[])?.l()?;
+        // android.R.id.content
+        const CONTENT: i32 = 0x0102_0002;
+        let content = env
+            .call_method(&decor, jni_str!("findViewById"), jni_sig!("(I)Landroid/view/View;"), &[JValue::Int(CONTENT)])?
+            .l()?;
+        if content.is_null() {
+            return Err(JniError::NullPtr("android.R.id.content"));
+        }
+        let view = env
+            .call_method(&content, jni_str!("getChildAt"), jni_sig!("(I)Landroid/view/View;"), &[JValue::Int(0)])?
+            .l()?;
+        if view.is_null() {
+            return Err(JniError::NullPtr("vue de NativeActivity"));
+        }
+        let class = env.call_method(&view, jni_str!("getClass"), jni_sig!("()Ljava/lang/Class;"), &[])?.l()?;
+        let name = env.call_method(&class, jni_str!("getName"), jni_sig!("()Ljava/lang/String;"), &[])?.l()?;
+        let name: String = env.cast_local::<JString>(name)?.to_string();
+        log::info!("accessibilité : adaptateur posé sur {name}");
+        Ok(accesskit_android::InjectingAdapter::new(env, &view, activation, action))
+    })
+}
+
 /// Le lien qui a lancé l'activité (`getIntent().getDataString()`), s'il y en a un.
 pub fn launch_url() -> Result<Option<String>, Error> {
     let app = ACTIVITY.read().unwrap_or_else(PoisonError::into_inner).app.clone();

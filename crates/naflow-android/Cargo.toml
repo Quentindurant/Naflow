@@ -16,3 +16,7 @@ ndk-context = "0.1"
 # Activité en cours (fenêtre) : même version que celle de winit.
 android-activity = { version = "0.6", features = ["native-activity"] }
 log.workspace = true
+# Lecteurs d'écran (TalkBack) : arbre d'AccessKit posé sur la vue de NativeActivity
+# (ADR 0020). `embedded-dex` embarque la classe Java du délégué d'accessibilité.
+accesskit.workspace = true
+accesskit_android = { version = "0.10", features = ["embedded-dex"] }

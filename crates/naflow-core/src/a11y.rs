@@ -20,7 +20,7 @@
 //! [ADR 0020]: https://github.com/Quentindurant/Naflow/blob/main/docs/adr/0020-accessibilite-accesskit.md
 
 use crate::geom::Rect;
-use crate::tree::{Kind, NodeId, Tree};
+use crate::tree::{with_tree, Kind, NodeId, Tree};
 use slotmap::Key;
 
 pub use accesskit;
@@ -184,6 +184,39 @@ pub fn accesskit_id(id: NodeId) -> accesskit::NodeId {
 /// identifiant inconnu).
 pub fn node_id(id: accesskit::NodeId) -> Option<NodeId> {
     (id != ROOT_ID).then(|| slotmap::KeyData::from_ffi(id.0).into())
+}
+
+/// Exécute une action demandée par un lecteur d'écran, sur le thread de l'interface :
+/// `Click` appelle le gestionnaire d'appui (ou donne le focus à un champ), `Focus` donne le
+/// focus à un champ. Ignorée (`false`) si l'élément, ou un parent, est désactivé, comme un
+/// appui au doigt. Les adaptateurs y arrivent par la file de l'ADR 0014
+/// ([`crate::ui::UiHandle::post`]).
+pub fn perform(target: NodeId, action: accesskit::Action) -> bool {
+    use accesskit::Action;
+    let click = with_tree(|t| {
+        if !t.nodes.contains_key(target) || t.ancestors(target).iter().any(|a| t.nodes[*a].visual.disabled) {
+            return None;
+        }
+        let n = &t.nodes[target];
+        match (action, &n.kind) {
+            (Action::Click | Action::Focus, Kind::Input(_)) => {
+                t.focused = Some(target);
+                t.needs_paint = true;
+                Some(None)
+            }
+            (Action::Click, _) => n.handlers.on_click.clone().map(Some),
+            _ => None,
+        }
+    });
+    match click {
+        Some(Some(c)) => {
+            naflow_reactive::batch(|| c());
+            with_tree(|t| t.needs_paint = true);
+            true
+        }
+        Some(None) => true,
+        None => false,
+    }
 }
 
 impl Tree {

@@ -12,6 +12,26 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-02 — TalkBack voit l'interface sur Android (priorité 10, B-030b)
+- Mise en route : `main` verte (804a45e, 15 jobs), aucune PR ouverte, consignes inchangées.
+- Fait :
+  - `naflow_android::install_accessibility` : vue de NativeActivity trouvée par l'API
+    publique (`android.R.id.content`, premier enfant), `InjectingAdapter` avec le dex
+    embarqué ;
+  - `naflow-shell` pose l'adaptateur une fois, puis appelle `update_if_active` après
+    chaque frame (aucun travail sans service actif) ;
+  - les rappels Java ne touchent pas l'arbre : l'activation répond `None` (racine
+    provisoire d'AccessKit) et demande une frame ; les actions passent par la file de
+    l'ADR 0014, vers `a11y::perform`, extrait d'`App::accessibility_action` ;
+  - CI : `scripts/verifier-accessibilite-emulateur.sh` lit l'écran de la démo avec
+    `uiautomator dump`.
+- Vérifié ici : compilation et clippy Android, `cargo deny check`, APK construit
+  (4 710 763 octets, +160 Ko), tests de l'espace de travail. Pas d'émulateur ici (pas de
+  KVM) : la CI est la première à lancer l'app avec l'adaptateur.
+- PR : voir ci-dessous.
+- Découvert : B-030b2 (exploration au toucher avec NativeActivity, double appui sur
+  l'émulateur, envoi seulement si l'arbre a changé).
+
 ## 2027-01-02 — Arbre d'accessibilité dans le noyau (priorité 10, B-030a)
 - Mise en route : `main` verte (c02ebf1, 15 jobs), aucune PR ouverte, consignes
   inchangées, aucun commentaire du propriétaire sur la RFC 0008.

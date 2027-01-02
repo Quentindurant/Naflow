@@ -10,6 +10,14 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **TalkBack voit l'interface sur Android** (B-030b, [ADR 0020](docs/adr/0020-accessibilite-accesskit.md)).
+  - L'arbre d'accessibilité du noyau est transmis au système par `accesskit_android`,
+    posé sur la vue de NativeActivity. Le système voit les textes, les boutons nommés et
+    l'interrupteur avec son état.
+  - Le double appui passe par la file du thread de l'interface.
+  - Tant qu'aucun service d'accessibilité n'est actif, rien n'est envoyé.
+  - La CI le vérifie sur l'émulateur avec `uiautomator dump`
+    (`scripts/verifier-accessibilite-emulateur.sh`).
 - **Arbre d'accessibilité dans le noyau** (B-030a, [RFC 0008](docs/rfc/0008-accessibilite-lecteurs-d-ecran.md),
   [ADR 0020](docs/adr/0020-accessibilite-accesskit.md)).
   - Chaque écran est décrit comme le liront TalkBack et VoiceOver : rôles déduits des
