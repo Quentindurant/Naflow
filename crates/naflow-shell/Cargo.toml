@@ -25,3 +25,6 @@ naflow-android.workspace = true
 [target.'cfg(target_os = "ios")'.dependencies]
 # Taille du texte choisie par l'utilisateur (Dynamic Type) : `UIFontMetrics`, bindings sûrs.
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIFontMetrics", "objc2-core-foundation"] }
+# VoiceOver : `accesskit_ios` posé sur la UIView de winit (ADR 0020). Sans les
+# fonctionnalités par défaut (X11, Wayland, AT-SPI : inutiles sur iOS).
+accesskit_winit = { version = "0.34", default-features = false, features = ["rwh_06"] }

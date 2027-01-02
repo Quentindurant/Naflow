@@ -12,6 +12,25 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Prochain passage : …
 ```
 
+## 2027-01-02 — VoiceOver sur iOS : adaptateur posé (priorité 10, B-030c)
+- Mise en route : `main` verte (5ffd1ff, 15 jobs), aucune PR ouverte, consignes inchangées.
+- Fait :
+  - iOS : `accesskit_winit` 0.34 (sans fonctionnalités par défaut, `rwh_06`) pose
+    `accesskit_ios` sur la `UIView` de winit. La coque garde `forbid(unsafe_code)` :
+    l'appel `unsafe` à `SubclassingAdapter::new` reste dans `accesskit_winit` ;
+  - mêmes rappels que sur Android (activation qui demande une frame, actions par la file
+    de l'ADR 0014), désormais communs aux deux plateformes ; `process_event` pour chaque
+    évènement de fenêtre ;
+  - l'adaptateur est posé à la création de la fenêtre (Android : une fois par app).
+    `is_visible` vaut `None` sur iOS : la contrainte « avant d'être visible »
+    d'`accesskit_winit` ne panique pas ;
+  - CI : le simulateur doit écrire « accessibilité : adaptateur posé sur la UIView de
+    winit ».
+- Vérifié ici : clippy de `naflow-shell` pour le bureau, Android, iOS et le simulateur iOS
+  (la coque ne tire pas `ring`) ; `cargo deny check` ; tests de l'espace de travail.
+- Non vérifié : la lecture par VoiceOver (B-030c2 : `XCUITest` sur le simulateur).
+- PR : voir ci-dessous.
+
 ## 2027-01-02 — TalkBack voit l'interface sur Android (priorité 10, B-030b)
 - Mise en route : `main` verte (804a45e, 15 jobs), aucune PR ouverte, consignes inchangées.
 - Fait :

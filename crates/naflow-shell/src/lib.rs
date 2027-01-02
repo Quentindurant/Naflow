@@ -89,6 +89,7 @@ where
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         let attrs = attrs.with_inner_size(LogicalSize::new(self.config.width, self.config.height));
         let window = Arc::new(event_loop.create_window(attrs).expect("création de la fenêtre"));
+        self.a11y.installer(event_loop, &window);
 
         if self.gpu.is_none() {
             let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -139,7 +140,6 @@ where
         if self.app.is_none() {
             let build = self.build.take().expect("vue racine");
             self.app = Some(App::new(build));
-            self.a11y.installer();
         }
         let app = self.app.as_mut().unwrap();
         app.resize(size.width, size.height, window.scale_factor() as f32);
@@ -235,6 +235,9 @@ where
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if let Some(s) = self.surface.as_ref() {
+            self.a11y.evenement(&s.window, &event);
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -491,19 +494,25 @@ fn apply_text_scale(app: &mut App) {
 ///
 /// [ADR 0020]: https://github.com/Quentindurant/Naflow/blob/main/docs/adr/0020-accessibilite-accesskit.md
 mod accessibilite {
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     use naflow_core::a11y::accesskit;
+    use winit::event::WindowEvent;
+    use winit::event_loop::ActiveEventLoop;
+    use winit::window::Window;
 
     #[derive(Default)]
     pub(crate) struct Lecteur {
         #[cfg(target_os = "android")]
         adaptateur: Option<naflow_android::AccessibilityAdapter>,
+        /// iOS : `accesskit_winit` pose `accesskit_ios` sur la `UIView` de winit.
+        #[cfg(target_os = "ios")]
+        adaptateur: Option<accesskit_winit::Adapter>,
     }
 
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     struct Activation(naflow_core::ui::UiHandle);
 
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     impl accesskit::ActivationHandler for Activation {
         fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> {
             log::info!("accessibilité : service actif, envoi de l'arbre");
@@ -513,10 +522,10 @@ mod accessibilite {
         }
     }
 
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     struct Actions(naflow_core::ui::UiHandle);
 
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     impl accesskit::ActionHandler for Actions {
         fn do_action(&mut self, request: accesskit::ActionRequest) {
             let (cible, action) = (request.target_node, request.action);
@@ -527,9 +536,22 @@ mod accessibilite {
         }
     }
 
+    #[cfg(target_os = "ios")]
+    struct Desactivation;
+
+    #[cfg(target_os = "ios")]
+    impl accesskit::DeactivationHandler for Desactivation {
+        fn deactivate_accessibility(&mut self) {
+            log::info!("accessibilité : service arrêté");
+        }
+    }
+
     impl Lecteur {
-        /// Pose l'adaptateur (une fois par app), sur le thread de l'interface.
-        pub(crate) fn installer(&mut self) {
+        /// Pose l'adaptateur sur la fenêtre qui vient d'être créée, sur le thread de
+        /// l'interface. Android : une fois par app (la vue de NativeActivity ne change pas) ;
+        /// iOS : une fois par fenêtre, avant qu'elle ne soit affichée.
+        #[allow(unused_variables)]
+        pub(crate) fn installer(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
             #[cfg(target_os = "android")]
             if self.adaptateur.is_none() {
                 let ui = naflow_core::ui::handle();
@@ -538,11 +560,33 @@ mod accessibilite {
                     Err(e) => log::error!("accessibilité indisponible : {e}"),
                 }
             }
+            #[cfg(target_os = "ios")]
+            {
+                let ui = naflow_core::ui::handle();
+                self.adaptateur = Some(accesskit_winit::Adapter::with_direct_handlers(
+                    event_loop,
+                    window,
+                    Activation(ui.clone()),
+                    Actions(ui),
+                    Desactivation,
+                ));
+                log::info!("accessibilité : adaptateur posé sur la UIView de winit");
+            }
+        }
+
+        /// Chaque évènement de la fenêtre passe d'abord par l'adaptateur (exigé par
+        /// `accesskit_winit`).
+        #[allow(unused_variables)]
+        pub(crate) fn evenement(&mut self, window: &Window, event: &WindowEvent) {
+            #[cfg(target_os = "ios")]
+            if let Some(a) = self.adaptateur.as_mut() {
+                a.process_event(window, event);
+            }
         }
 
         /// Après une frame : envoie l'arbre si un service d'accessibilité l'écoute.
         pub(crate) fn mettre_a_jour(&mut self) {
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             if let Some(a) = self.adaptateur.as_mut() {
                 a.update_if_active(|| naflow_core::tree::with_tree(|t| t.accesskit_update()));
             }

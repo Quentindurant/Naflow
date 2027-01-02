@@ -10,6 +10,12 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **VoiceOver sur iOS** (B-030c, [ADR 0020](docs/adr/0020-accessibilite-accesskit.md)).
+  - Le même arbre d'accessibilité est transmis à iOS par `accesskit_winit`
+    (`accesskit_ios`), posé sur la `UIView` de winit. Les rappels et les actions
+    fonctionnent comme sur Android.
+  - La CI vérifie sur le simulateur iPhone que l'adaptateur est posé sans plantage. La
+    lecture par VoiceOver n'est pas encore vérifiée.
 - **TalkBack voit l'interface sur Android** (B-030b, [ADR 0020](docs/adr/0020-accessibilite-accesskit.md)).
   - L'arbre d'accessibilité du noyau est transmis au système par `accesskit_android`,
     posé sur la vue de NativeActivity. Le système voit les textes, les boutons nommés et
