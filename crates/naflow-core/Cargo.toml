@@ -13,3 +13,4 @@ taffy.workspace = true
 cosmic-text.workspace = true
 slotmap.workspace = true
 log.workspace = true
+accesskit.workspace = true

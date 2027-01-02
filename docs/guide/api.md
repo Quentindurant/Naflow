@@ -164,6 +164,28 @@ signal est suivi : `.padding_top(move || insets().top)` se met à jour à chaque
 Android (rectangle de contenu de la fenêtre) et iOS (`safeAreaInsets`, lu par winit) fournissent les marges ; sur ordinateur elles valent zéro. iOS : compilé, jamais lancé sur un iPhone (pas de Mac).
 Dans les tests : `Headless::set_safe_area(Insets { top: 47.0, bottom: 34.0, ..Default::default() })`.
 
+### Lecteurs d'écran (TalkBack, VoiceOver)
+
+Chaque écran est décrit pour les lecteurs d'écran, sans rien écrire : un `text` se lit,
+un `button` se lit « Valider, bouton », un `toggle` se lit « interrupteur, activé », un
+`text_input` se lit avec sa valeur. Un conteneur sans rôle ne se voit pas, et une `image`
+sans libellé est décorative. Pour préciser :
+
+```rust
+button("+").accessibility_label("Augmenter le compteur")   // bouton à symbole ou à icône
+image(logo).accessibility_label("Naflow")                   // image porteuse de sens
+text("⚡").accessibility_hidden()                            // décoration : jamais lue
+row(carte).on_click(ouvrir).accessibility_hint("Ouvre le profil")
+text("Réglages").role(Role::Heading)                         // navigation par titres
+```
+
+`label("id")` reste un identifiant de test, jamais lu à voix haute. Dans les tests :
+`h.accessibility_tree().speech()` donne ce qu'un lecteur d'écran lirait, et
+`h.accessibility_click(Role::Button, "Augmenter le compteur")` agit comme un double appui.
+L'arbre est prêt ([ADR 0020](../adr/0020-accessibilite-accesskit.md)), mais il n'est pas
+encore transmis à Android ni à iOS : ce seront les étapes B-030b et B-030c de la
+[RFC 0008](../rfc/0008-accessibilite-lecteurs-d-ecran.md).
+
 ### Taille du texte choisie par l'utilisateur (accessibilité)
 
 Tous les textes et champs de saisie suivent la taille de police choisie dans les réglages

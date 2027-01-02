@@ -103,6 +103,7 @@ pub fn button(label: impl IntoProp<String>) -> Element {
         .pressed_scale(0.97)
         .color(Color::WHITE)
         .semibold()
+        .role(crate::a11y::Role::Button)
 }
 
 /// Un bouton discret (fond teinté).
@@ -117,6 +118,7 @@ pub fn button_tonal(label: impl IntoProp<String>) -> Element {
         .pressed_scale(0.97)
         .color(theme::ON_PRIMARY_CONTAINER)
         .semibold()
+        .role(crate::a11y::Role::Button)
 }
 
 /// Un champ de saisie d'une ligne, lié à un signal.
@@ -299,6 +301,8 @@ pub fn toggle(value: Signal<bool>) -> Element {
         .radius(14.0)
         .bg(track)
         .on_click(move || value.update(|v| *v = !*v))
+        .role(crate::a11y::Role::Switch)
+        .accessibility_toggled(move || value.get())
 }
 
 /// Une carte : fond blanc, coins arrondis, ombre douce.

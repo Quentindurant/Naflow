@@ -26,6 +26,7 @@ décision acceptée n'est jamais modifiée : si elle change, on écrit un nouvel
 | [0017](0017-ios-simulateur-en-ci.md) | iOS testé sur un simulateur iPhone en CI macOS, sans projet Xcode | Acceptée | 2026-12-31 |
 | [0018](0018-wgpu-hal-corrige-pour-le-simulateur-ios.md) | Copie corrigée de `wgpu-hal` 31.0.1 pour le simulateur iOS | Acceptée | 2026-12-31 |
 | [0019](0019-fetch-ios-confiance-du-systeme.md) | `fetch` sur iOS : la confiance TLS jugée par le système | Acceptée | 2027-01-01 |
+| [0020](0020-accessibilite-accesskit.md) | Accessibilité : un arbre déduit dans le noyau, au format d'AccessKit | Acceptée | 2027-01-02 |
 
 ## Modèle
 

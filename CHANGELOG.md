@@ -10,6 +10,18 @@ Les catégories sont : **Ajouté**, **Modifié**, **Déprécié**, **Supprimé**
 ## [Unreleased]
 
 ### Ajouté
+- **Arbre d'accessibilité dans le noyau** (B-030a, [RFC 0008](docs/rfc/0008-accessibilite-lecteurs-d-ecran.md),
+  [ADR 0020](docs/adr/0020-accessibilite-accesskit.md)).
+  - Chaque écran est décrit comme le liront TalkBack et VoiceOver : rôles déduits des
+    widgets, libellé d'un bouton tiré de ses textes, états, valeurs. Il est converti au
+    format d'AccessKit.
+  - Nouvelles méthodes : `accessibility_label`, `accessibility_hint`,
+    `accessibility_hidden`, `role(Role::Heading)`…
+  - Pour les tests : `Headless::accessibility_tree().speech()` et `accessibility_click`.
+  - La démo se lit correctement (boutons « Diminuer »/« Augmenter », interrupteur nommé,
+    émojis décoratifs tus, titres de section).
+  - Pas encore transmis au système : les adaptateurs Android et iOS suivent (B-030b,
+    B-030c).
 - **Le texte suit la taille de police choisie dans les réglages du téléphone** (B-031,
   accessibilité) : échelle de police d'Android, Dynamic Type d'iOS.
   - Tous les textes et champs de saisie sont agrandis, tailles explicites comprises, et la

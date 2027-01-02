@@ -169,6 +169,8 @@ pub struct Node {
     /// Échelle totale (densité × transformations) lors de la dernière peinture.
     pub painted_scale: f32,
     pub label: Option<String>,
+    /// Description pour les lecteurs d'écran (voir [`crate::a11y`]).
+    pub a11y: crate::a11y::Semantics,
 }
 
 #[derive(Clone, Copy)]
@@ -289,6 +291,7 @@ impl Tree {
             painted_clip: Rect::default(),
             painted_scale: 1.0,
             label: None,
+            a11y: Default::default(),
         });
         if is_leaf {
             self.taffy.set_node_context(tid, Some(id)).expect("taffy");

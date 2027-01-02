@@ -77,13 +77,12 @@ fn tab_bar(tab: Signal<Tab>) -> Element {
     let item = move |t: Tab, icon: &'static str, label: &'static str| {
         let selected = move || tab.get() == t;
         col((
-            row(text(icon).font_size(18.0)).justify_center().width(56.0).height(30.0).radius(15.0).bg(move || {
-                if selected() {
-                    theme::PRIMARY_CONTAINER
-                } else {
-                    Color::TRANSPARENT
-                }
-            }),
+            row(text(icon).font_size(18.0).accessibility_hidden())
+                .justify_center()
+                .width(56.0)
+                .height(30.0)
+                .radius(15.0)
+                .bg(move || if selected() { theme::PRIMARY_CONTAINER } else { Color::TRANSPARENT }),
             text(label)
                 .font_size(12.0)
                 .color(move || if selected() { theme::ON_PRIMARY_CONTAINER } else { MUTED })
@@ -105,7 +104,7 @@ fn tab_bar(tab: Signal<Tab>) -> Element {
 }
 
 fn section_title(t: &'static str) -> Element {
-    text(t).font_size(13.0).semibold().color(MUTED)
+    text(t).font_size(13.0).semibold().color(MUTED).role(Role::Heading)
 }
 
 // ---------------------------------------------------------------- Accueil
@@ -127,8 +126,16 @@ fn accueil() -> Element {
                     .label("compteur")
                     .self_center(),
                 row((
-                    button_tonal("−").grow(1.0).label("moins").on_click(move || count.update(|c| *c -= 1)),
-                    button("+").grow(1.0).label("plus").on_click(move || count.update(|c| *c += 1)),
+                    button_tonal("−")
+                        .grow(1.0)
+                        .label("moins")
+                        .accessibility_label("Diminuer")
+                        .on_click(move || count.update(|c| *c -= 1)),
+                    button("+")
+                        .grow(1.0)
+                        .label("plus")
+                        .accessibility_label("Augmenter")
+                        .on_click(move || count.update(|c| *c += 1)),
                 ))
                 .gap(12.0),
                 text(move || match count.get() {
@@ -143,7 +150,12 @@ fn accueil() -> Element {
             .gap(12.0),
             card((
                 section_title("ANIMATIONS PHYSIQUES"),
-                row((text("Ressort rebondissant").medium().grow(1.0), toggle(on).label("toggle"))).gap(12.0),
+                row((
+                    // Le texte nomme l'interrupteur : lu une seule fois, avec son état.
+                    text("Ressort rebondissant").medium().grow(1.0).accessibility_hidden(),
+                    toggle(on).label("toggle").accessibility_label("Ressort rebondissant"),
+                ))
+                .gap(12.0),
                 col(el()
                     .size(56.0, 56.0)
                     .radius(move || 28.0 * x.get() + 12.0 * (1.0 - x.get()))
@@ -174,7 +186,11 @@ fn accueil() -> Element {
 
 fn feature(icon: &'static str, title: &'static str, desc: &'static str) -> Element {
     row((
-        row(text(icon).font_size(20.0)).justify_center().size(44.0, 44.0).radius(12.0).bg(theme::PRIMARY_CONTAINER),
+        row(text(icon).font_size(20.0).accessibility_hidden())
+            .justify_center()
+            .size(44.0, 44.0)
+            .radius(12.0)
+            .bg(theme::PRIMARY_CONTAINER),
         col((text(title).semibold(), text(desc).font_size(13.0).color(MUTED))).gap(2.0).grow(1.0).shrink(1.0),
     ))
     .gap(12.0)

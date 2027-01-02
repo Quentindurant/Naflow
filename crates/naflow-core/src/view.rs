@@ -136,6 +136,7 @@ pub struct Element {
     pub(crate) scroll: Option<Axis>,
     pub(crate) scroll_signal: Option<Signal<crate::widgets::ScrollMetrics>>,
     pub(crate) label: Option<String>,
+    pub(crate) a11y: crate::a11y::Semantics,
 }
 
 impl Element {
@@ -151,6 +152,7 @@ impl Element {
             scroll: None,
             scroll_signal: None,
             label: None,
+            a11y: Default::default(),
         }
     }
 
@@ -551,7 +553,55 @@ impl Element {
         self.handlers.on_hover_change = Some(Rc::new(f));
         self
     }
-    /// Libellé d'identification (tests automatisés, accessibilité future).
+    // ------------------------------------------------------------ accessibilité
+
+    /// Texte lu par TalkBack et VoiceOver à la place de celui déduit (textes du bouton,
+    /// contenu du texte). Indispensable pour une image ou un bouton à icône.
+    pub fn accessibility_label(self, l: impl IntoProp<String>) -> Self {
+        self.a11y_prop(l, |s, l| s.label = Some(l))
+    }
+    /// Indication lue après le libellé (« Ouvre le profil »).
+    pub fn accessibility_hint(self, h: impl IntoProp<String>) -> Self {
+        self.a11y_prop(h, |s, h| s.hint = Some(h))
+    }
+    /// Élément décoratif : ni lu ni atteignable par un lecteur d'écran, descendants compris.
+    pub fn accessibility_hidden(mut self) -> Self {
+        self.a11y.hidden = true;
+        self
+    }
+    /// Rôle annoncé (titre, lien…) à la place de celui déduit du widget.
+    pub fn role(mut self, r: crate::a11y::Role) -> Self {
+        self.a11y.role = Some(r);
+        self
+    }
+    /// État d'un interrupteur, annoncé « activé » ou « désactivé ».
+    pub fn accessibility_toggled(self, v: impl IntoProp<bool>) -> Self {
+        self.a11y_prop(v, |s, v| s.toggled = Some(v))
+    }
+
+    fn a11y_prop<T: 'static>(
+        mut self,
+        p: impl IntoProp<T>,
+        apply: impl Fn(&mut crate::a11y::Semantics, T) + 'static,
+    ) -> Self {
+        match p.into_prop() {
+            Prop::Static(v) => apply(&mut self.a11y, v),
+            Prop::Dyn(f) => {
+                let apply = Rc::new(apply);
+                self.setups.push(Box::new(move |id| {
+                    effect(move || {
+                        let v = f();
+                        let apply = apply.clone();
+                        with_tree(|t| t.update_node(id, |n| apply(&mut n.a11y, v)));
+                    })
+                }));
+            }
+        }
+        self
+    }
+
+    /// Libellé d'identification pour les tests automatisés (pas lu par les lecteurs
+    /// d'écran : voir [`Element::accessibility_label`]).
     pub fn label(mut self, l: impl Into<String>) -> Self {
         self.label = Some(l.into());
         self
@@ -576,7 +626,7 @@ impl Element {
 
 impl View for Element {
     fn build(self) -> NodeId {
-        let Element { kind, style, visual, text_style, handlers, children, setups, scroll, scroll_signal, label } =
+        let Element { kind, style, visual, text_style, handlers, children, setups, scroll, scroll_signal, label, a11y } =
             self;
 
         let mut child_ids = Vec::new();
@@ -609,6 +659,7 @@ impl View for Element {
             n.text_style = text_style;
             n.handlers = handlers;
             n.label = label;
+            n.a11y = a11y;
             if let Some(axis) = scroll {
                 let mut sc = ScrollState::new(axis);
                 sc.signal = scroll_signal;

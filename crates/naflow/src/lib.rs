@@ -47,6 +47,7 @@ pub use naflow_shell::Config;
 pub use naflow_shell::AndroidApp;
 
 pub mod prelude {
+    pub use naflow_core::a11y::Role;
     pub use naflow_core::anim::{animated, Transition};
     pub use naflow_core::back::on_back;
     pub use naflow_core::geom::{Color, Point, Radii, Rect, Size};

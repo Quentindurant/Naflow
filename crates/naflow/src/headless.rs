@@ -134,6 +134,24 @@ impl Headless {
         self.frame();
     }
 
+    /// L'arbre d'accessibilité de l'écran : ce que TalkBack et VoiceOver liraient.
+    pub fn accessibility_tree(&self) -> naflow_core::a11y::A11yTree {
+        with_tree(|t| t.accessibility_tree())
+    }
+
+    /// Double appui d'un lecteur d'écran sur l'élément de ce rôle et de ce libellé (l'action
+    /// `Click` d'AccessKit). `false` si l'élément ne réagit pas ; panique s'il n'existe pas.
+    pub fn accessibility_click(&mut self, role: naflow_core::a11y::Role, label: &str) -> bool {
+        let id = self
+            .accessibility_tree()
+            .find(role, label)
+            .map(|n| n.id)
+            .unwrap_or_else(|| panic!("aucun élément accessible {role:?} « {label} »"));
+        let done = self.app.accessibility_action(id, naflow_core::a11y::accesskit::Action::Click);
+        self.frame();
+        done
+    }
+
     /// Appui sur le bouton retour d'Android ; `true` s'il a été traité, `false` si l'app
     /// se serait fermée.
     pub fn back(&mut self) -> bool {
