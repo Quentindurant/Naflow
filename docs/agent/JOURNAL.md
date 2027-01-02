@@ -29,7 +29,12 @@ Une entrée par passage, **la plus récente en haut**. Format :
 - Vérifié ici : clippy de `naflow-shell` pour le bureau, Android, iOS et le simulateur iOS
   (la coque ne tire pas `ring`) ; `cargo deny check` ; tests de l'espace de travail.
 - Non vérifié : la lecture par VoiceOver (B-030c2 : `XCUITest` sur le simulateur).
-- PR : voir ci-dessous.
+- Résultat : 15 jobs verts ; sur le simulateur, l'adaptateur est posé pour les trois apps
+  (démo, exemple TypeScript, essai des modules), sans panique.
+- PR : [#112](https://github.com/Quentindurant/Naflow/pull/112), fusionnée (15 jobs verts).
+- Prochain passage : B-030c2 (arbre lu sur le simulateur par `XCUITest`), B-030b2
+  (TalkBack activé sur l'émulateur, double appui), ou B-030d (props TypeScript,
+  conversion `aria-*`, priorités 10 et 11).
 
 ## 2027-01-02 — TalkBack voit l'interface sur Android (priorité 10, B-030b)
 - Mise en route : `main` verte (804a45e, 15 jobs), aucune PR ouverte, consignes inchangées.
