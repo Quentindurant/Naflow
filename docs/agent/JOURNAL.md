@@ -29,7 +29,7 @@ Une entrée par passage, **la plus récente en haut**. Format :
   Mesure : 5,2 µs par mise à jour complète de l'accueil (69 nœuds d'interface, 29
   accessibles ; moyenne de 1 000).
 - Non fait : rien n'atteint encore TalkBack ni VoiceOver (B-030b, B-030c).
-- PR : voir ci-dessous.
+- PR : [#110](https://github.com/Quentindurant/Naflow/pull/110), fusionnée (15 jobs verts).
 - Découvert : B-030a2 (mise à jour incrémentale, état des onglets).
 - Prochain passage : B-030b (adaptateur Android, `uiautomator dump` en CI).
 

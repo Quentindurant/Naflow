@@ -52,7 +52,7 @@ Le travail à faire, **trié par priorité** (le plus haut d'abord). L'agent pre
 | B-028 | ~~Stockage clé-valeur~~ → remplacé par B-074 | Préférences, cache | Test ; Android/iOS : chemin documenté | S | — |
 | B-029 | Thème sombre (suivi du système) et thème réactif | Attendu par les utilisateurs | Captures clair/sombre | S | — |
 | B-030 | Accessibilité via AccessKit (rôles, libellés, actions) : [RFC 0008](../rfc/0008-accessibilite-lecteurs-d-ecran.md), découpée en B-030a à e | Obligatoire pour 1.0 | Voir les phases | L | 🔄 RFC proposée |
-| B-030a | A1 : modèle d'accessibilité dans le noyau (rôles déduits, libellés fusionnés, `accessibility_label`/`hint`/`hidden`/`role`, `TreeUpdate` complet), `Headless::accessibility_tree` ; ADR 0020 ; démo lisible | Priorité 10 | Tests headless, action `Click` ; mesure | M | 🔄 PR en cours |
+| B-030a | A1 : modèle d'accessibilité dans le noyau (rôles déduits, libellés fusionnés, `accessibility_label`/`hint`/`hidden`/`role`, `TreeUpdate` complet), `Headless::accessibility_tree` ; ADR 0020 ; démo lisible | Priorité 10 | Tests headless, action `Click` ; mesure | M | ✅ #110 |
 | B-030a2 | Mise à jour incrémentale (seuls les nœuds modifiés), si la mesure sur téléphone le justifie ; état « sélectionné » des onglets de la démo ; `Role::Tab` | Priorité 10 | Tests headless, mesure | S | — |
 | B-030b | A2 : Android, `accesskit_android::InjectingAdapter` (dex embarqué) sur la vue de NativeActivity, actions par la file de l'ADR 0014 | Priorité 10 | `uiautomator dump` sur l'émulateur liste textes et boutons de la démo | M | — |
 | B-030c | A3 : iOS, adaptateur sur la `UIView` de winit | Priorité 10 | Simulateur : lancement, journal ; VoiceOver sur iPhone : manuel | S | — |
